@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-NEXUS-RE OS v4.0 OMEGA — Automated End-to-End Multi-Arch & 4-Core SMP Regression Suite
-======================================================================================
+NEXUS-RE OS v5.0 TITAN — Automated End-to-End Multi-Arch, 4-Core SMP & RE Workstation Suite
+===========================================================================================
 Boots `build/nexus-re.iso` under `qemu-system-x86_64 -smp 4` with a fresh 16-MiB ATA
 persistent disk (`build/persist.img`) across TWO Cold Boots and deterministically
-verifies all 10 v4.0 OMEGA architectural deliverables:
+verifies all 14 v5.0 TITAN architectural deliverables:
 
   [01] 4-Core SMP APIC Wakeup & Parallel Sweep (BSP + 3 APs, 4-core job distribution)
   [02] x86_64 ELF64 Crackme + Static XOR `deobf` + Ring-3 Sandbox Execution
@@ -14,10 +14,14 @@ verifies all 10 v4.0 OMEGA architectural deliverables:
   [06] RISC-V 64 (`RV64IMAC`) Disassembly, `deobf` & `xemu` Cross-Arch Execution
   [07] Time-Travel Reverse-Step (`rstep`) Exact Register & RIP Rewind
   [08] Interactive Symbol/Var Rename + C Structs + Pseudo-C + `.nxproj` Save
-  [09] Cold Reboot #2 `.nxproj` Full Database, Renames & Live Patch Restore
-  [10] Live Host `GNU gdb` Remote Serial Protocol (RSP) Attach over COM2 (`CS=0x33`)
+  [09] Lighthouse Code-Coverage & Differential Profiler (`cov diff`)
+  [10] Whole-Program Call-Graph & Executive Markdown Audit Report (`cg` + `report`)
+  [11] String-to-Code XREF & Memory Forensics (`strxref` + `memmap`)
+  [12] Cold Reboot #2 `.nxproj` + Persisted Markdown Report Verification
+  [13] Structural & Instruction-Level Binary Diffing (`bindiff samples/crackme_01_xor LIVE`)
+  [14] Live Host `GNU gdb` Remote Serial Protocol (RSP) Attach over COM2 (`CS=0x33`)
 
-Exits with status 0 if and only if all 10 checks pass.
+Exits with status 0 if and only if all 14 checks pass.
 """
 
 from __future__ import annotations
@@ -267,7 +271,7 @@ def main() -> int:
     print(
         f"\n{C_CYAN}{C_BOLD}"
         "==============================================================================\n"
-        "  NEXUS-RE OS v4.0 OMEGA // AUTOMATED 2-BOOT QEMU REGRESSION SUITE (-smp 4)\n"
+        "  NEXUS-RE OS v5.0 TITAN // AUTOMATED 14-CHECK 2-BOOT QEMU SUITE (-smp 4)\n"
         "=============================================================================="
         f"{C_RESET}"
     )
@@ -293,7 +297,7 @@ def main() -> int:
 
     try:
         # =====================================================================
-        # COLD BOOT #1: Checks 01 .. 08
+        # COLD BOOT #1: Checks 01 .. 11
         # =====================================================================
         print(f"\n{C_MAGENTA}{C_BOLD}[COLD BOOT #1]{C_RESET} Booting {ISO_PATH.name} with `-smp 4`...")
         vm1.start(boot_timeout=35.0)
@@ -457,43 +461,146 @@ def main() -> int:
             check_08_rename_struct_nxproj_save,
         )
 
+        # 9. Lighthouse Code-Coverage & Differential Profiler (`cov diff`)
+        def check_09_cov_diff() -> str:
+            out = vm1.run_cmd(
+                "open samples/crackme_01_xor; "
+                "cov profile fail_run wrong_key; "
+                "cov profile pass_run NEXUS{r1ng0_dyn4m1c_pwn}; "
+                "cov diff fail_run pass_run",
+                timeout=30.0,
+            )
+            if "NEWLY UNLOCKED" not in out:
+                raise AssertionError(
+                    f"Expected 'NEWLY UNLOCKED' section in 'cov diff fail_run pass_run':\n{out}"
+                )
+            if not re.search(r"\[ONLY B\][^\n]*grant_access", out):
+                raise AssertionError(
+                    f"Expected 'grant_access' isolated as [ONLY B] newly unlocked in pass_run:\n{out}"
+                )
+            return "cov diff isolated <grant_access> as [ONLY B] newly unlocked in pass_run & bookmarked COV_UNLOCKED"
+
+        run_check(
+            results,
+            9,
+            "Lighthouse Code-Coverage & Differential Profiler (cov diff)",
+            check_09_cov_diff,
+        )
+
+        # 10. Whole-Program Call-Graph & Executive Markdown Audit Report (`cg` + `report`)
+        def check_10_callgraph_and_report() -> str:
+            out = vm1.run_cmd("cg _start; report vault_triage.md", timeout=30.0)
+            missing_cg = [
+                fn for fn in ("_start", "main", "verify_license", "grant_access")
+                if fn not in out
+            ]
+            if missing_cg:
+                raise AssertionError(
+                    f"Call-graph 'cg _start' missing expected hierarchy nodes {missing_cg}:\n{out}"
+                )
+            if "/disk/vault_triage.md" not in out or "Failed" in out:
+                raise AssertionError(
+                    f"Executive Markdown report failed to persist '/disk/vault_triage.md':\n{out}"
+                )
+            return "cg _start mapped _start->main->{verify_license,grant_access} & exported /disk/vault_triage.md"
+
+        run_check(
+            results,
+            10,
+            "Whole-Program Call-Graph & Markdown Audit Report (cg + report)",
+            check_10_callgraph_and_report,
+        )
+
+        # 11. String-to-Code XREF & Memory Forensics (`strxref` + `memmap`)
+        def check_11_strxref_and_memmap() -> str:
+            out = vm1.run_cmd("strxref; memmap", timeout=25.0)
+            if not re.search(r"grant_access[^\n]*ACCESS GRANTED", out):
+                raise AssertionError(
+                    f"Expected 'strxref' to link 'ACCESS GRANTED' string literal to 'grant_access':\n{out}"
+                )
+            if "W^X" not in out or "0x04000000" not in out:
+                raise AssertionError(
+                    f"Expected 'memmap' Ring-3 W^X virtual memory layout in output:\n{out}"
+                )
+            return 'strxref linked "ACCESS GRANTED" -> grant_access & memmap audited Ring-3 W^X regions'
+
+        run_check(
+            results,
+            11,
+            "String-to-Code XREF & Memory Forensics (strxref + memmap)",
+            check_11_strxref_and_memmap,
+        )
+
         # Cleanly power off QEMU Cold Boot #1 to prove ATA NXFS persistence across power loss
         print(f"\n{C_MAGENTA}{C_BOLD}[POWEROFF #1]{C_RESET} Halting QEMU Cold Boot #1 cleanly...")
         vm1.shutdown()
 
         # =====================================================================
-        # COLD BOOT #2: Checks 09 .. 10
+        # COLD BOOT #2: Checks 12 .. 14
         # =====================================================================
         print(f"{C_MAGENTA}{C_BOLD}[COLD BOOT #2]{C_RESET} Cold-booting QEMU #2 with persisted ATA disk...")
         vm2.start(boot_timeout=35.0)
 
-        # 9. Cold Reboot #2 .nxproj Full Database Restore
-        def check_09_cold_reboot_nxproj_restore() -> str:
-            load_out = vm2.run_cmd("proj load vault_audit.nxproj")
-            pdc_fn   = vm2.run_cmd("pdc neural_auth_fn")
-            pdc_main = vm2.run_cmd("pdc main")
-            run_out  = vm2.run_cmd("run wrong_key_still_unlocks")
-
-            combined = "\n".join([load_out, pdc_fn, pdc_main, run_out])
+        # 12. Cold Reboot #2 .nxproj + Persisted Markdown Report Verification
+        def check_12_cold_reboot_report_and_nxproj() -> str:
+            out = vm2.run_cmd(
+                "disk cat vault_triage.md; "
+                "proj load vault_audit.nxproj; "
+                "pdc neural_auth_fn; "
+                "run wrong_key_still_unlocks",
+                timeout=35.0,
+            )
+            if "File not found" in out:
+                raise AssertionError(
+                    f"Persisted file missing on ATA NXFS volume after cold reboot:\n{out}"
+                )
             missing = []
-            for token in ("neural_auth_fn", "secret_candidate", "LIVE PATCH", "ACCESS GRANTED"):
-                if token not in combined:
+            for token in (
+                "# ",
+                "verify_license",
+                "grant_access",
+                "neural_auth_fn",
+                "secret_candidate",
+                "LIVE PATCH",
+                "ACCESS GRANTED",
+            ):
+                if token not in out:
                     missing.append(token)
             if missing:
                 raise AssertionError(
-                    f"Cold-reboot .nxproj restore missing expected tokens {missing}:\n{combined}"
+                    f"Cold-reboot Markdown report + .nxproj verification missing tokens {missing}:\n{out}"
                 )
-            return "Cold reboot restored neural_auth_fn, secret_candidate, LIVE PATCH & ACCESS GRANTED"
+            return "Cold reboot verified /disk/vault_triage.md + .nxproj (neural_auth_fn, LIVE PATCH & ACCESS GRANTED)"
 
         run_check(
             results,
-            9,
-            "Cold Reboot #2 .nxproj Full Database Restore",
-            check_09_cold_reboot_nxproj_restore,
+            12,
+            "Cold Reboot #2 .nxproj + Persisted Markdown Report Verification",
+            check_12_cold_reboot_report_and_nxproj,
         )
 
-        # 10. Live Host GNU gdb Remote RSP Attach
-        def check_10_live_gdb_rsp() -> str:
+        # 13. Structural & Instruction-Level Binary Diffing (`bindiff`)
+        def check_13_bindiff_live() -> str:
+            diff_out = vm2.run_cmd("bindiff samples/crackme_01_xor LIVE", timeout=25.0)
+            if not re.search(r"MODIFIED[^\n]*\bmain\b", diff_out):
+                raise AssertionError(
+                    f"Expected 'bindiff samples/crackme_01_xor LIVE' to flag function 'main' as MODIFIED:\n{diff_out}"
+                )
+            if not re.search(r"\+\s*\[B\s+0x0*4001[0-9a-fA-F]+\][^\n]*\bnop\b", diff_out, re.IGNORECASE):
+                raise AssertionError(
+                    f"Expected side-by-side '+ [B ...]' nop instruction diff in 'main':\n{diff_out}"
+                )
+            return "bindiff samples/crackme_01_xor LIVE isolated MODIFIED function 'main' & '+ nop' patch hunk"
+
+        run_check(
+            results,
+            13,
+            "Structural & Instruction-Level Binary Diffing (bindiff LIVE)",
+            check_13_bindiff_live,
+        )
+
+        # 14. Live Host GNU gdb Remote RSP Attach
+        def check_14_live_gdb_rsp() -> str:
             vm2.enter_gdbstub_and_wait_banner(timeout=15.0)
 
             deadline = time.monotonic() + 5.0
@@ -538,9 +645,9 @@ def main() -> int:
 
         run_check(
             results,
-            10,
+            14,
             "Live Host GNU gdb Remote RSP Attach (COM2)",
-            check_10_live_gdb_rsp,
+            check_14_live_gdb_rsp,
         )
 
         print(f"\n{C_MAGENTA}{C_BOLD}[POWEROFF #2]{C_RESET} Halting QEMU Cold Boot #2 cleanly...")
@@ -552,7 +659,7 @@ def main() -> int:
 
     total_dt = time.monotonic() - suite_t0
     passed_n = sum(1 for r in results if r.passed)
-    total_n  = 10
+    total_n  = 14
 
     print(
         f"\n{C_CYAN}{C_BOLD}"
@@ -561,7 +668,7 @@ def main() -> int:
     )
     if len(results) == total_n and passed_n == total_n:
         print(
-            f"  {C_GREEN}{C_BOLD}ALL {passed_n}/{total_n} NEXUS-RE v4.0 OMEGA REGRESSION CHECKS PASSED!{C_RESET} "
+            f"  {C_GREEN}{C_BOLD}ALL {passed_n}/{total_n} NEXUS-RE v5.0 TITAN REGRESSION CHECKS PASSED!{C_RESET} "
             f"{C_DIM}(total {total_dt:.2f}s){C_RESET}"
         )
         print(

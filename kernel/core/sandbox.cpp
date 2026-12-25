@@ -1,4 +1,5 @@
 #include "sandbox.h"
+#include "coverage.h"
 #include "cross_arch.h"
 #include "klibc.h"
 #include "paging_ring3.h"
@@ -237,6 +238,7 @@ bool emulate_linux_syscall(cpu_context_t *ctx, uint64_t insn_rip) {
             const bool should_exit = pe64_emulate_winapi(ctx, (uint32_t)(ctx->rax & 0x7FFFFFFFULL));
             if (should_exit) {
                 g_sandbox.total_steps_executed++;
+                cov_record_pc(insn_rip);
                 if (g_record_step_trace || g_sandbox.trace_recording) {
                     record_trace_entry(insn_rip, ctx);
                 }
@@ -311,6 +313,7 @@ bool emulate_linux_syscall(cpu_context_t *ctx, uint64_t insn_rip) {
                 {
                     g_sandbox.exit_code = (int)ctx->rdi;
                     g_sandbox.total_steps_executed++;
+                    cov_record_pc(insn_rip);
                     if (g_record_step_trace || g_sandbox.trace_recording) {
                         record_trace_entry(insn_rip, ctx);
                     }
@@ -328,6 +331,7 @@ bool emulate_linux_syscall(cpu_context_t *ctx, uint64_t insn_rip) {
 
     // Non-exiting syscall completed 1 instruction
     g_sandbox.total_steps_executed++;
+    cov_record_pc(insn_rip);
     if (g_record_step_trace || g_sandbox.trace_recording) {
         record_trace_entry(insn_rip, ctx);
     }
@@ -812,6 +816,7 @@ extern "C" bool sandbox_handle_exception(cpu_context_t *ctx) {
         if ((dr6 & 0xFULL) != 0) {
             if (ctx->rip != g_current_insn_rip) {
                 g_sandbox.total_steps_executed++;
+                cov_record_pc(g_current_insn_rip);
                 if (g_record_step_trace || g_sandbox.trace_recording) {
                     record_trace_entry(g_current_insn_rip, ctx);
                 }
@@ -830,6 +835,7 @@ extern "C" bool sandbox_handle_exception(cpu_context_t *ctx) {
 
         // Single-step completion (RFLAGS.TF)
         g_sandbox.total_steps_executed++;
+        cov_record_pc(g_current_insn_rip);
         if (g_record_step_trace || g_sandbox.trace_recording) {
             record_trace_entry(g_current_insn_rip, ctx);
         }

@@ -10,6 +10,9 @@
 #include "pe_win64.h"
 #include "smp.h"
 #include "project_db.h"
+#include "bindiff.h"
+#include "callgraph_report.h"
+#include "coverage.h"
 #include "cross_arch.h"
 #include "tarfs.h"
 #include "memory.h"
@@ -17,7 +20,7 @@
 #include "klibc.h"
 
 // ============================================================================
-// NEXUS-RE OS v4.0 OMEGA // Multi-Arch & SMP Ring-0/Ring-3 Interactive RE Shell
+// NEXUS-RE OS v5.0 TITAN // Multi-Arch & SMP Ring-0/Ring-3 Interactive RE Shell
 // ============================================================================
 
 extern "C" void ui_console_clear(void);
@@ -549,17 +552,25 @@ int hex_nibble(char c) {
 int cmd_help(int argc, char **argv) {
     (void)argc; (void)argv;
     kprintf_color(COLOR_NEON_CYAN, ANSI_CYAN,
-                  "=== NEXUS-RE OS v4.0 OMEGA // MULTI-ARCH & SMP RING-0/RING-3 RE WORKBENCH ===\n");
+                  "=== NEXUS-RE OS v5.0 TITAN // MULTI-ARCH & SMP RING-0/RING-3 RE WORKBENCH ===\n");
 
-    kprintf_color(COLOR_NEON_GREEN, ANSI_GREEN, "[Core VFS, Multi-Core SMP, Persistent Project DB & HUD Views]\n");
+    kprintf_color(COLOR_NEON_GREEN, ANSI_GREEN, "[Core VFS, Multi-Core SMP, Persistent Project DB, Playbooks & HUD Views]\n");
     kprintf("  ls                           List initrd & dynamic TarFS files (samples, plugins, disk)\n");
     kprintf("  cat <path>                   Display text file from TarFS\n");
+    kprintf("  script <path.nx>             Execute multi-line .nx RE command playbook (TarFS or /disk)\n");
     kprintf("  smp [status|sweep|bench]     Multi-core APIC vCPU table, parallel sweep & 16-MiB hash bench\n");
     kprintf("  proj <info|save|load>        Persistent .nxproj RE project DB on ATA NXFS (/disk/*.nxproj)\n");
     kprintf("  disk <info|ls|save|load|...> Persistent ATA PIO NXFS volume (save/load/export-c/cat/rm/format)\n");
-    kprintf("  view <disasm|decomp|stack|hex|toggle>  Switch Pane 1 (F6) or Pane 3 Stack/Hex (F4)\n");
+    kprintf("  view <disasm|decomp|stack|bookmarks|cov|hex|toggle>  Switch Pane 1 (F6), Gutter (F3) or Pane 3 (F4)\n");
     kprintf("  clear                        Clear terminal & HUD console buffer\n");
     kprintf("  poweroff | quit | exit       Clean ACPI shutdown of QEMU VM\n");
+
+    kprintf_color(COLOR_NEON_GREEN, ANSI_GREEN, "[v5.0 TITAN: BinDiff, Call-Graph, Lighthouse Coverage, Audit Report & Bookmarks]\n");
+    kprintf("  bindiff [path_a] [path_b]    Structural CFG & instruction-level diff (pass LIVE for patched image)\n");
+    kprintf("  cg | callgraph [root] [dep]  Whole-program caller->callee hierarchy, syscalls & Win64 IAT tree\n");
+    kprintf("  report [dest_filename.md]    Export executive Markdown RE audit report to /disk/<file>.md\n");
+    kprintf("  cov <run|profile|diff|summary|clear>  Lighthouse code-coverage heatmap & differential profiler (F3)\n");
+    kprintf("  bm [list|add <addr> <lbl>|go <idx>]   Manage & jump to active RE bookmarks (Pane 3 F4)\n");
 
     kprintf_color(COLOR_NEON_GREEN, ANSI_GREEN, "[Multi-Arch (x86_64/ARM64/RISC-V/PE32+) Analysis, Rename, Structs & Hex-Lift]\n");
     kprintf("  open <path>                  Load ELF64 (x86_64/ARM64/RISC-V 64) or Win64 PE32+ (.exe/.dll)\n");
@@ -2163,33 +2174,95 @@ int cmd_decompile(int argc, char **argv) {
     return 0;
 }
 
+bool parse_bool_toggle(const char *s, bool *out_val) {
+    if (!s || !out_val) return false;
+    if (kstrcasecmp(s, "on") == 0 || kstrcasecmp(s, "1") == 0 ||
+        kstrcasecmp(s, "true") == 0 || kstrcasecmp(s, "enable") == 0 ||
+        kstrcasecmp(s, "enabled") == 0) {
+        *out_val = true;
+        return true;
+    }
+    if (kstrcasecmp(s, "off") == 0 || kstrcasecmp(s, "0") == 0 ||
+        kstrcasecmp(s, "false") == 0 || kstrcasecmp(s, "disable") == 0 ||
+        kstrcasecmp(s, "disabled") == 0) {
+        *out_val = false;
+        return true;
+    }
+    return false;
+}
+
 int cmd_view(int argc, char **argv) {
     const char *isa_lbl = g_target.loaded
                           ? cross_arch_name(g_target.elf_machine, g_target.is_pe64)
                           : "x86_64";
+    const char *pane3_lbl = g_ui.right_mid_stack_view
+                            ? "TELESCOPING STACK & CALL-CHAIN"
+                            : (g_ui.right_mid_bookmarks_view
+                               ? "BOOKMARKS & COVERAGE INTELLIGENCE"
+                               : "MEMORY INSPECTOR & ENTROPY");
     if (argc < 2) {
         kprintf_color(COLOR_NEON_CYAN, ANSI_CYAN,
-                      "[VIEW] Pane 1: %s%s (F6) | Pane 3: %s (F4)\n",
-                      g_ui.left_pane_decompiler ? "PSEUDO-C DECOMPILER (Hex-Lift v4.0)" : isa_lbl,
+                      "[VIEW] Pane 1: %s%s (F6) | Gutter: %s (F3) | Pane 3: %s (F4)\n",
+                      g_ui.left_pane_decompiler ? "PSEUDO-C DECOMPILER (Hex-Lift v5.0)" : isa_lbl,
                       g_ui.left_pane_decompiler ? "" : " DISASSEMBLY",
-                      g_ui.right_mid_stack_view
-                          ? "TELESCOPING STACK & CALL-CHAIN"
-                          : "MEMORY INSPECTOR & ENTROPY");
+                      g_ui.show_cov_gutter ? "COV ON" : "COV OFF",
+                      pane3_lbl);
         kprintf_color(COLOR_FG_DIM, ANSI_DIM,
-                      "       Usage: view <disasm|decomp|toggle|stack|hex>\n");
+                      "       Usage: view <disasm|decomp|toggle|stack|bookmarks|cov|hex>\n");
         return 0;
     }
 
     if (kstrcasecmp(argv[1], "stack") == 0 || kstrcasecmp(argv[1], "bt") == 0) {
-        g_ui.right_mid_stack_view = true;
+        g_ui.right_mid_stack_view     = true;
+        g_ui.right_mid_bookmarks_view = false;
         ui_notify("Switched Pane 3 -> Telescoping Stack (F4)");
         g_ui.dirty = true;
         kprintf_color(COLOR_NEON_GREEN, ANSI_GREEN,
                       "[VIEW] Pane 3 -> TELESCOPING STACK & CALL-CHAIN (F4)\n");
         return 0;
     }
+    if (kstrcasecmp(argv[1], "bookmarks") == 0 || kstrcasecmp(argv[1], "bm") == 0 ||
+        kstrcasecmp(argv[1], "bmarks") == 0) {
+        g_ui.right_mid_stack_view     = false;
+        g_ui.right_mid_bookmarks_view = true;
+        ui_notify("Switched Pane 3 -> Bookmarks & Coverage (F4)");
+        g_ui.dirty = true;
+        kprintf_color(COLOR_NEON_GREEN, ANSI_GREEN,
+                      "[VIEW] Pane 3 -> BOOKMARKS & COVERAGE INTELLIGENCE (F4)\n");
+        return 0;
+    }
+    if (kstrcasecmp(argv[1], "cov") == 0 || kstrcasecmp(argv[1], "coverage") == 0) {
+        if (argc >= 3) {
+            if (kstrcasecmp(argv[2], "toggle") == 0) {
+                g_ui.show_cov_gutter = !g_ui.show_cov_gutter;
+            } else {
+                bool enable = true;
+                if (!parse_bool_toggle(argv[2], &enable)) {
+                    kprintf_color(COLOR_NEON_AMBER, ANSI_AMBER,
+                                  "Usage: view cov [on|off|toggle]\n");
+                    return 1;
+                }
+                g_ui.show_cov_gutter = enable;
+            }
+            ui_notify("Toggled Lighthouse Coverage Gutter");
+            g_ui.dirty = true;
+            kprintf_color(COLOR_NEON_GREEN, ANSI_GREEN,
+                          "[VIEW] Lighthouse Coverage Gutter (F3) -> %s\n",
+                          g_ui.show_cov_gutter ? "ON" : "OFF");
+            return 0;
+        }
+        g_ui.right_mid_stack_view     = false;
+        g_ui.right_mid_bookmarks_view = true;
+        g_ui.show_cov_gutter          = true;
+        ui_notify("Switched Pane 3 -> Bookmarks & Coverage (F4)");
+        g_ui.dirty = true;
+        kprintf_color(COLOR_NEON_GREEN, ANSI_GREEN,
+                      "[VIEW] Pane 3 -> BOOKMARKS & COVERAGE INTELLIGENCE (CovGutter=ON)\n");
+        return 0;
+    }
     if (kstrcasecmp(argv[1], "hex") == 0 || kstrcasecmp(argv[1], "mem") == 0) {
-        g_ui.right_mid_stack_view = false;
+        g_ui.right_mid_stack_view     = false;
+        g_ui.right_mid_bookmarks_view = false;
         ui_notify("Switched Pane 3 -> Memory & Entropy (F4)");
         g_ui.dirty = true;
         kprintf_color(COLOR_NEON_CYAN, ANSI_CYAN,
@@ -2207,7 +2280,7 @@ int cmd_view(int argc, char **argv) {
         g_ui.left_pane_decompiler = !g_ui.left_pane_decompiler;
     } else {
         kprintf_color(COLOR_NEON_AMBER, ANSI_AMBER,
-                      "Usage: view <disasm|decomp|toggle|stack|hex>\n");
+                      "Usage: view <disasm|decomp|toggle|stack|bookmarks|cov|hex>\n");
         return 1;
     }
 
@@ -2218,29 +2291,12 @@ int cmd_view(int argc, char **argv) {
 
     if (g_ui.left_pane_decompiler) {
         kprintf_color(COLOR_NEON_PURPLE, ANSI_MAGENTA,
-                      "[VIEW] Pane 1 -> PSEUDO-C DECOMPILER (Hex-Lift v4.0)\n");
+                      "[VIEW] Pane 1 -> PSEUDO-C DECOMPILER (Hex-Lift v5.0)\n");
     } else {
         kprintf_color(COLOR_NEON_CYAN, ANSI_CYAN,
                       "[VIEW] Pane 1 -> %s DISASSEMBLY\n", isa_lbl);
     }
     return 0;
-}
-
-bool parse_bool_toggle(const char *s, bool *out_val) {
-    if (!s || !out_val) return false;
-    if (kstrcasecmp(s, "on") == 0 || kstrcasecmp(s, "1") == 0 ||
-        kstrcasecmp(s, "true") == 0 || kstrcasecmp(s, "enable") == 0 ||
-        kstrcasecmp(s, "enabled") == 0) {
-        *out_val = true;
-        return true;
-    }
-    if (kstrcasecmp(s, "off") == 0 || kstrcasecmp(s, "0") == 0 ||
-        kstrcasecmp(s, "false") == 0 || kstrcasecmp(s, "disable") == 0 ||
-        kstrcasecmp(s, "disabled") == 0) {
-        *out_val = false;
-        return true;
-    }
-    return false;
 }
 
 void print_sandbox_security_status(void) {
@@ -3718,6 +3774,376 @@ int cmd_proj(int argc, char **argv) {
     return 1;
 }
 
+// ============================================================================
+// v5.0 TITAN Commands: BinDiff, Call-Graph, Audit Report, Lighthouse Cov,
+//                      Automated .nx Playbook Engine & Bookmarks Manager
+// ============================================================================
+
+int g_script_depth = 0;
+
+int cmd_bindiff(int argc, char **argv) {
+    const char *path_a = (argc >= 2) ? argv[1] : nullptr;
+    const char *path_b = (argc >= 3) ? argv[2] : nullptr;
+    bool ok = re_bindiff_run(path_a, path_b, nullptr);
+    g_ui.dirty = true;
+    if (ok) {
+        ui_notify("BinDiff structural analysis complete");
+    }
+    return ok ? 0 : 1;
+}
+
+int cmd_callgraph(int argc, char **argv) {
+    if (!require_loaded_target()) return 1;
+    const char *root = (argc >= 2) ? argv[1] : nullptr;
+    int max_depth    = (argc >= 3) ? (int)kstrtoull(argv[2], nullptr, 10) : 5;
+    if (max_depth <= 0) {
+        max_depth = 5;
+    }
+    re_print_callgraph(root, max_depth);
+    g_ui.dirty = true;
+    return 0;
+}
+
+int cmd_report(int argc, char **argv) {
+    if (!require_loaded_target()) return 1;
+    const char *raw_dest = (argc >= 2 && argv[1][0] != '\0') ? argv[1] : "audit_report.md";
+    const char *dest_filename = normalize_disk_filename(raw_dest);
+    if (!dest_filename || dest_filename[0] == '\0') {
+        dest_filename = "audit_report.md";
+    }
+    if (!re_export_audit_report(dest_filename)) {
+        kprintf_color(COLOR_NEON_RED, ANSI_RED,
+                      "[REPORT] Failed to export Markdown audit report '%s'.\n", dest_filename);
+        return 1;
+    }
+    char msg[64];
+    ksnprintf(msg, sizeof(msg), "Report -> /disk/%s", dest_filename);
+    ui_notify(msg);
+    g_ui.dirty = true;
+    return 0;
+}
+
+int cmd_cov(int argc, char **argv) {
+    if (argc < 2 || kstrcasecmp(argv[1], "summary") == 0 ||
+        kstrcasecmp(argv[1], "status") == 0 || kstrcasecmp(argv[1], "list") == 0) {
+        cov_print_summary();
+        return 0;
+    }
+
+    if (kstrcasecmp(argv[1], "run") == 0) {
+        if (!require_loaded_target()) return 1;
+        char input_arg[128];
+        collect_optional_input_arg(argc, argv, 2, input_arg, sizeof(input_arg));
+        bool ok = cov_run_and_record(nullptr, input_arg, 100000U);
+        cov_print_summary();
+        g_ui.show_cov_gutter = true;
+        g_ui.dirty           = true;
+        ui_notify("Lighthouse coverage recorded");
+        return ok ? 0 : 1;
+    }
+
+    if (kstrcasecmp(argv[1], "profile") == 0 || kstrcasecmp(argv[1], "prof") == 0) {
+        if (!require_loaded_target()) return 1;
+        if (argc < 3) {
+            kprintf_color(COLOR_NEON_AMBER, ANSI_AMBER,
+                          "Usage: cov profile <name> [input_arg]\n");
+            return 1;
+        }
+        char input_arg[128];
+        collect_optional_input_arg(argc, argv, 3, input_arg, sizeof(input_arg));
+        bool ok = cov_run_and_record(argv[2], input_arg, 100000U);
+        g_ui.show_cov_gutter = true;
+        g_ui.dirty           = true;
+        if (ok) {
+            char msg[64];
+            ksnprintf(msg, sizeof(msg), "Cov profile: %s", argv[2]);
+            ui_notify(msg);
+        }
+        return ok ? 0 : 1;
+    }
+
+    if (kstrcasecmp(argv[1], "save") == 0) {
+        if (argc < 3) {
+            kprintf_color(COLOR_NEON_AMBER, ANSI_AMBER,
+                          "Usage: cov save <name> [input_label]\n");
+            return 1;
+        }
+        char label[128];
+        collect_optional_input_arg(argc, argv, 3, label, sizeof(label));
+        bool ok = cov_save_profile(argv[2], label);
+        g_ui.dirty = true;
+        return ok ? 0 : 1;
+    }
+
+    if (kstrcasecmp(argv[1], "diff") == 0) {
+        if (argc < 4) {
+            kprintf_color(COLOR_NEON_AMBER, ANSI_AMBER,
+                          "Usage: cov diff <prof_a> <prof_b>\n");
+            return 1;
+        }
+        bool ok = cov_diff_profiles(argv[2], argv[3]);
+        g_ui.dirty = true;
+        if (ok) {
+            ui_notify("Differential coverage complete");
+        }
+        return ok ? 0 : 1;
+    }
+
+    if (kstrcasecmp(argv[1], "clear") == 0 || kstrcasecmp(argv[1], "reset") == 0) {
+        cov_reset_live();
+        ui_notify("Cleared live coverage map");
+        g_ui.dirty = true;
+        kprintf_color(COLOR_NEON_AMBER, ANSI_AMBER,
+                      "[COV] Cleared live execution coverage hit counters.\n");
+        return 0;
+    }
+
+    kprintf_color(COLOR_NEON_AMBER, ANSI_AMBER,
+                  "Usage: cov <run [arg] | profile <name> [arg] | summary | diff <prof_a> <prof_b> | clear>\n");
+    return 1;
+}
+
+int cmd_script(int argc, char **argv) {
+    if (argc < 2) {
+        kprintf_color(COLOR_NEON_AMBER, ANSI_AMBER,
+                      "Usage: script <tarfs_or_disk_path.nx>\n");
+        return 1;
+    }
+    if (g_script_depth >= 4) {
+        kprintf_color(COLOR_NEON_RED, ANSI_RED,
+                      "[SCRIPT] Maximum nested script recursion depth (4) exceeded.\n");
+        return 1;
+    }
+
+    const char *raw_path = argv[1];
+    while (*raw_path == '/') ++raw_path;
+    if (raw_path[0] == '.' && raw_path[1] == '/') {
+        raw_path += 2;
+        while (*raw_path == '/') ++raw_path;
+    }
+
+    char  *script_buf = nullptr;
+    size_t script_len = 0;
+
+    const tarfs_entry_t *te = tarfs_find(raw_path);
+    if (!te) {
+        const char *dname = normalize_disk_filename(raw_path);
+        if (dname && dname[0] != '\0') {
+            char disk_mirror[96];
+            ksnprintf(disk_mirror, sizeof(disk_mirror), "disk/%s", dname);
+            te = tarfs_find(disk_mirror);
+        }
+    }
+
+    if (te) {
+        script_len = te->size;
+        script_buf = (char *)kmalloc(script_len + 1U);
+        if (!script_buf) {
+            kprintf_color(COLOR_NEON_RED, ANSI_RED, "[SCRIPT] Out of kernel heap memory.\n");
+            return 1;
+        }
+        if (script_len > 0U) {
+            kmemcpy(script_buf, te->data, script_len);
+        }
+        script_buf[script_len] = '\0';
+    } else if (ata_disk_is_present()) {
+        const char *dname = normalize_disk_filename(raw_path);
+        uint8_t *kbuf = nullptr;
+        size_t   ksz  = 0;
+        if (dname && dname[0] != '\0' && nxfs_read_file(dname, &kbuf, &ksz) && kbuf) {
+            script_len = ksz;
+            script_buf = (char *)kmalloc(script_len + 1U);
+            if (!script_buf) {
+                kfree(kbuf);
+                kprintf_color(COLOR_NEON_RED, ANSI_RED, "[SCRIPT] Out of kernel heap memory.\n");
+                return 1;
+            }
+            if (script_len > 0U) {
+                kmemcpy(script_buf, kbuf, script_len);
+            }
+            script_buf[script_len] = '\0';
+            kfree(kbuf);
+        }
+    }
+
+    if (!script_buf) {
+        kprintf_color(COLOR_NEON_RED, ANSI_RED,
+                      "[SCRIPT] Playbook file not found in TarFS or /disk: '%s'\n", argv[1]);
+        return 1;
+    }
+
+    kprintf_color(COLOR_NEON_CYAN, ANSI_CYAN,
+                  "=== NEXUS-RE v5.0 BATCH PLAYBOOK ENGINE // '%s' (%llu bytes) ===\n",
+                  argv[1], (unsigned long long)script_len);
+
+    g_script_depth++;
+    int   line_no  = 0;
+    int   exec_cnt = 0;
+    int   last_rc  = 0;
+    char *cur      = script_buf;
+
+    while (*cur != '\0') {
+        char *eol = cur;
+        while (*eol != '\0' && *eol != '\n') {
+            ++eol;
+        }
+        const bool has_more = (*eol == '\n');
+        *eol = '\0';
+        line_no++;
+
+        // Strip trailing CR / whitespace
+        size_t slen = kstrlen(cur);
+        while (slen > 0U && (cur[slen - 1U] == '\r' || kisspace(cur[slen - 1U]))) {
+            cur[--slen] = '\0';
+        }
+
+        // Trim leading whitespace
+        char *trimmed = cur;
+        while (*trimmed != '\0' && kisspace(*trimmed)) {
+            ++trimmed;
+        }
+
+        // Skip blank lines and '#' (or '//') comment lines
+        if (*trimmed != '\0' && *trimmed != '#' &&
+            !(trimmed[0] == '/' && trimmed[1] == '/')) {
+            kprintf_color(COLOR_NEON_GREEN, ANSI_GREEN,
+                          "[SCRIPT:%02d] >> %s\n", line_no, trimmed);
+            last_rc = shell_execute_line(trimmed);
+            exec_cnt++;
+        }
+
+        cur = has_more ? (eol + 1) : eol;
+    }
+
+    g_script_depth--;
+    kfree(script_buf);
+
+    char msg[64];
+    ksnprintf(msg, sizeof(msg), "Ran script (%d cmds)", exec_cnt);
+    ui_notify(msg);
+    g_ui.dirty = true;
+
+    kprintf_color(COLOR_NEON_CYAN, ANSI_CYAN,
+                  "[SCRIPT] Completed playbook '%s' (%d command(s) executed).\n",
+                  argv[1], exec_cnt);
+    return last_rc;
+}
+
+int cmd_bm(int argc, char **argv) {
+    if (!require_loaded_target()) return 1;
+
+    if (argc < 2 || kstrcasecmp(argv[1], "list") == 0 || kstrcasecmp(argv[1], "ls") == 0) {
+        kprintf_color(COLOR_NEON_CYAN, ANSI_CYAN,
+                      "=== NEXUS-RE v5.0 ACTIVE BOOKMARKS (%d / %d) ===\n",
+                      g_target.bookmark_count, RE_MAX_BOOKMARKS);
+        if (g_target.bookmark_count <= 0) {
+            kprintf_color(COLOR_FG_DIM, ANSI_DIM,
+                          "  (no active bookmarks — use 'bm add <addr|sym> <label>', 'bindiff', or 'cov diff')\n");
+            return 0;
+        }
+        kprintf_color(COLOR_FG_DIM, ANSI_DIM,
+                      " IDX  | ADDRESS      | HITS  | LABEL                        | SYMBOL\n");
+        kprintf_color(COLOR_FG_DIM, ANSI_DIM,
+                      "------+--------------+-------+------------------------------+------------------------\n");
+        for (int i = 0; i < g_target.bookmark_count; ++i) {
+            const re_bookmark_t &bm   = g_target.bookmarks[i];
+            const uint16_t       hits = (bm.vaddr != 0ULL) ? cov_get_hit_count(bm.vaddr) : 0U;
+            char shint[64];
+            format_sym_offset(bm.vaddr, shint, sizeof(shint));
+            uint32_t col = (hits > 0U) ? COLOR_NEON_GREEN : COLOR_NEON_CYAN;
+            const char *ansi = (hits > 0U) ? ANSI_GREEN : ANSI_CYAN;
+            kprintf_color(col, ansi,
+                          " [%02d] | 0x%08llx   | %4ux | %-28s | %s\n",
+                          i + 1,
+                          (unsigned long long)bm.vaddr,
+                          (unsigned)hits,
+                          bm.label,
+                          shint);
+        }
+        return 0;
+    }
+
+    if (kstrcasecmp(argv[1], "add") == 0 || kstrcasecmp(argv[1], "set") == 0) {
+        if (argc < 3) {
+            kprintf_color(COLOR_NEON_AMBER, ANSI_AMBER,
+                          "Usage: bm add <addr|sym> <label>\n");
+            return 1;
+        }
+        uint64_t addr = 0;
+        if (!parse_addr_or_sym(argv[2], &addr)) {
+            kprintf_color(COLOR_NEON_RED, ANSI_RED,
+                          "[BM] Invalid address or symbol: '%s'\n", argv[2]);
+            return 1;
+        }
+        char label[48];
+        if (argc >= 4) {
+            collect_optional_input_arg(argc, argv, 3, label, sizeof(label));
+        } else {
+            kstrcpy(label, "USER_BOOKMARK");
+        }
+        re_add_bookmark(addr, label);
+        char shint[64];
+        format_sym_offset(addr, shint, sizeof(shint));
+        char msg[64];
+        ksnprintf(msg, sizeof(msg), "Bookmarked 0x%llx", (unsigned long long)addr);
+        ui_notify(msg);
+        g_ui.dirty = true;
+
+        kprintf_color(COLOR_NEON_GREEN, ANSI_GREEN,
+                      "[BM] Added bookmark [%02d] @ 0x%08llx: %s %s\n",
+                      g_target.bookmark_count,
+                      (unsigned long long)addr,
+                      label,
+                      shint);
+        return 0;
+    }
+
+    if (kstrcasecmp(argv[1], "go") == 0 || kstrcasecmp(argv[1], "jump") == 0 ||
+        is_pure_decimal(argv[1])) {
+        const char *idx_tok = is_pure_decimal(argv[1])
+                              ? argv[1]
+                              : ((argc >= 3) ? argv[2] : nullptr);
+        if (!idx_tok || !is_pure_decimal(idx_tok)) {
+            kprintf_color(COLOR_NEON_AMBER, ANSI_AMBER,
+                          "Usage: bm go <idx>  (1..%d)\n", g_target.bookmark_count);
+            return 1;
+        }
+        int raw_idx = (int)kstrtoull(idx_tok, nullptr, 10);
+        int slot    = (raw_idx == 0) ? 0 : (raw_idx - 1);
+        if (slot < 0 || slot >= g_target.bookmark_count) {
+            kprintf_color(COLOR_NEON_RED, ANSI_RED,
+                          "[BM] Bookmark index #%d out of range (active: %d).\n",
+                          raw_idx, g_target.bookmark_count);
+            return 1;
+        }
+        const re_bookmark_t &bm = g_target.bookmarks[slot];
+        ui_set_cursor(bm.vaddr);
+        char msg[64];
+        ksnprintf(msg, sizeof(msg), "BM [%02d] %s", slot + 1, bm.label);
+        ui_notify(msg);
+        g_ui.dirty = true;
+
+        kprintf_color(COLOR_NEON_CYAN, ANSI_CYAN,
+                      "[BM] Jumped cursor -> [%02d] 0x%08llx (%s)\n",
+                      slot + 1, (unsigned long long)bm.vaddr, bm.label);
+        print_disasm_one_line(bm.vaddr, nullptr);
+        return 0;
+    }
+
+    if (kstrcasecmp(argv[1], "clear") == 0) {
+        g_target.bookmark_count = 0;
+        ui_notify("Cleared all bookmarks");
+        g_ui.dirty = true;
+        kprintf_color(COLOR_NEON_AMBER, ANSI_AMBER,
+                      "[BM] Cleared all target bookmarks.\n");
+        return 0;
+    }
+
+    kprintf_color(COLOR_NEON_AMBER, ANSI_AMBER,
+                  "Usage: bm [list | add <addr|sym> <label> | go <idx> | clear]\n");
+    return 1;
+}
+
 int execute_single_command(char *subline) {
     char *argv[SHELL_MAX_ARGS];
     int argc = ktokenize(subline, argv, SHELL_MAX_ARGS);
@@ -3766,6 +4192,13 @@ int execute_single_command(char *subline) {
     if (kstrcasecmp(c, "rename") == 0 || kstrcasecmp(c, "ren") == 0)   return cmd_rename(argc, argv);
     if (kstrcasecmp(c, "struct") == 0)                           return cmd_struct(argc, argv);
     if (kstrcasecmp(c, "proj") == 0 || kstrcasecmp(c, "project") == 0) return cmd_proj(argc, argv);
+    if (kstrcasecmp(c, "bindiff") == 0 || kstrcasecmp(c, "bdiff") == 0)return cmd_bindiff(argc, argv);
+    if (kstrcasecmp(c, "cg") == 0 || kstrcasecmp(c, "callgraph") == 0) return cmd_callgraph(argc, argv);
+    if (kstrcasecmp(c, "report") == 0)                           return cmd_report(argc, argv);
+    if (kstrcasecmp(c, "cov") == 0 || kstrcasecmp(c, "coverage") == 0) return cmd_cov(argc, argv);
+    if (kstrcasecmp(c, "script") == 0 || kstrcasecmp(c, "playbook") == 0) return cmd_script(argc, argv);
+    if (kstrcasecmp(c, "bm") == 0 || kstrcasecmp(c, "bookmark") == 0 ||
+        kstrcasecmp(c, "bookmarks") == 0)                        return cmd_bm(argc, argv);
     if (kstrcasecmp(c, "trace") == 0)                            return cmd_trace(argc, argv);
     if (kstrcasecmp(c, "reg") == 0 || kstrcasecmp(c, "regs") == 0) return cmd_reg(argc, argv);
     if (kstrcasecmp(c, "out") == 0 || kstrcasecmp(c, "stdout") == 0) return cmd_out(argc, argv);
@@ -3854,8 +4287,8 @@ void shell_init(void) {
     g_history_head  = 0;
 
     kprintf_color(COLOR_NEON_CYAN, ANSI_CYAN,
-                  "[SHELL] NEXUS-RE v4.0 OMEGA online (SMP + Multi-Arch ELF64/PE32+ + TTD + .nxproj). Type 'help' or F1..F9.\n");
-    ui_notify("NEXUS-RE v4.0 OMEGA Ready");
+                  "[SHELL] NEXUS-RE v5.0 TITAN online (SMP + Multi-Arch + BinDiff + Coverage + CallGraph + .nxproj). Type 'help' or F1..F9.\n");
+    ui_notify("NEXUS-RE v5.0 TITAN Ready");
 }
 
 int shell_execute_line(const char *cmdline) {
@@ -4016,11 +4449,25 @@ void shell_run_loop(void) {
             }
             serial_print_prompt(line_buf);
             need_hud_redraw = true;
+        } else if (key == KEY_F3) {
+            g_ui.show_cov_gutter = !g_ui.show_cov_gutter;
+            ui_notify("Toggled Lighthouse Coverage Gutter");
+            g_ui.dirty      = true;
+            need_hud_redraw = true;
         } else if (key == KEY_F4) {
-            g_ui.right_mid_stack_view = !g_ui.right_mid_stack_view;
-            ui_notify(g_ui.right_mid_stack_view
-                      ? "Switched Pane 3 -> Telescoping Stack (F4)"
-                      : "Switched Pane 3 -> Memory & Entropy (F4)");
+            if (!g_ui.right_mid_stack_view && !g_ui.right_mid_bookmarks_view) {
+                g_ui.right_mid_stack_view     = true;
+                g_ui.right_mid_bookmarks_view = false;
+                ui_notify("Switched Pane 3 -> Telescoping Stack (F4)");
+            } else if (g_ui.right_mid_stack_view) {
+                g_ui.right_mid_stack_view     = false;
+                g_ui.right_mid_bookmarks_view = true;
+                ui_notify("Switched Pane 3 -> Bookmarks & Coverage (F4)");
+            } else {
+                g_ui.right_mid_stack_view     = false;
+                g_ui.right_mid_bookmarks_view = false;
+                ui_notify("Switched Pane 3 -> Memory & Entropy (F4)");
+            }
             g_ui.dirty      = true;
             need_hud_redraw = true;
         } else if (key == KEY_F5) {

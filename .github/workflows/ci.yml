@@ -1,0 +1,53 @@
+name: NEXUS-RE OS v5.0 TITAN CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-qemu-regression:
+    name: Build Bootable ISO & Run 14-Check 4-Core SMP QEMU Suite
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install bare-metal, cross-arch & QEMU/GDB toolchains
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            nasm \
+            grub-pc-bin \
+            grub-common \
+            xorriso \
+            mtools \
+            qemu-system-x86 \
+            gdb \
+            gcc-mingw-w64-x86-64-win32 \
+            binutils-aarch64-linux-gnu \
+            binutils-riscv64-linux-gnu \
+            python3
+
+      - name: Build NEXUS-RE OS v5.0 TITAN kernel, plugins, multi-arch targets & ISO
+        run: make -j$(nproc) all
+
+      - name: Verify zero SSE/FPU instructions in Ring-0 kernel ELF
+        run: |
+          ! objdump -d build/nexus-kernel.elf | grep -E '\b(xmm|ymm|zmm|mm[0-7]|movss|movsd|movaps|movups|cvtsi)\b'
+
+      - name: Run 14-Check Automated 2-Boot QEMU (-smp 4) Regression Suite
+        run: make test
+
+      - name: Upload Bootable NEXUS-RE OS v5.0 TITAN ISO Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexus-re-v5.0-titan-iso
+          path: build/nexus-re.iso
+          if-no-files-found: error

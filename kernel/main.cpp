@@ -1,6 +1,7 @@
 #include "arch_x86_64.h"
 #include "ata_disk.h"
 #include "boot_info.h"
+#include "coverage.h"
 #include "drivers.h"
 #include "klibc.h"
 #include "memory.h"
@@ -57,15 +58,15 @@ void print_boot_banner() {
                   " | |\\  | |___ /  \\| |_| |___) |_____|  _ <| |___  | |_| |___) |\n"
                   " |_| \\_|_____/_/\\_\\\\___/|____/      |_| \\_\\_____|  \\___/|____/ \n");
     kprintf_color(COLOR_NEON_MAGENTA, "\x1b[95m",
-                  " :: NEXUS-RE OS v4.0 OMEGA | 4-Core SMP APIC | x86_64 + Win64 PE32+ + ARM64 + RISC-V64 ::\n");
+                  " :: NEXUS-RE OS v5.0 TITAN | 4-Core SMP APIC | x86_64 + Win64 PE32+ + ARM64 + RISC-V64 ::\n");
 
     if (g_fb.available) {
         kprintf_color(COLOR_NEON_GREEN, "\x1b[92m",
-                      "[BOOT] NEXUS-RE OS v4.0 OMEGA | 4-Core SMP APIC | x86_64 + Win64 PE32+ + ARM64 + RISC-V64 | Display: %ux%ux32bpp @ 0x%llx\n",
+                      "[BOOT] NEXUS-RE OS v5.0 TITAN | 4-Core SMP APIC | x86_64 + Win64 PE32+ + ARM64 + RISC-V64 | Display: %ux%ux32bpp @ 0x%llx\n",
                       g_fb.width, g_fb.height, (unsigned long long)(uintptr_t)g_fb.hw_fb);
     } else {
         kprintf_color(COLOR_NEON_AMBER, "\x1b[93m",
-                      "[BOOT] NEXUS-RE OS v4.0 OMEGA | 4-Core SMP APIC | x86_64 + Win64 PE32+ + ARM64 + RISC-V64 | Display: Headless ANSI Serial COM1\n");
+                      "[BOOT] NEXUS-RE OS v5.0 TITAN | 4-Core SMP APIC | x86_64 + Win64 PE32+ + ARM64 + RISC-V64 | Display: Headless ANSI Serial COM1\n");
     }
 
     kprintf_color(COLOR_NEON_GREEN, "\x1b[92m",
@@ -126,6 +127,7 @@ extern "C" void kmain(uint32_t magic, uint64_t mb2_addr) {
     proj_db_init();
     sandbox_init();
     ttd_init();
+    cov_init();
     plugin_mgr_init();
 
     print_boot_banner();

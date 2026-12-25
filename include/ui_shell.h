@@ -15,8 +15,10 @@ typedef struct {
     uint64_t  disasm_cursor;
     uint64_t  hex_cursor;
     ui_pane_t active_pane;
-    bool      left_pane_decompiler; // false = x86_64 Disassembly, true = Pseudo-C Decompiler (F6)
-    bool      right_mid_stack_view; // false = Hex/Entropy Inspector, true = Telescoping Stack/BT (F4)
+    bool      left_pane_decompiler;     // false = Disassembly, true = Pseudo-C Decompiler (F6)
+    bool      right_mid_stack_view;     // Pane 3 mode 1: Telescoping Stack/BT (F4 cycle)
+    bool      right_mid_bookmarks_view; // Pane 3 mode 2: Bookmarks & Coverage Frontier (F4 cycle)
+    bool      show_cov_gutter;          // Show Lighthouse execution hit-count gutter in Pane 1 (F3)
     char      toast_msg[96];
     uint32_t  toast_ttl;
     bool      dirty;

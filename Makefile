@@ -46,6 +46,7 @@ KERNEL_CPP_SRCS := \
     kernel/core/sandbox.cpp \
     kernel/debug/gdb_stub.cpp \
     kernel/debug/timetravel.cpp \
+    kernel/debug/coverage.cpp \
     kernel/drivers/serial.cpp \
     kernel/drivers/keyboard.cpp \
     kernel/drivers/fb_bga.cpp \
@@ -55,6 +56,8 @@ KERNEL_CPP_SRCS := \
     re_core/pe_loader.cpp \
     re_core/cross_arch.cpp \
     re_core/project_db.cpp \
+    re_core/bindiff.cpp \
+    re_core/callgraph_report.cpp \
     re_core/disasm_x86_64.cpp \
     re_core/cfg_xref.cpp \
     re_core/scanner_patcher.cpp \

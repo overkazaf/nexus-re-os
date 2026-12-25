@@ -6,6 +6,7 @@
 #include "plugin_mgr.h"
 #include "ata_disk.h"
 #include "timetravel.h"
+#include "coverage.h"
 #include "pe_win64.h"
 #include "smp.h"
 #include "cross_arch.h"
@@ -14,7 +15,7 @@
 #include "klibc.h"
 
 // ============================================================================
-// NEXUS-RE OS v4.0 OMEGA // 4-Pane Multi-Arch & SMP VBE Graphical RE Workbench
+// NEXUS-RE OS v5.0 TITAN // 4-Pane Multi-Arch & SMP VBE Graphical RE Workbench
 // Target Resolution: 1280x800 x 32-bit TrueColor (Zero FPU/SSE instructions!)
 // ============================================================================
 
@@ -227,6 +228,16 @@ int draw_pill(int x, int y, const char *label, uint32_t fg, uint32_t bg, uint32_
     return pw + 4;
 }
 
+void format_cov_hit_badge(uint16_t hits, char out_buf[8]) {
+    if (hits > 99U) {
+        kstrcpy(out_buf, "99+");
+    } else if (hits >= 10U) {
+        ksnprintf(out_buf, 8, "%2ux", (unsigned)hits);
+    } else {
+        ksnprintf(out_buf, 8, " %ux", (unsigned)hits);
+    }
+}
+
 // ============================================================================
 // Top Telemetry Bar (y = 0..26)
 // ============================================================================
@@ -237,17 +248,18 @@ void render_top_telemetry_bar(void) {
 
     const int ty = 5;
 
-    // Left Brand: [NEXUS-RE v4.0]
+    // Left Brand: [NEXUS-RE v5.0]
     fb_draw_text(8,   ty, "[",        COLOR_NEON_CYAN,  COLOR_BG_HEADER);
     fb_draw_text(16,  ty, "NEXUS-RE", COLOR_NEON_CYAN,  COLOR_BG_HEADER);
-    fb_draw_text(80,  ty, " v4.0",    COLOR_NEON_GREEN, COLOR_BG_HEADER);
+    fb_draw_text(80,  ty, " v5.0",    COLOR_NEON_GREEN, COLOR_BG_HEADER);
     fb_draw_text(120, ty, "]",        COLOR_NEON_CYAN,  COLOR_BG_HEADER);
 
-    const bool ring3_on   = sandbox_get_ring3_mode();
-    const bool wx_on      = sandbox_get_nx_enforce();
-    const int  ttd_depth  = ttd_history_depth();
-    const bool disk_ready = ata_disk_is_present();
-    uint32_t   smp_cores  = smp_online_count();
+    const bool     ring3_on   = sandbox_get_ring3_mode();
+    const bool     wx_on      = sandbox_get_nx_enforce();
+    const int      ttd_depth  = ttd_history_depth();
+    const bool     disk_ready = ata_disk_is_present();
+    const uint32_t cov_insns  = cov_unique_insns_hit();
+    uint32_t       smp_cores  = smp_online_count();
     if (smp_cores == 0U) {
         smp_cores = 1U;
     }
@@ -255,7 +267,7 @@ void render_top_telemetry_bar(void) {
     char smp_pill[16];
     ksnprintf(smp_pill, sizeof(smp_pill), "SMP:%uC", smp_cores);
 
-    // Center: Target Filename + Multi-Arch Format Pill + CPL/W^X/SMP + TTD/DISK + Sandbox Badge
+    // Center: Target Filename + Multi-Arch Format Pill + CPL/W^X/SMP + COV/TTD/DISK + Sandbox Badge
     int cx = 136;
     if (g_target.loaded) {
         const char *short_name = kstrrchr(g_target.filepath, '/');
@@ -312,9 +324,9 @@ void render_top_telemetry_bar(void) {
         cx += draw_pill(cx, ty, ent_tag,
                         color_for_entropy(eh), COLOR_BG_PANEL, COLOR_BORDER_NEON);
     } else {
-        fb_draw_text(cx, ty, "[NO TARGET // 'open samples/arm64_iot_vault.elf']",
+        fb_draw_text(cx, ty, "[NO TARGET // 'open samples/crackme_01_xor']",
                      COLOR_FG_DIM, COLOR_BG_HEADER);
-        cx += 50 * 8;
+        cx += 46 * 8;
 
         // Always show live hardware Ring-3, W^X & SMP security/telemetry badges
         cx += draw_pill(cx, ty,
@@ -328,6 +340,14 @@ void render_top_telemetry_bar(void) {
                         COLOR_BG_PANEL,
                         wx_on ? COLOR_NEON_CYAN : COLOR_NEON_RED);
         cx += draw_pill(cx, ty, smp_pill,
+                        COLOR_NEON_GREEN, COLOR_BG_PANEL, COLOR_NEON_GREEN);
+    }
+
+    // Live Lighthouse Code-Coverage Telemetry Pill [COV:%u]
+    if (cov_insns > 0U) {
+        char cov_pill[20];
+        ksnprintf(cov_pill, sizeof(cov_pill), "[COV:%u]", cov_insns);
+        cx += draw_pill(cx, ty, cov_pill,
                         COLOR_NEON_GREEN, COLOR_BG_PANEL, COLOR_NEON_GREEN);
     }
 
@@ -423,11 +443,21 @@ void render_disasm_pane(void) {
     const int pw = 758;
     const int ph = 504;
 
+    const uint32_t cov_total     = cov_unique_insns_hit();
+    const bool     cov_gutter_on = g_ui.show_cov_gutter && (cov_total > 0U);
+
     char meta[48];
     if (g_target.loaded) {
         const re_section_t *sec = re_section_for_vaddr(g_ui.disasm_cursor);
-        ksnprintf(meta, sizeof(meta), "SEC:%s  PATCHES:%d",
-                  sec ? sec->name : "raw", g_target.patch_count);
+        if (cov_total > 0U) {
+            ksnprintf(meta, sizeof(meta), "SEC:%s PATCH:%d COV:%s",
+                      sec ? sec->name : "raw",
+                      g_target.patch_count,
+                      g_ui.show_cov_gutter ? "ON" : "OFF");
+        } else {
+            ksnprintf(meta, sizeof(meta), "SEC:%s  PATCHES:%d",
+                      sec ? sec->name : "raw", g_target.patch_count);
+        }
     } else {
         kstrcpy(meta, "STANDBY");
     }
@@ -449,25 +479,25 @@ void render_disasm_pane(void) {
 
     if (!g_target.loaded) {
         fb_draw_text(px + 24, py + 56,
-                     "NEXUS-RE v4.0 OMEGA MULTI-ARCH (X64/ARM64/RV64/PE32+) & SMP ENGINE READY",
+                     "NEXUS-RE v5.0 TITAN // MULTI-ARCH, BINDIFF, COVERAGE & CALL-GRAPH READY",
                      COLOR_NEON_CYAN, COLOR_BG_PANEL);
         fb_draw_text(px + 24, py + 84,
-                     "Quick Start Workflow:",
+                     "Quick Start TITAN v5.0 Workflow:",
                      COLOR_NEON_GREEN, COLOR_BG_PANEL);
         fb_draw_text(px + 36, py + 108,
-                     "1. smp status / smp sweep          ; Multi-core APIC wakeup & parallel scan",
+                     "1. open samples/crackme_01_xor     ; Load ELF64 / PE32+ / ARM64 / RISC-V64",
                      COLOR_NEON_GREEN, COLOR_BG_PANEL);
         fb_draw_text(px + 36, py + 128,
-                     "2. open samples/arm64_iot_vault.elf; Disassemble & xemu ARM64/RISC-V/PE32+",
+                     "2. cov profile pass NEXUS{...}     ; Lighthouse Coverage Heatmap (F3)",
                      COLOR_NEON_AMBER, COLOR_BG_PANEL);
         fb_draw_text(px + 36, py + 148,
-                     "3. rename / struct / F6 (pdc)      ; Interactive Symbol/Var Rename & Structs",
+                     "3. cg _start / report triage.md    ; Call-Graph & Markdown Audit Report",
                      COLOR_NEON_CYAN, COLOR_BG_PANEL);
         fb_draw_text(px + 36, py + 168,
-                     "4. F4 / bt / F7 / F9 (rstep)       ; Telescoping Stack + Time-Travel Rewind",
+                     "4. bindiff samples/crackme_01_xor LIVE ; Structural & Instruction Diff",
                      COLOR_NEON_PURPLE, COLOR_BG_PANEL);
         fb_draw_text(px + 36, py + 188,
-                     "5. proj save / proj load           ; Persistent .nxproj DB on ATA NXFS Disk",
+                     "5. F4 (Hex/Stack/Bookmarks) / F6   ; Triple-Mode Pane 3 & Hex-Lift C",
                      COLOR_FG_PRIMARY, COLOR_BG_PANEL);
         return;
     }
@@ -496,34 +526,60 @@ void render_disasm_pane(void) {
             row++;
         }
 
-        int      ry     = start_y + row * row_h;
-        bool     is_rip = (g_sandbox.regs.rip == cur_addr && g_sandbox.regs.rip != 0);
-        bool     is_cur = (cur_addr == g_ui.disasm_cursor);
-        uint32_t row_bg = is_rip ? COLOR_BG_HIGHLIGHT : (is_cur ? 0xFF101B2EU : COLOR_BG_PANEL);
+        int            ry     = start_y + row * row_h;
+        const bool     is_rip = (g_sandbox.regs.rip == cur_addr && g_sandbox.regs.rip != 0);
+        const bool     is_cur = (cur_addr == g_ui.disasm_cursor);
+        const uint16_t hits   = (cov_gutter_on && cur_addr != 0ULL)
+                                ? cov_get_hit_count(cur_addr)
+                                : 0U;
+
+        // IDA Pro Lighthouse-style subtle dark-emerald background highlight on covered lines
+        const uint32_t cov_bg = (hits >= 10U) ? 0xFF0F3023U : 0xFF0B241BU;
+        const uint32_t row_bg = is_rip ? COLOR_BG_HIGHLIGHT
+                                       : ((hits > 0U) ? cov_bg
+                                                      : (is_cur ? 0xFF101B2EU : COLOR_BG_PANEL));
 
         if (row_bg != COLOR_BG_PANEL) {
             fb_fill_rect(px + 2, ry, pw - 4, 16, row_bg);
         }
         if (is_cur) {
             fb_fill_rect(px + 2, ry, 3, 16, is_rip ? COLOR_NEON_GREEN : COLOR_NEON_CYAN);
+        } else if (hits > 0U) {
+            fb_fill_rect(px + 2, ry, 2, 16, COLOR_NEON_GREEN);
         }
 
         // Column 1: BP marker (0x07 ●) + Current RIP arrow (0x10 ►)
+        const int bp_x  = cov_gutter_on ? (px + 6)  : (px + 8);
+        const int ptr_x = cov_gutter_on ? (px + 15) : (px + 18);
         bool has_bp = (sandbox_find_sw_bp(cur_addr) != nullptr) || has_hw_bp_at(cur_addr);
         if (has_bp) {
-            fb_draw_char(px + 8, ry, 0x07U, COLOR_NEON_RED, row_bg);
+            fb_draw_char(bp_x, ry, 0x07U, COLOR_NEON_RED, row_bg);
         }
         if (is_rip) {
-            fb_draw_char(px + 18, ry, 0x10U, COLOR_NEON_GREEN, row_bg);
+            fb_draw_char(ptr_x, ry, 0x10U, COLOR_NEON_GREEN, row_bg);
         } else if (is_cur) {
-            fb_draw_char(px + 18, ry, '>', COLOR_NEON_CYAN, row_bg);
+            fb_draw_char(ptr_x, ry, '>', COLOR_NEON_CYAN, row_bg);
         }
 
-        // Column 2: Virtual Address
+        // Column 2: Virtual Address + Lighthouse Coverage Hit Counter Gutter Badge
         char addr_buf[20];
         ksnprintf(addr_buf, sizeof(addr_buf), "0x%08llx", (unsigned long long)cur_addr);
-        uint32_t addr_col = is_rip ? COLOR_NEON_GREEN : (is_cur ? COLOR_NEON_CYAN : COLOR_FG_DIM);
-        fb_draw_text(px + 30, ry, addr_buf, addr_col, row_bg);
+        uint32_t addr_col = (is_rip || hits > 0U)
+                            ? COLOR_NEON_GREEN
+                            : (is_cur ? COLOR_NEON_CYAN : COLOR_FG_DIM);
+        const int addr_x = cov_gutter_on ? (px + 25) : (px + 30);
+        fb_draw_text(addr_x, ry, addr_buf, addr_col, row_bg);
+
+        if (cov_gutter_on && hits > 0U) {
+            char hit_badge[8];
+            format_cov_hit_badge(hits, hit_badge);
+            const uint32_t pill_bg = is_rip ? COLOR_BG_HIGHLIGHT : 0xFF123E2DU;
+            fb_fill_rect(px + 108, ry, 26, 15, pill_bg);
+            fb_draw_text(px + 109, ry, hit_badge, COLOR_NEON_GREEN, pill_bg);
+        }
+
+        const int bx       = cov_gutter_on ? (px + 142) : (px + 118);
+        const int max_hex  = cov_gutter_on ? 6 : 7;
 
         // Disassemble instruction at cur_addr
         nexus_insn_t insn;
@@ -536,13 +592,13 @@ void render_disasm_pane(void) {
                 char hex_b[8];
                 ksnprintf(hex_b, sizeof(hex_b), "%02X", (unsigned)raw_b);
                 bool p = re_is_byte_patched(cur_addr, nullptr);
-                fb_draw_text(px + 118, ry, hex_b, p ? COLOR_NEON_MAGENTA : COLOR_FG_DIM, row_bg);
+                fb_draw_text(bx, ry, hex_b, p ? COLOR_NEON_MAGENTA : COLOR_FG_DIM, row_bg);
                 fb_draw_text(px + 290, ry, "db", COLOR_FG_DIM, row_bg);
                 char op_b[12];
                 ksnprintf(op_b, sizeof(op_b), "0x%02x", (unsigned)raw_b);
                 fb_draw_text(px + 358, ry, op_b, COLOR_FG_DIM, row_bg);
             } else {
-                fb_draw_text(px + 118, ry, "??", COLOR_FG_DIM, row_bg);
+                fb_draw_text(bx, ry, "??", COLOR_FG_DIM, row_bg);
                 fb_draw_text(px + 290, ry, "<unmapped>", COLOR_FG_DIM, row_bg);
             }
             cur_addr += 1ULL;
@@ -550,9 +606,8 @@ void render_disasm_pane(void) {
             continue;
         }
 
-        // Column 3: Up to 7 hex instruction bytes (patched bytes in COLOR_NEON_MAGENTA!)
-        int bx = px + 118;
-        int show_bytes = (insn.len > 7) ? 7 : (int)insn.len;
+        // Column 3: Hex instruction bytes (patched bytes in COLOR_NEON_MAGENTA!)
+        int show_bytes = ((int)insn.len > max_hex) ? max_hex : (int)insn.len;
         for (int i = 0; i < show_bytes; ++i) {
             char bstr[4];
             ksnprintf(bstr, sizeof(bstr), "%02X", (unsigned)insn.bytes[i]);
@@ -560,8 +615,8 @@ void render_disasm_pane(void) {
             fb_draw_text(bx + i * 24, ry, bstr,
                          patched ? COLOR_NEON_MAGENTA : 0xFF7B94B2U, row_bg);
         }
-        if (insn.len > 7) {
-            fb_draw_char(bx + 7 * 24 - 6, ry, '+', COLOR_FG_DIM, row_bg);
+        if ((int)insn.len > max_hex) {
+            fb_draw_char(bx + max_hex * 24 - 6, ry, '+', COLOR_FG_DIM, row_bg);
         }
 
         // Column 4: Syntax-colored mnemonic
@@ -789,7 +844,9 @@ void render_decompiler_pane(void) {
     const int pw = 758;
     const int ph = 504;
 
-    const bool active = (g_ui.active_pane == UI_PANE_DISASM);
+    const bool     active        = (g_ui.active_pane == UI_PANE_DISASM);
+    const uint32_t cov_total     = cov_unique_insns_hit();
+    const bool     cov_gutter_on = g_ui.show_cov_gutter && (cov_total > 0U);
 
     int line_cnt = 0;
     g_hud_decomp_sig[0] = '\0';
@@ -801,17 +858,24 @@ void render_decompiler_pane(void) {
                                          sizeof(g_hud_decomp_sig));
     }
 
-    char meta[40];
+    char meta[48];
     if (g_target.loaded) {
-        ksnprintf(meta, sizeof(meta), "LINES:%d  @0x%08llX",
-                  line_cnt, (unsigned long long)g_ui.disasm_cursor);
+        if (cov_total > 0U) {
+            ksnprintf(meta, sizeof(meta), "L:%d @0x%08llX COV:%s",
+                      line_cnt,
+                      (unsigned long long)g_ui.disasm_cursor,
+                      g_ui.show_cov_gutter ? "ON" : "OFF");
+        } else {
+            ksnprintf(meta, sizeof(meta), "LINES:%d  @0x%08llX",
+                      line_cnt, (unsigned long long)g_ui.disasm_cursor);
+        }
     } else {
         kstrcpy(meta, "STANDBY");
     }
 
-    // Bright neon purple/cyan border accent for Hex-Lift v4.0 Decompiler view!
+    // Bright neon purple/cyan border accent for Hex-Lift v5.0 Decompiler view!
     draw_cyber_pane_ex(px, py, pw, ph,
-                       "[F6:Disasm] PSEUDO-C DECOMPILER // HEX-LIFT v4.0",
+                       "[F6:Disasm] PSEUDO-C DECOMPILER // HEX-LIFT v5.0",
                        meta,
                        active,
                        22,
@@ -823,7 +887,7 @@ void render_decompiler_pane(void) {
 
     if (!g_target.loaded) {
         fb_draw_text(px + 24, py + 56,
-                     "HEX-LIFT v4.0 STRUCTURED MULTI-ARCH -> PSEUDO-C DECOMPILER READY",
+                     "HEX-LIFT v5.0 STRUCTURED MULTI-ARCH -> PSEUDO-C DECOMPILER READY",
                      COLOR_NEON_PURPLE, COLOR_BG_PANEL);
         fb_draw_text(px + 24, py + 84,
                      "Load an ELF64 or Win64 PE32+ target to lift SysV / MS-x64 ABI into C:",
@@ -835,10 +899,10 @@ void render_decompiler_pane(void) {
                      "2. pdc check_win64_token          ; Decompile function to Pseudo-C",
                      COLOR_NEON_GREEN, COLOR_BG_PANEL);
         fb_draw_text(px + 36, py + 152,
-                     "3. disk export-c check_win64_token vault.c ; Persist C to ATA disk!",
+                     "3. report audit_report.md         ; Export Markdown Audit & C Report!",
                      COLOR_NEON_CYAN, COLOR_BG_PANEL);
         fb_draw_text(px + 36, py + 172,
-                     "4. open samples/ring3_exploit_lab ; Inspect Ring-3 & W^X exploit lab",
+                     "4. cov run <arg> / F3             ; Overlay Lighthouse Coverage on C!",
                      COLOR_FG_PRIMARY, COLOR_BG_PANEL);
         return;
     }
@@ -888,26 +952,37 @@ void render_decompiler_pane(void) {
         }
     }
 
-    // Subtle gutter separator between [BP | ► | 01 | 0400115f] and C source
-    fb_draw_vline(px + 116, py + 24, ph - 26, COLOR_BORDER_NEON);
-
-    const int code_x    = px + 124;
+    // Subtle gutter separator between [BP | ► | 01 | 0400115f | 1x] and C source
+    const int vline_x   = cov_gutter_on ? (px + 142) : (px + 116);
+    const int code_x    = cov_gutter_on ? (px + 150) : (px + 124);
     const int max_c_col = (px + pw - 8 - code_x) / 8;
+
+    fb_draw_vline(vline_x, py + 24, ph - 26, COLOR_BORDER_NEON);
 
     for (int row = 0; row < max_rows && (first_line + row) < line_cnt; ++row) {
         const int idx = first_line + row;
         const re_decomp_line_t &dl = g_hud_decomp_lines[idx];
         const int ry = start_y + row * row_h;
 
-        const bool is_rip = (dl.addr != 0 && g_sandbox.regs.rip != 0 &&
-                             dl.addr == g_sandbox.regs.rip);
-        const bool is_cur = (dl.addr != 0 && dl.addr == g_ui.disasm_cursor);
+        const bool     is_rip = (dl.addr != 0 && g_sandbox.regs.rip != 0 &&
+                                 dl.addr == g_sandbox.regs.rip);
+        const bool     is_cur = (dl.addr != 0 && dl.addr == g_ui.disasm_cursor);
+        const uint16_t hits   = (cov_gutter_on && dl.addr != 0ULL)
+                                ? cov_get_hit_count(dl.addr)
+                                : 0U;
+
+        const uint32_t cov_bg = (hits >= 10U) ? 0xFF0F3023U : 0xFF0B241BU;
         const uint32_t row_bg = is_rip ? COLOR_BG_HIGHLIGHT
-                                       : (is_cur ? 0xFF12182CU : COLOR_BG_PANEL);
+                                       : ((hits > 0U) ? cov_bg
+                                                      : (is_cur ? 0xFF12182CU : COLOR_BG_PANEL));
 
         if (row_bg != COLOR_BG_PANEL) {
             fb_fill_rect(px + 2, ry, pw - 4, 16, row_bg);
-            fb_fill_rect(px + 2, ry, 3, 16, is_rip ? COLOR_NEON_GREEN : COLOR_NEON_PURPLE);
+            fb_fill_rect(px + 2, ry, 3, 16,
+                         is_rip ? COLOR_NEON_GREEN
+                                : (is_cur ? COLOR_NEON_PURPLE : COLOR_NEON_GREEN));
+            // Redraw gutter separator pixel row over row highlight
+            fb_draw_vline(vline_x, ry, 16, COLOR_BORDER_NEON);
         }
 
         // Breakpoint & live RIP / cursor markers
@@ -937,9 +1012,19 @@ void render_decompiler_pane(void) {
         } else {
             kstrcpy(addr_buf, "        ");
         }
-        uint32_t addr_col = is_rip ? COLOR_NEON_GREEN
-                                   : (is_cur ? COLOR_NEON_CYAN : COLOR_FG_DIM);
-        fb_draw_text(px + 48, ry, addr_buf, addr_col, row_bg);
+        uint32_t addr_col = (is_rip || hits > 0U)
+                            ? COLOR_NEON_GREEN
+                            : (is_cur ? COLOR_NEON_CYAN : COLOR_FG_DIM);
+        const int addr_x = cov_gutter_on ? (px + 45) : (px + 48);
+        fb_draw_text(addr_x, ry, addr_buf, addr_col, row_bg);
+
+        if (cov_gutter_on && hits > 0U) {
+            char hit_badge[8];
+            format_cov_hit_badge(hits, hit_badge);
+            const uint32_t pill_bg = is_rip ? COLOR_BG_HIGHLIGHT : 0xFF123E2DU;
+            fb_fill_rect(px + 112, ry, 26, 15, pill_bg);
+            fb_draw_text(px + 113, ry, hit_badge, COLOR_NEON_GREEN, pill_bg);
+        }
 
         // Token-level syntax-highlighted Pseudo-C line
         draw_pseudo_c_line(code_x, ry, max_c_col, dl.text, dl.color, row_bg);
@@ -1384,7 +1469,7 @@ void render_telescoping_stack_pane(void) {
     ksnprintf(meta, sizeof(meta), "@0x%08llX", (unsigned long long)rsp);
 
     draw_cyber_pane_ex(px, py, pw, ph,
-                       "[TELESCOPING STACK & CALL-CHAIN (F4:Hex)]",
+                       "[TELESCOPING STACK & CALL-CHAIN (F4:BMarks)]",
                        meta,
                        active,
                        20,
@@ -1476,6 +1561,141 @@ void render_telescoping_stack_pane(void) {
 }
 
 // ============================================================================
+// Pane 3 (Mode C): Bookmarks & Lighthouse Coverage Intelligence (F4)
+// ============================================================================
+uint32_t color_for_bookmark_label(const char *lbl) {
+    if (!lbl || lbl[0] == '\0') {
+        return COLOR_NEON_CYAN;
+    }
+    if (kstrstr(lbl, "BINDIFF") != nullptr || kstrstr(lbl, "PATCH") != nullptr ||
+        kstrstr(lbl, "MOD") != nullptr) {
+        return COLOR_NEON_MAGENTA;
+    }
+    if (kstrstr(lbl, "COV") != nullptr || kstrstr(lbl, "UNLOCK") != nullptr ||
+        kstrstr(lbl, "HIT") != nullptr) {
+        return COLOR_NEON_GREEN;
+    }
+    if (kstrstr(lbl, "CRYPTO") != nullptr || kstrstr(lbl, "XOR") != nullptr ||
+        kstrstr(lbl, "YARA") != nullptr || kstrstr(lbl, "KEY") != nullptr) {
+        return COLOR_NEON_AMBER;
+    }
+    return COLOR_NEON_CYAN;
+}
+
+void render_bookmarks_coverage_pane(void) {
+    const int px = 770;
+    const int py = 306;
+    const int pw = 504;
+    const int ph = 230;
+
+    const bool     active    = (g_ui.active_pane == UI_PANE_HEX);
+    const uint32_t cov_insns = cov_unique_insns_hit();
+    const int      bm_total  = g_target.loaded ? g_target.bookmark_count : 0;
+
+    char meta[24];
+    ksnprintf(meta, sizeof(meta), "BM:%d/%d", bm_total, RE_MAX_BOOKMARKS);
+
+    draw_cyber_pane_ex(px, py, pw, ph,
+                       "[BOOKMARKS & COVERAGE INTELLIGENCE (F4:Hex)]",
+                       meta,
+                       active,
+                       20,
+                       active ? COLOR_NEON_CYAN  : COLOR_NEON_GREEN,
+                       active ? COLOR_NEON_GREEN : COLOR_NEON_CYAN,
+                       COLOR_NEON_GREEN,
+                       COLOR_NEON_GREEN,
+                       active ? COLOR_NEON_CYAN  : COLOR_NEON_GREEN);
+
+    // Live Coverage Stats Header Strip (y = py + 24)
+    const int cov_y = py + 24;
+    char cov_line[64];
+    ksnprintf(cov_line, sizeof(cov_line),
+              "Unique Hit Insns: %-6u | Gutter(F3): %-3s | Patches: %d",
+              cov_insns,
+              g_ui.show_cov_gutter ? "ON" : "OFF",
+              g_target.loaded ? g_target.patch_count : 0);
+    fb_draw_text_clipped(px + 10, cov_y, 60, cov_line,
+                         (cov_insns > 0U) ? COLOR_NEON_GREEN : COLOR_FG_DIM,
+                         COLOR_BG_PANEL);
+
+    const int div_y = py + 43;
+    fb_draw_hline(px + 8, div_y, pw - 16, COLOR_BORDER_NEON);
+
+    if (!g_target.loaded) {
+        fb_draw_text(px + 16, div_y + 18,
+                     "BOOKMARKS & LIGHTHOUSE COVERAGE ENGINE READY",
+                     COLOR_NEON_GREEN, COLOR_BG_PANEL);
+        fb_draw_text(px + 16, div_y + 44,
+                     "Run 'cov profile', 'cov diff', 'bindiff', or 'bm add'",
+                     COLOR_FG_PRIMARY, COLOR_BG_PANEL);
+        fb_draw_text(px + 16, div_y + 66,
+                     "to populate live bookmarks and execution frontiers.",
+                     COLOR_FG_DIM, COLOR_BG_PANEL);
+        return;
+    }
+
+    if (bm_total <= 0) {
+        fb_draw_text(px + 14, div_y + 18,
+                     "No active bookmarks recorded for current target.",
+                     COLOR_NEON_AMBER, COLOR_BG_PANEL);
+        fb_draw_text(px + 14, div_y + 42,
+                     "Use 'bm add <addr|sym> <TAG>', 'cov diff', or 'bindiff'",
+                     COLOR_FG_DIM, COLOR_BG_PANEL);
+        fb_draw_text(px + 14, div_y + 62,
+                     "to tag modified sites, crypto constants & unlocked blocks.",
+                     COLOR_FG_DIM, COLOR_BG_PANEL);
+        return;
+    }
+
+    // List up to 9 active bookmarks (most recent window if > 9, or 0..8)
+    const int max_vis   = 9;
+    const int start_idx = (bm_total > max_vis) ? (bm_total - max_vis) : 0;
+    const int show_cnt  = bm_total - start_idx;
+    const int list_y    = div_y + 4; // y = 353
+    const int stride    = 19;        // 9 * 19 = 171 -> 353..505 (bottom 521 < 535!)
+
+    for (int i = 0; i < show_cnt; ++i) {
+        const int            bidx   = start_idx + i;
+        const re_bookmark_t &bm     = g_target.bookmarks[bidx];
+        const int            ry     = list_y + i * stride;
+        const bool           is_cur = (bm.vaddr == g_ui.disasm_cursor);
+        const uint16_t       hits   = (bm.vaddr != 0ULL) ? cov_get_hit_count(bm.vaddr) : 0U;
+        const uint32_t       row_bg = is_cur ? 0xFF101B2EU
+                                             : ((hits > 0U) ? 0xFF0B241BU : COLOR_BG_PANEL);
+
+        if (row_bg != COLOR_BG_PANEL) {
+            fb_fill_rect(px + 2, ry, pw - 4, 16, row_bg);
+            fb_fill_rect(px + 2, ry, 3, 16, is_cur ? COLOR_NEON_CYAN : COLOR_NEON_GREEN);
+        }
+
+        // [01] 0x04001380 LABEL <sym>
+        char idx_str[8];
+        ksnprintf(idx_str, sizeof(idx_str), "[%02d]", bidx + 1);
+        fb_draw_text(px + 10, ry, idx_str, COLOR_NEON_CYAN, row_bg);
+
+        char addr_str[16];
+        ksnprintf(addr_str, sizeof(addr_str), "0x%08llx", (unsigned long long)bm.vaddr);
+        fb_draw_text(px + 50, ry, addr_str,
+                     (hits > 0U) ? COLOR_NEON_GREEN : COLOR_FG_PRIMARY, row_bg);
+
+        const uint32_t lbl_col = color_for_bookmark_label(bm.label);
+        fb_draw_text_clipped(px + 138, ry, 24, bm.label, lbl_col, row_bg);
+
+        char sym_hint[32];
+        if (hud_resolve_symbol_or_import(bm.vaddr, sym_hint, sizeof(sym_hint))) {
+            int lbl_len = (int)kstrlen(bm.label);
+            if (lbl_len > 24) lbl_len = 24;
+            int sx = px + 138 + lbl_len * 8 + 8;
+            if (sx < px + 340) sx = px + 340;
+            int avail = (px + pw - 8 - sx) / 8;
+            if (avail > 4) {
+                fb_draw_text_clipped(sx, ry, avail, sym_hint, COLOR_FG_DIM, row_bg);
+            }
+        }
+    }
+}
+
+// ============================================================================
 // Pane 4: Interactive NEXUS-RE Command Console (x=6, y=542, w=1268, h=230)
 // ============================================================================
 void render_console_pane(const char *current_cmdline) {
@@ -1555,33 +1775,39 @@ void render_bottom_keybar(void) {
         const char *desc;
     };
     const key_hint_t hints[] = {
-        { "F1", ":Help"      },
-        { "F2", ":BP"        },
-        { "F4", ":Stack/Hex" },
-        { "F5", ":Run"       },
-        { "F6", ":Decomp"    },
-        { "F7", ":Step"      },
-        { "F8", ":Trace"     },
-        { "F9", ":RevStep"   }
+        { "F1", ":Help"    },
+        { "F2", ":BP"      },
+        { "F3", ":CovMap"  },
+        { "F4", ":Pane3"   },
+        { "F5", ":Run"     },
+        { "F6", ":Decomp"  },
+        { "F7", ":Step"    },
+        { "F8", ":Trace"   },
+        { "F9", ":RevStep" }
     };
 
     const bool ttd_ready = (ttd_history_depth() > 0);
+    const bool cov_ready = g_ui.show_cov_gutter && (cov_unique_insns_hit() > 0U);
     const int  ky        = 780;
     int        kx        = 10;
 
     for (size_t i = 0; i < sizeof(hints) / sizeof(hints[0]); ++i) {
-        const bool is_f4_active = (i == 2 && g_ui.right_mid_stack_view);
-        const bool is_f6_active = (i == 4 && g_ui.left_pane_decompiler);
-        const bool is_f9_active = (i == 7 && ttd_ready);
+        const bool is_f3_active = (i == 2 && cov_ready);
+        const bool is_f4_stack  = (i == 3 && g_ui.right_mid_stack_view);
+        const bool is_f4_bmarks = (i == 3 && g_ui.right_mid_bookmarks_view);
+        const bool is_f6_active = (i == 5 && g_ui.left_pane_decompiler);
+        const bool is_f9_active = (i == 8 && ttd_ready);
 
         uint32_t kcol = COLOR_NEON_CYAN;
         uint32_t dcol = COLOR_FG_PRIMARY;
-        if (is_f4_active || is_f6_active) {
+        if (is_f4_stack || is_f6_active) {
             kcol = COLOR_NEON_PURPLE;
             dcol = COLOR_NEON_PURPLE;
-        } else if (is_f9_active) {
+        } else if (is_f3_active || is_f4_bmarks || is_f9_active) {
             kcol = COLOR_NEON_GREEN;
             dcol = COLOR_NEON_GREEN;
+        } else if (i == 2 && !g_ui.show_cov_gutter) {
+            dcol = COLOR_FG_DIM;
         }
 
         int klen = (int)kstrlen(hints[i].key);
@@ -1593,18 +1819,11 @@ void render_bottom_keybar(void) {
         kx += (int)kstrlen(hints[i].desc) * 8 + 12;
     }
 
-    const char *status_str = "| SMP+XARCH+PE64+TTD+DISK";
+    const char *status_str = "| TITAN v5.0";
     int rx = 1270 - (int)kstrlen(status_str) * 8;
-    fb_draw_text(rx,       ky, "| ",    COLOR_FG_DIM,      COLOR_BG_HEADER);
-    fb_draw_text(rx + 16,  ky, "SMP",   COLOR_NEON_GREEN,  COLOR_BG_HEADER);
-    fb_draw_text(rx + 40,  ky, "+",     COLOR_FG_DIM,      COLOR_BG_HEADER);
-    fb_draw_text(rx + 48,  ky, "XARCH", COLOR_NEON_AMBER,  COLOR_BG_HEADER);
-    fb_draw_text(rx + 88,  ky, "+",     COLOR_FG_DIM,      COLOR_BG_HEADER);
-    fb_draw_text(rx + 96,  ky, "PE64",  COLOR_NEON_PURPLE, COLOR_BG_HEADER);
-    fb_draw_text(rx + 128, ky, "+",     COLOR_FG_DIM,      COLOR_BG_HEADER);
-    fb_draw_text(rx + 136, ky, "TTD",   COLOR_NEON_GREEN,  COLOR_BG_HEADER);
-    fb_draw_text(rx + 160, ky, "+",     COLOR_FG_DIM,      COLOR_BG_HEADER);
-    fb_draw_text(rx + 168, ky, "DISK",  COLOR_NEON_CYAN,   COLOR_BG_HEADER);
+    fb_draw_text(rx,      ky, "| ",    COLOR_FG_DIM,     COLOR_BG_HEADER);
+    fb_draw_text(rx + 16, ky, "TITAN", COLOR_NEON_CYAN,  COLOR_BG_HEADER);
+    fb_draw_text(rx + 56, ky, " v5.0", COLOR_NEON_GREEN, COLOR_BG_HEADER);
 }
 
 } // namespace
@@ -1627,10 +1846,11 @@ void ui_console_clear(void) {
 
 void ui_init(void) {
     kmemset(&g_ui, 0, sizeof(g_ui));
-    g_ui.disasm_cursor = NEXUS_SANDBOX_BASE;
-    g_ui.hex_cursor    = NEXUS_SANDBOX_BASE;
-    g_ui.active_pane   = UI_PANE_DISASM;
-    g_ui.dirty         = true;
+    g_ui.disasm_cursor   = NEXUS_SANDBOX_BASE;
+    g_ui.hex_cursor      = NEXUS_SANDBOX_BASE;
+    g_ui.active_pane     = UI_PANE_DISASM;
+    g_ui.show_cov_gutter = true;
+    g_ui.dirty           = true;
     ui_console_clear();
 }
 
@@ -1761,6 +1981,8 @@ void ui_render_hud(const char *current_cmdline) {
     render_cpu_pane();
     if (g_ui.right_mid_stack_view) {
         render_telescoping_stack_pane();
+    } else if (g_ui.right_mid_bookmarks_view) {
+        render_bookmarks_coverage_pane();
     } else {
         render_hex_entropy_pane();
     }
