@@ -1,0 +1,11 @@
+# NEXUS-RE OS Build & Runtime Artifacts
+build/
+*.o
+*.rpl
+*.iso
+*.img
+*.tar
+*.ppm
+*.sock
+__pycache__/
+*.py[cod]

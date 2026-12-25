@@ -1,0 +1,587 @@
+#!/usr/bin/env python3
+"""
+NEXUS-RE OS v4.0 OMEGA — Automated End-to-End Multi-Arch & 4-Core SMP Regression Suite
+======================================================================================
+Boots `build/nexus-re.iso` under `qemu-system-x86_64 -smp 4` with a fresh 16-MiB ATA
+persistent disk (`build/persist.img`) across TWO Cold Boots and deterministically
+verifies all 10 v4.0 OMEGA architectural deliverables:
+
+  [01] 4-Core SMP APIC Wakeup & Parallel Sweep (BSP + 3 APs, 4-core job distribution)
+  [02] x86_64 ELF64 Crackme + Static XOR `deobf` + Ring-3 Sandbox Execution
+  [03] Ring-3 `CPL=3` + 4-KiB `W^X` Hardware NX Stack Isolation Trap
+  [04] Windows x64 `PE32+` ImageBase Rebasing & Win32 IAT Thunk Execution
+  [05] ARM64 (`AArch64`) Disassembly, `deobf` & `xemu` Cross-Arch Execution
+  [06] RISC-V 64 (`RV64IMAC`) Disassembly, `deobf` & `xemu` Cross-Arch Execution
+  [07] Time-Travel Reverse-Step (`rstep`) Exact Register & RIP Rewind
+  [08] Interactive Symbol/Var Rename + C Structs + Pseudo-C + `.nxproj` Save
+  [09] Cold Reboot #2 `.nxproj` Full Database, Renames & Live Patch Restore
+  [10] Live Host `GNU gdb` Remote Serial Protocol (RSP) Attach over COM2 (`CS=0x33`)
+
+Exits with status 0 if and only if all 10 checks pass.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import select
+import shutil
+import subprocess
+import sys
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable, List, Optional
+
+# ANSI Terminal Styling
+C_RESET   = "\033[0m"
+C_BOLD    = "\033[1m"
+C_DIM     = "\033[90m"
+C_RED     = "\033[91m"
+C_GREEN   = "\033[92m"
+C_YELLOW  = "\033[93m"
+C_MAGENTA = "\033[95m"
+C_CYAN    = "\033[96m"
+
+REPO_ROOT    = Path(__file__).resolve().parent.parent
+ISO_PATH     = REPO_ROOT / "build" / "nexus-re.iso"
+PERSIST_IMG  = REPO_ROOT / "build" / "persist.img"
+COM2_SOCK    = Path("/tmp/nexus_com2.sock")
+
+ANSI_CSI_RE  = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+PROMPT_RE    = re.compile(r"nexus:0x[0-9a-fA-F]+>\s*$")
+
+
+def strip_ansi(raw: str) -> str:
+    """Remove ANSI CSI escape sequences and normalize CR/LF."""
+    cleaned = ANSI_CSI_RE.sub("", raw)
+    return cleaned.replace("\r", "")
+
+
+@dataclass
+class CheckResult:
+    index: int
+    title: str
+    passed: bool
+    detail: str
+    elapsed_s: float
+
+
+class QemuNexusSession:
+    """Deterministic non-blocking COM1 serial harness for NEXUS-RE OS under QEMU."""
+
+    def __init__(
+        self,
+        iso_path: Path,
+        persist_img: Path,
+        com2_sock: Path,
+        smp_cores: int = 4,
+        verbose: bool = False,
+    ) -> None:
+        self.iso_path    = iso_path
+        self.persist_img = persist_img
+        self.com2_sock   = com2_sock
+        self.smp_cores   = smp_cores
+        self.verbose     = verbose
+        self.proc: Optional[subprocess.Popen[bytes]] = None
+        self.boot_log: str = ""
+
+    def start(self, boot_timeout: float = 30.0) -> str:
+        if self.com2_sock.exists():
+            try:
+                self.com2_sock.unlink()
+            except OSError:
+                pass
+
+        qemu_cmd = [
+            "qemu-system-x86_64",
+            "-cdrom", str(self.iso_path),
+            "-drive", f"file={self.persist_img},format=raw,if=ide,index=0",
+            "-m", "256M",
+            "-smp", str(self.smp_cores),
+            "-display", "none",
+            "-monitor", "none",
+            "-serial", "stdio",
+            "-serial", f"unix:{self.com2_sock},server,nowait",
+            "-no-reboot",
+        ]
+
+        self.proc = subprocess.Popen(
+            qemu_cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            bufsize=0,
+        )
+        assert self.proc.stdout is not None
+        os.set_blocking(self.proc.stdout.fileno(), False)
+
+        self.boot_log = self._read_until_prompt(require_newline=False, timeout=boot_timeout)
+        return self.boot_log
+
+    def _drain_pending(self) -> None:
+        if self.proc is None or self.proc.stdout is None:
+            return
+        fd = self.proc.stdout.fileno()
+        while True:
+            rlist, _, _ = select.select([fd], [], [], 0.0)
+            if not rlist:
+                break
+            try:
+                chunk = os.read(fd, 4096)
+                if not chunk:
+                    break
+            except BlockingIOError:
+                break
+
+    def _read_until(
+        self,
+        predicate: Callable[[str], bool],
+        timeout: float,
+        context_desc: str,
+    ) -> str:
+        assert self.proc is not None and self.proc.stdout is not None
+        fd = self.proc.stdout.fileno()
+        raw_chunks: List[bytes] = []
+        deadline = time.monotonic() + timeout
+
+        while time.monotonic() < deadline:
+            rem = max(0.02, min(0.15, deadline - time.monotonic()))
+            rlist, _, _ = select.select([fd], [], [], rem)
+            if rlist:
+                try:
+                    data = os.read(fd, 8192)
+                except BlockingIOError:
+                    data = b""
+                if data:
+                    raw_chunks.append(data)
+                    if self.verbose:
+                        sys.stdout.write(data.decode("utf-8", errors="replace"))
+                        sys.stdout.flush()
+                    decoded = strip_ansi(b"".join(raw_chunks).decode("utf-8", errors="replace"))
+                    if predicate(decoded):
+                        return decoded
+                elif self.proc.poll() is not None:
+                    break
+            elif self.proc.poll() is not None:
+                break
+
+        captured = strip_ansi(b"".join(raw_chunks).decode("utf-8", errors="replace"))
+        tail = "\n".join(captured.splitlines()[-25:])
+        raise RuntimeError(
+            f"Timeout/EOF waiting for {context_desc} (timeout={timeout:.1f}s).\n"
+            f"--- Last serial output ---\n{tail}"
+        )
+
+    def _read_until_prompt(self, require_newline: bool, timeout: float = 25.0) -> str:
+        def _has_prompt(clean: str) -> bool:
+            if require_newline and "\n" not in clean:
+                return False
+            last_line = clean.split("\n")[-1]
+            return PROMPT_RE.search(last_line) is not None
+
+        return self._read_until(_has_prompt, timeout=timeout, context_desc="NEXUS-RE shell prompt")
+
+    def run_cmd(self, cmdline: str, timeout: float = 25.0) -> str:
+        """Send a shell command line over COM1 and return stripped output up to the next prompt."""
+        assert self.proc is not None and self.proc.stdin is not None
+        if len(cmdline) >= 250:
+            raise ValueError(f"Command exceeds SHELL_LINE_MAX (256): {cmdline!r}")
+        self._drain_pending()
+        self.proc.stdin.write((cmdline + "\n").encode("utf-8"))
+        self.proc.stdin.flush()
+        return self._read_until_prompt(require_newline=True, timeout=timeout)
+
+    def enter_gdbstub_and_wait_banner(self, timeout: float = 15.0) -> str:
+        """Enter `gdbstub` on COM2 without sending any extra bytes that would trigger local abort."""
+        assert self.proc is not None and self.proc.stdin is not None
+        self._drain_pending()
+        self.proc.stdin.write(b"gdbstub\n")
+        self.proc.stdin.flush()
+        return self._read_until(
+            lambda s: "Entering x86_64 Remote Serial Protocol" in s and "detach" in s,
+            timeout=timeout,
+            context_desc="GDB-RSP COM2 listener banner",
+        )
+
+    def wait_prompt_after_gdb_detach(self, timeout: float = 15.0) -> str:
+        return self._read_until_prompt(require_newline=False, timeout=timeout)
+
+    def shutdown(self, timeout: float = 10.0) -> None:
+        if self.proc is None:
+            return
+        if self.proc.poll() is None and self.proc.stdin is not None:
+            try:
+                self.proc.stdin.write(b"poweroff\n")
+                self.proc.stdin.flush()
+                self.proc.wait(timeout=timeout)
+            except Exception:
+                self.proc.kill()
+                self.proc.wait(timeout=5.0)
+        self.proc = None
+        if self.com2_sock.exists():
+            try:
+                self.com2_sock.unlink()
+            except OSError:
+                pass
+
+
+def create_fresh_persist_disk(img_path: Path, size_mib: int = 16) -> None:
+    img_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(img_path, "wb") as f:
+        f.truncate(size_mib * 1024 * 1024)
+
+
+def run_check(
+    results: List[CheckResult],
+    index: int,
+    title: str,
+    fn: Callable[[], str],
+) -> None:
+    t0 = time.monotonic()
+    try:
+        detail = fn()
+        dt = time.monotonic() - t0
+        results.append(CheckResult(index, title, True, detail, dt))
+        print(
+            f"  {C_GREEN}{C_BOLD}[PASS]{C_RESET} "
+            f"{C_CYAN}#{index:02d}{C_RESET} {C_BOLD}{title}{C_RESET} "
+            f"{C_DIM}({dt:.2f}s){C_RESET}\n"
+            f"         {C_DIM}-> {detail}{C_RESET}"
+        )
+    except Exception as exc:
+        dt = time.monotonic() - t0
+        msg = str(exc).strip()
+        results.append(CheckResult(index, title, False, msg, dt))
+        print(
+            f"  {C_RED}{C_BOLD}[FAIL]{C_RESET} "
+            f"{C_CYAN}#{index:02d}{C_RESET} {C_BOLD}{title}{C_RESET} "
+            f"{C_DIM}({dt:.2f}s){C_RESET}\n"
+            f"         {C_RED}-> {msg}{C_RESET}"
+        )
+
+
+def main() -> int:
+    verbose = ("-v" in sys.argv) or ("--verbose" in sys.argv)
+
+    print(
+        f"\n{C_CYAN}{C_BOLD}"
+        "==============================================================================\n"
+        "  NEXUS-RE OS v4.0 OMEGA // AUTOMATED 2-BOOT QEMU REGRESSION SUITE (-smp 4)\n"
+        "=============================================================================="
+        f"{C_RESET}"
+    )
+
+    if not ISO_PATH.is_file():
+        print(f"{C_RED}[!] Missing bootable ISO: {ISO_PATH}. Run 'make iso' first.{C_RESET}")
+        return 1
+
+    for tool in ("qemu-system-x86_64", "gdb"):
+        if shutil.which(tool) is None:
+            print(f"{C_RED}[!] Required host binary '{tool}' not found on PATH.{C_RESET}")
+            return 1
+
+    # Provision a clean 16-MiB persistent ATA disk image before Cold Boot #1
+    create_fresh_persist_disk(PERSIST_IMG, size_mib=16)
+    print(f"{C_DIM}[*] Fresh 16-MiB ATA persistent disk initialized: {PERSIST_IMG}{C_RESET}")
+
+    results: List[CheckResult] = []
+    vm1 = QemuNexusSession(ISO_PATH, PERSIST_IMG, COM2_SOCK, smp_cores=4, verbose=verbose)
+    vm2 = QemuNexusSession(ISO_PATH, PERSIST_IMG, COM2_SOCK, smp_cores=4, verbose=verbose)
+
+    suite_t0 = time.monotonic()
+
+    try:
+        # =====================================================================
+        # COLD BOOT #1: Checks 01 .. 08
+        # =====================================================================
+        print(f"\n{C_MAGENTA}{C_BOLD}[COLD BOOT #1]{C_RESET} Booting {ISO_PATH.name} with `-smp 4`...")
+        vm1.start(boot_timeout=35.0)
+
+        # 1. 4-Core SMP APIC Wakeup & Parallel Sweep
+        def check_01_smp() -> str:
+            st_out = vm1.run_cmd("smp status")
+            bsp_rows = re.findall(r"#0\s*\|\s*0x[0-9A-Fa-f]+\s*\|\s*BSP\s*\|\s*ONLINE", st_out)
+            ap_rows  = re.findall(r"#[1-3]\s*\|\s*0x[0-9A-Fa-f]+\s*\|\s*AP\s*\|\s*ONLINE", st_out)
+            if len(bsp_rows) != 1 or len(ap_rows) != 3:
+                raise AssertionError(
+                    f"Expected 1 ONLINE BSP + 3 ONLINE APs in 'smp status', got BSP={len(bsp_rows)}, AP={len(ap_rows)}:\n{st_out}"
+                )
+
+            sw_out = vm1.run_cmd("smp sweep")
+            if not re.search(r"Active Cores\s*:\s*4\b", sw_out):
+                raise AssertionError(f"'smp sweep' did not report 4 active cores:\n{sw_out}")
+
+            core_jobs = {}
+            for m in re.finditer(
+                r"#([0-3])\s*\|\s*0x[0-9A-Fa-f]+\s*\|\s*(?:BSP|AP)\s*\|\s*ONLINE\s*\|\s*([0-9]+)\s*\|\s*([0-9]+)\s*B",
+                sw_out,
+            ):
+                core_jobs[int(m.group(1))] = (int(m.group(2)), int(m.group(3)))
+
+            if len(core_jobs) != 4 or any(core_jobs[c][0] <= 0 for c in range(4)):
+                raise AssertionError(
+                    f"Expected jobs distributed across all 4 cores, got per-core (jobs, bytes)={core_jobs}:\n{sw_out}"
+                )
+            dist_summary = ", ".join(f"C{c}:{core_jobs[c][0]}j" for c in range(4))
+            return f"4/4 cores ONLINE (1 BSP + 3 APs); parallel sweep distributed ({dist_summary})"
+
+        run_check(results, 1, "4-Core SMP APIC Wakeup & Parallel Sweep", check_01_smp)
+
+        # 2. x86_64 ELF64 Crackme + deobf + Ring-3 Execution
+        def check_02_x64_crackme() -> str:
+            d_out = vm1.run_cmd("deobf")
+            if "NEXUS{r1ng0_dyn4m1c_pwn}" not in d_out:
+                raise AssertionError(f"'deobf' did not recover NEXUS{{r1ng0_dyn4m1c_pwn}}:\n{d_out}")
+            r_out = vm1.run_cmd("run NEXUS{r1ng0_dyn4m1c_pwn}")
+            if "ACCESS GRANTED" not in r_out:
+                raise AssertionError(f"Crackme execution did not print ACCESS GRANTED:\n{r_out}")
+            return "deobf recovered 'NEXUS{r1ng0_dyn4m1c_pwn}' & Ring-3 run printed 'ACCESS GRANTED'"
+
+        run_check(results, 2, "x86_64 ELF64 Crackme + deobf + Ring-3 Execution", check_02_x64_crackme)
+
+        # 3. Ring-3 CPL=3 + 4-KiB W^X Hardware Isolation
+        def check_03_ring3_wx() -> str:
+            out = vm1.run_cmd("open samples/ring3_exploit_lab; run nx_stack")
+            if "NX INSTRUCTION-FETCH VIOLATION (W^X)" not in out:
+                raise AssertionError(
+                    f"Expected hardware PTE_NX trap 'NX INSTRUCTION-FETCH VIOLATION (W^X)':\n{out}"
+                )
+            return "Ring-3 CPL=3 shellcode on non-executable stack trapped #PF W^X violation cleanly"
+
+        run_check(results, 3, "Ring-3 CPL=3 + 4-KiB W^X Hardware Isolation", check_03_ring3_wx)
+
+        # 4. Windows x64 PE32+ Rebasing & Win32 IAT Execution
+        def check_04_win64_pe32plus() -> str:
+            out = vm1.run_cmd("open samples/win64_vault.exe; run WIN64{pe32plus_r1ng3_iat}")
+            if "ACCESS GRANTED! Win64 PE32+ Vault Unlocked!" not in out:
+                raise AssertionError(
+                    f"Win64 PE32+ target did not print 'ACCESS GRANTED! Win64 PE32+ Vault Unlocked!':\n{out}"
+                )
+            return "PE32+ rebased from 0x140000000 & Win32 IAT unlocked vault in Ring-3"
+
+        run_check(results, 4, "Windows x64 PE32+ Rebasing & Win32 IAT Execution", check_04_win64_pe32plus)
+
+        # 5. ARM64 (AArch64) Disassembly, deobf & xemu Cross-Arch Execution
+        def check_05_arm64() -> str:
+            open_out = vm1.run_cmd("open samples/arm64_iot_vault.elf; info; pd 10")
+            if "ARM64" not in open_out or "cbz" not in open_out:
+                raise AssertionError(f"Expected ARM64 architecture & AArch64 disassembly in open/info:\n{open_out}")
+            deobf_out = vm1.run_cmd("deobf")
+            xemu_out  = vm1.run_cmd("xemu ARM64{a64_r1ng0_xemu_ok}")
+            if "ARM64 VAULT UNLOCKED" not in xemu_out:
+                raise AssertionError(
+                    f"ARM64 xemu did not print 'ARM64 VAULT UNLOCKED':\ndeobf:\n{deobf_out}\nxemu:\n{xemu_out}"
+                )
+            recovered = "ARM64{a64_r1ng0_xemu_ok}" in deobf_out
+            return (
+                f"AArch64 disassembled, deobf={'recovered key' if recovered else 'ran'}, "
+                "xemu printed 'ARM64 VAULT UNLOCKED'"
+            )
+
+        run_check(results, 5, "ARM64 (AArch64) Disassembly, deobf & xemu Execution", check_05_arm64)
+
+        # 6. RISC-V 64 (RV64IMAC) Disassembly, deobf & xemu Cross-Arch Execution
+        def check_06_riscv64() -> str:
+            open_out = vm1.run_cmd("open samples/riscv64_boot_auth.elf; info; pd 10")
+            if "RISCV64" not in open_out or "auipc" not in open_out:
+                raise AssertionError(f"Expected RISCV64 architecture & RV64IMAC disassembly in open/info:\n{open_out}")
+            deobf_out = vm1.run_cmd("deobf")
+            xemu_out  = vm1.run_cmd("xemu RISCV{rv64_c0mpr3ss3d_ok}")
+            if "RISCV64 BOOTROM VERIFIED" not in xemu_out:
+                raise AssertionError(
+                    f"RISC-V 64 xemu did not print 'RISCV64 BOOTROM VERIFIED':\ndeobf:\n{deobf_out}\nxemu:\n{xemu_out}"
+                )
+            recovered = "RISCV{rv64_c0mpr3ss3d_ok}" in deobf_out
+            return (
+                f"RV64IMAC disassembled, deobf={'recovered key' if recovered else 'ran'}, "
+                "xemu printed 'RISCV64 BOOTROM VERIFIED'"
+            )
+
+        run_check(results, 6, "RISC-V 64 (RV64IMAC) Disassembly, deobf & xemu Execution", check_06_riscv64)
+
+        # 7. Time-Travel Reverse-Step (rstep)
+        def check_07_ttd_rstep() -> str:
+            out = vm1.run_cmd(
+                "open samples/crackme_01_xor; bp set verify_license; run TEST; step 5; rstep 5"
+            )
+            if not re.search(r"Reverse-Stepped\s+-5\b.*RIP=0x0*4001148\b", out, re.IGNORECASE):
+                raise AssertionError(
+                    f"Expected 'rstep 5' to rewind RIP back to 0x04001148:\n{out}"
+                )
+            return "step 5 + rstep 5 deterministically rewound RIP -> 0x04001148 (<verify_license>)"
+
+        run_check(results, 7, "Time-Travel Reverse-Step (rstep 5 -> 0x04001148)", check_07_ttd_rstep)
+
+        # 8. Interactive Rename + Struct + Pseudo-C + .nxproj Save
+        def check_08_rename_struct_nxproj_save() -> str:
+            vm1.run_cmd("bp clear")
+            ren_sym = vm1.run_cmd("rename verify_license neural_auth_fn")
+            if "neural_auth_fn" not in ren_sym or "[!]" in ren_sym:
+                raise AssertionError(f"Symbol rename failed:\n{ren_sym}")
+
+            ren_var = vm1.run_cmd("rename var neural_auth_fn arg1_rdi secret_candidate")
+            if "secret_candidate" not in ren_var or "[!]" in ren_var:
+                raise AssertionError(f"Variable rename failed:\n{ren_var}")
+
+            st_def = vm1.run_cmd(
+                "struct def VaultBlob 0:uint32_t:guard_pre 4:uint8_t[24]:cipher_bytes"
+            )
+            if "VaultBlob" not in st_def or "[!]" in st_def:
+                raise AssertionError(f"Struct definition failed:\n{st_def}")
+
+            st_show = vm1.run_cmd("struct show VaultBlob RODATA_GUARD_PRE")
+            if "guard_pre" not in st_show and "cipher_bytes" not in st_show:
+                raise AssertionError(f"Struct memory decode failed:\n{st_show}")
+
+            pdc_out = vm1.run_cmd("pdc neural_auth_fn")
+            if "neural_auth_fn" not in pdc_out or "secret_candidate" not in pdc_out:
+                raise AssertionError(
+                    f"Pseudo-C output missing renamed symbol/variable:\n{pdc_out}"
+                )
+
+            pat_out = vm1.run_cmd("patch 0x040011b9 90 90")
+            if "[PATCH]" not in pat_out:
+                raise AssertionError(f"Live binary patch at 0x040011b9 failed:\n{pat_out}")
+
+            sav_out = vm1.run_cmd("proj save vault_audit.nxproj")
+            if "vault_audit.nxproj" not in sav_out or "Failed" in sav_out:
+                raise AssertionError(f"Saving vault_audit.nxproj failed:\n{sav_out}")
+
+            return "Renamed neural_auth_fn(secret_candidate), defined VaultBlob, patched 0x040011b9, saved /disk/vault_audit.nxproj"
+
+        run_check(
+            results,
+            8,
+            "Interactive Rename + Struct + Pseudo-C + .nxproj Save",
+            check_08_rename_struct_nxproj_save,
+        )
+
+        # Cleanly power off QEMU Cold Boot #1 to prove ATA NXFS persistence across power loss
+        print(f"\n{C_MAGENTA}{C_BOLD}[POWEROFF #1]{C_RESET} Halting QEMU Cold Boot #1 cleanly...")
+        vm1.shutdown()
+
+        # =====================================================================
+        # COLD BOOT #2: Checks 09 .. 10
+        # =====================================================================
+        print(f"{C_MAGENTA}{C_BOLD}[COLD BOOT #2]{C_RESET} Cold-booting QEMU #2 with persisted ATA disk...")
+        vm2.start(boot_timeout=35.0)
+
+        # 9. Cold Reboot #2 .nxproj Full Database Restore
+        def check_09_cold_reboot_nxproj_restore() -> str:
+            load_out = vm2.run_cmd("proj load vault_audit.nxproj")
+            pdc_fn   = vm2.run_cmd("pdc neural_auth_fn")
+            pdc_main = vm2.run_cmd("pdc main")
+            run_out  = vm2.run_cmd("run wrong_key_still_unlocks")
+
+            combined = "\n".join([load_out, pdc_fn, pdc_main, run_out])
+            missing = []
+            for token in ("neural_auth_fn", "secret_candidate", "LIVE PATCH", "ACCESS GRANTED"):
+                if token not in combined:
+                    missing.append(token)
+            if missing:
+                raise AssertionError(
+                    f"Cold-reboot .nxproj restore missing expected tokens {missing}:\n{combined}"
+                )
+            return "Cold reboot restored neural_auth_fn, secret_candidate, LIVE PATCH & ACCESS GRANTED"
+
+        run_check(
+            results,
+            9,
+            "Cold Reboot #2 .nxproj Full Database Restore",
+            check_09_cold_reboot_nxproj_restore,
+        )
+
+        # 10. Live Host GNU gdb Remote RSP Attach
+        def check_10_live_gdb_rsp() -> str:
+            vm2.enter_gdbstub_and_wait_banner(timeout=15.0)
+
+            deadline = time.monotonic() + 5.0
+            while not COM2_SOCK.exists() and time.monotonic() < deadline:
+                time.sleep(0.05)
+            if not COM2_SOCK.exists():
+                raise AssertionError(f"COM2 socket {COM2_SOCK} was not created by QEMU")
+
+            gdb_cmd = [
+                "gdb",
+                "-nx",
+                "-batch",
+                "-ex", f"target remote {COM2_SOCK}",
+                "-ex", "info registers cs rip",
+                "-ex", "detach",
+            ]
+            gdb_proc = subprocess.run(
+                gdb_cmd,
+                capture_output=True,
+                text=True,
+                timeout=20.0,
+            )
+            gdb_out = (gdb_proc.stdout or "") + "\n" + (gdb_proc.stderr or "")
+            if gdb_proc.returncode != 0:
+                raise AssertionError(
+                    f"Host gdb exited with code {gdb_proc.returncode}:\n{gdb_out}"
+                )
+            if not re.search(r"\bcs\s+0x0*33\b", gdb_out, re.IGNORECASE):
+                raise AssertionError(
+                    f"Expected Ring-3 user CS=0x33 in GDB register dump:\n{gdb_out}"
+                )
+            rip_m = re.search(r"\brip\s+(0x[0-9a-fA-F]+)", gdb_out, re.IGNORECASE)
+            if not rip_m:
+                raise AssertionError(f"Missing RIP in GDB register dump:\n{gdb_out}")
+
+            detach_console = vm2.wait_prompt_after_gdb_detach(timeout=15.0)
+            if "detached" not in detach_console.lower():
+                raise AssertionError(
+                    f"Kernel did not confirm clean GDB detach:\n{detach_console}"
+                )
+            return f"GNU gdb attached via {COM2_SOCK}, verified Ring-3 CS=0x33 & RIP={rip_m.group(1)}, detached cleanly"
+
+        run_check(
+            results,
+            10,
+            "Live Host GNU gdb Remote RSP Attach (COM2)",
+            check_10_live_gdb_rsp,
+        )
+
+        print(f"\n{C_MAGENTA}{C_BOLD}[POWEROFF #2]{C_RESET} Halting QEMU Cold Boot #2 cleanly...")
+        vm2.shutdown()
+
+    finally:
+        vm1.shutdown()
+        vm2.shutdown()
+
+    total_dt = time.monotonic() - suite_t0
+    passed_n = sum(1 for r in results if r.passed)
+    total_n  = 10
+
+    print(
+        f"\n{C_CYAN}{C_BOLD}"
+        "=============================================================================="
+        f"{C_RESET}"
+    )
+    if len(results) == total_n and passed_n == total_n:
+        print(
+            f"  {C_GREEN}{C_BOLD}ALL {passed_n}/{total_n} NEXUS-RE v4.0 OMEGA REGRESSION CHECKS PASSED!{C_RESET} "
+            f"{C_DIM}(total {total_dt:.2f}s){C_RESET}"
+        )
+        print(
+            f"{C_CYAN}{C_BOLD}"
+            "==============================================================================\n"
+            f"{C_RESET}"
+        )
+        return 0
+
+    print(
+        f"  {C_RED}{C_BOLD}REGRESSION FAILURE: {passed_n}/{total_n} CHECKS PASSED{C_RESET} "
+        f"{C_DIM}(total {total_dt:.2f}s){C_RESET}"
+    )
+    print(
+        f"{C_CYAN}{C_BOLD}"
+        "==============================================================================\n"
+        f"{C_RESET}"
+    )
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

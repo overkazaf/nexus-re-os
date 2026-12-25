@@ -1,0 +1,171 @@
+# ==============================================================================
+# NEXUS-RE OS v4.0 OMEGA // 4-Core SMP Bare-Metal Reverse Engineering OS
+# ==============================================================================
+
+CC       := gcc
+CXX      := g++
+AS       := nasm
+LD       := ld
+OBJCOPY  := objcopy
+
+BUILD    := build
+ISO_DIR  := $(BUILD)/isodir
+INITRD   := $(BUILD)/initrd_root
+
+COMMON_WARN := -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare
+KERNEL_FLAGS := -m64 -ffreestanding -fno-stack-protector -fno-pic -fno-pie \
+                -mno-red-zone -mno-mmx -mno-sse -mno-sse2 -mcmodel=kernel \
+                -O2 $(COMMON_WARN) -Iinclude -Isdk
+
+CFLAGS   := $(KERNEL_FLAGS) -std=gnu11
+CXXFLAGS := $(KERNEL_FLAGS) -std=gnu++20 -fno-exceptions -fno-rtti -fno-use-cxa-atexit
+ASFLAGS  := -f elf64
+LDFLAGS  := -m elf_x86_64 -nostdlib -z max-page-size=0x1000 -z noexecstack -T linker.ld
+
+# Plugin compiler flags: produces ELF64 relocatable .rpl objects!
+PLUGIN_CXXFLAGS := -m64 -ffreestanding -fno-stack-protector -fno-pic -fno-pie \
+                   -mno-red-zone -mno-mmx -mno-sse -mno-sse2 -mcmodel=kernel \
+                   -fno-exceptions -fno-rtti -fno-use-cxa-atexit -std=gnu++20 \
+                   -O2 $(COMMON_WARN) -Isdk
+
+# Target sample binaries flags: freestanding ELF64 executables @ 0x04000000
+TARGET_CFLAGS := -m64 -ffreestanding -fno-stack-protector -fno-pic -fno-pie \
+                 -mno-red-zone -mno-sse -O1 -g -Wall -std=gnu11
+TARGET_LDFLAGS := -m elf_x86_64 -nostdlib -z max-page-size=0x1000 -T targets/target.ld
+
+KERNEL_ASM_SRCS := kernel/arch/boot.asm
+KERNEL_CPP_SRCS := \
+    kernel/arch/idt_gdt.cpp \
+    kernel/arch/hw_debug.cpp \
+    kernel/arch/paging_ring3.cpp \
+    kernel/arch/smp.cpp \
+    kernel/core/klibc.cpp \
+    kernel/core/memory.cpp \
+    kernel/core/multiboot2.cpp \
+    kernel/core/tarfs.cpp \
+    kernel/core/sandbox.cpp \
+    kernel/debug/gdb_stub.cpp \
+    kernel/debug/timetravel.cpp \
+    kernel/drivers/serial.cpp \
+    kernel/drivers/keyboard.cpp \
+    kernel/drivers/fb_bga.cpp \
+    kernel/drivers/ata_disk.cpp \
+    kernel/main.cpp \
+    re_core/elf_analyzer.cpp \
+    re_core/pe_loader.cpp \
+    re_core/cross_arch.cpp \
+    re_core/project_db.cpp \
+    re_core/disasm_x86_64.cpp \
+    re_core/cfg_xref.cpp \
+    re_core/scanner_patcher.cpp \
+    re_core/decompiler.cpp \
+    plugin_sys/plugin_mgr.cpp \
+    ui/font8x16.cpp \
+    ui/workbench_hud.cpp \
+    ui/shell.cpp
+
+KERNEL_OBJS := \
+    $(patsubst %.asm,$(BUILD)/%.o,$(KERNEL_ASM_SRCS)) \
+    $(patsubst %.cpp,$(BUILD)/%.o,$(KERNEL_CPP_SRCS))
+
+PLUGIN_SRCS := $(wildcard plugin_sys/plugins/*.cpp)
+PLUGIN_RPLS := $(patsubst plugin_sys/plugins/%.cpp,$(INITRD)/plugins/%.rpl,$(PLUGIN_SRCS))
+
+TARGET_SRCS := $(wildcard targets/*.c)
+TARGET_ELFS := $(patsubst targets/%.c,$(INITRD)/samples/%,$(TARGET_SRCS))
+
+WIN64_CC    := x86_64-w64-mingw32-gcc
+WIN64_SRCS  := $(wildcard targets/win64/*.c)
+WIN64_EXES  := $(patsubst targets/win64/%.c,$(INITRD)/samples/%.exe,$(WIN64_SRCS))
+
+CROSS_ARM64_ELF := $(if $(wildcard targets/cross/arm64_iot_vault.s),$(INITRD)/samples/arm64_iot_vault.elf,)
+CROSS_RV64_ELF  := $(if $(wildcard targets/cross/riscv64_boot_auth.s),$(INITRD)/samples/riscv64_boot_auth.elf,)
+
+KERNEL_ELF  := $(BUILD)/nexus-kernel.elf
+INITRD_TAR  := $(BUILD)/initrd.tar
+ISO_IMG     := $(BUILD)/nexus-re.iso
+PERSIST_IMG := $(BUILD)/persist.img
+
+.PHONY: all dirs plugins targets initrd disk iso run run-headless test clean plugin
+
+all: iso disk
+
+dirs:
+	@mkdir -p $(BUILD)/kernel/arch $(BUILD)/kernel/core $(BUILD)/kernel/debug $(BUILD)/kernel/drivers
+	@mkdir -p $(BUILD)/re_core $(BUILD)/plugin_sys $(BUILD)/ui
+	@mkdir -p $(INITRD)/plugins $(INITRD)/samples $(INITRD)/docs
+	@mkdir -p $(ISO_DIR)/boot/grub
+
+$(BUILD)/%.o: %.asm | dirs
+	$(AS) $(ASFLAGS) $< -o $@
+
+$(BUILD)/%.o: %.cpp | dirs
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+$(KERNEL_ELF): $(KERNEL_OBJS) linker.ld
+	$(LD) $(LDFLAGS) -o $@ $(KERNEL_OBJS)
+
+# Build dynamic ELF64 ET_REL plugins (.rpl)
+$(INITRD)/plugins/%.rpl: plugin_sys/plugins/%.cpp sdk/nexus_plugin.h | dirs
+	$(CXX) $(PLUGIN_CXXFLAGS) -c $< -o $@
+
+plugins: $(PLUGIN_RPLS)
+
+# Build single external plugin: make plugin FILE=path/to/my_plugin.cpp
+plugin:
+	@test -n "$(FILE)" || (echo "Usage: make plugin FILE=path/to/my_plugin.cpp" && exit 1)
+	@mkdir -p $(BUILD)/ext_plugins
+	$(CXX) $(PLUGIN_CXXFLAGS) -c $(FILE) -o $(BUILD)/ext_plugins/$$(basename $(FILE) .cpp).rpl
+	@echo "[+] Built NEXUS-RE plugin: $(BUILD)/ext_plugins/$$(basename $(FILE) .cpp).rpl"
+
+# Build freestanding ELF64 reverse-engineering challenge targets
+$(INITRD)/samples/%: targets/%.c targets/target.ld | dirs
+	$(CC) $(TARGET_CFLAGS) -c $< -o $(BUILD)/target_$*.o
+	$(LD) $(TARGET_LDFLAGS) -o $@ $(BUILD)/target_$*.o
+
+# Build Windows x64 PE32+ (.exe) reverse-engineering targets via MinGW-w64
+$(INITRD)/samples/%.exe: targets/win64/%.c | dirs
+	$(WIN64_CC) -O1 -mno-sse -fno-stack-protector -nostdlib \
+		-Wl,--entry,WinMainCRTStartup -Wl,--image-base,0x140000000 \
+		$< -lkernel32 -luser32 -o $@
+
+# Build Cross-Architecture ARM64 (AArch64) & RISC-V 64 (RV64IMAC) ELF64 targets
+$(INITRD)/samples/arm64_iot_vault.elf: targets/cross/arm64_iot_vault.s | dirs
+	aarch64-linux-gnu-as $< -o $(BUILD)/arm64_iot_vault.o
+	aarch64-linux-gnu-ld -nostdlib -z max-page-size=0x1000 -Ttext=0x04001000 $(BUILD)/arm64_iot_vault.o -o $@
+
+$(INITRD)/samples/riscv64_boot_auth.elf: targets/cross/riscv64_boot_auth.s | dirs
+	riscv64-linux-gnu-as -march=rv64imac $< -o $(BUILD)/riscv64_boot_auth.o
+	riscv64-linux-gnu-ld -nostdlib -z max-page-size=0x1000 -Ttext=0x04001000 $(BUILD)/riscv64_boot_auth.o -o $@
+
+targets: $(TARGET_ELFS) $(WIN64_EXES) $(CROSS_ARM64_ELF) $(CROSS_RV64_ELF)
+
+$(INITRD_TAR): plugins targets | dirs
+	@printf "NEXUS-RE OS v4.0 OMEGA // 4-Core SMP Bare-Metal Reverse Engineering OS (x86_64 ELF64 + Win64 PE32+ + ARM64 + RISC-V64 + Ring-3 W^X + Time-Travel + .nxproj ATA Disk)\n" > $(INITRD)/docs/README.txt
+	tar --format=ustar -cf $(INITRD_TAR) -C $(INITRD) plugins samples docs
+
+disk: | dirs
+	@test -f $(PERSIST_IMG) || dd if=/dev/zero of=$(PERSIST_IMG) bs=1M count=16 status=none
+
+iso: $(KERNEL_ELF) $(INITRD_TAR) grub/grub.cfg disk
+	cp $(KERNEL_ELF) $(ISO_DIR)/boot/nexus-kernel.elf
+	cp $(INITRD_TAR) $(ISO_DIR)/boot/initrd.tar
+	cp grub/grub.cfg $(ISO_DIR)/boot/grub/grub.cfg
+	grub-mkrescue -o $(ISO_IMG) $(ISO_DIR) 2>/dev/null
+	@echo "[+] Bootable ISO ready: $(ISO_IMG) (Persistent Disk: $(PERSIST_IMG))"
+
+run: iso disk
+	qemu-system-x86_64 -smp 4 -cdrom $(ISO_IMG) -drive file=$(PERSIST_IMG),format=raw,if=ide,index=0 \
+		-m 256M -vga std -serial stdio \
+		-serial unix:/tmp/nexus_com2.sock,server,nowait -no-reboot
+
+run-headless: iso disk
+	qemu-system-x86_64 -smp 4 -cdrom $(ISO_IMG) -drive file=$(PERSIST_IMG),format=raw,if=ide,index=0 \
+		-m 256M -display none -serial stdio \
+		-serial unix:/tmp/nexus_com2.sock,server,nowait -no-reboot
+
+test: iso disk
+	python3 tests/run_regression.py
+
+clean:
+	rm -rf $(BUILD)
