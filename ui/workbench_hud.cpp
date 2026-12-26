@@ -1,6 +1,7 @@
 #include "ui_shell.h"
 #include "drivers.h"
 #include "re_core.h"
+#include "ssa_ir.h"
 #include "sandbox.h"
 #include "paging_ring3.h"
 #include "plugin_mgr.h"
@@ -15,7 +16,7 @@
 #include "klibc.h"
 
 // ============================================================================
-// NEXUS-RE OS v5.0 TITAN // 4-Pane Multi-Arch & SMP VBE Graphical RE Workbench
+// NEXUS-RE OS v6.0 ZENITH // 4-Pane Multi-Arch & SMP VBE Graphical RE Workbench
 // Target Resolution: 1280x800 x 32-bit TrueColor (Zero FPU/SSE instructions!)
 // ============================================================================
 
@@ -24,9 +25,18 @@
 
 namespace {
 
-// Keep decompiler line buffer in .bss so Ring-0 stack frame stays tiny
-re_decomp_line_t g_hud_decomp_lines[DECOMP_MAX_LINES];
-char             g_hud_decomp_sig[128];
+// Keep SSA IR & decompiler line buffers in .bss so Ring-0 stack frames stay tiny
+static re_ssa_line_t s_ssa_lines[128];
+static char          s_ssa_hdr[128];
+re_decomp_line_t     g_hud_decomp_lines[DECOMP_MAX_LINES];
+char                 g_hud_decomp_sig[128];
+
+uint8_t effective_left_pane_mode(void) {
+    if (g_ui.left_pane_mode == 0U && g_ui.left_pane_decompiler) {
+        return 2U;
+    }
+    return (g_ui.left_pane_mode <= 2U) ? g_ui.left_pane_mode : 0U;
+}
 
 struct console_line_t {
     char     text[CONSOLE_WRAP_COLS + 2];
@@ -248,10 +258,10 @@ void render_top_telemetry_bar(void) {
 
     const int ty = 5;
 
-    // Left Brand: [NEXUS-RE v5.0]
+    // Left Brand: [NEXUS-RE v6.0]
     fb_draw_text(8,   ty, "[",        COLOR_NEON_CYAN,  COLOR_BG_HEADER);
     fb_draw_text(16,  ty, "NEXUS-RE", COLOR_NEON_CYAN,  COLOR_BG_HEADER);
-    fb_draw_text(80,  ty, " v5.0",    COLOR_NEON_GREEN, COLOR_BG_HEADER);
+    fb_draw_text(80,  ty, " v6.0",    COLOR_NEON_GREEN, COLOR_BG_HEADER);
     fb_draw_text(120, ty, "]",        COLOR_NEON_CYAN,  COLOR_BG_HEADER);
 
     const bool     ring3_on   = sandbox_get_ring3_mode();
@@ -462,12 +472,14 @@ void render_disasm_pane(void) {
         kstrcpy(meta, "STANDBY");
     }
 
-    const char *disasm_title = "[F1/TAB] DISASSEMBLY // X86_64 (F6:Pseudo-C)";
-    if (g_target.loaded && !g_target.is_pe64) {
+    const char *disasm_title = "[F1/TAB] DISASSEMBLY // X86_64 (F6:SSA-IR)";
+    if (g_target.loaded && g_target.is_pe64) {
+        disasm_title = "[F1/TAB] DISASSEMBLY // PE32+ X64 (F6:SSA-IR)";
+    } else if (g_target.loaded) {
         if (g_target.elf_machine == NEXUS_EM_AARCH64) {
-            disasm_title = "[F1/TAB] DISASSEMBLY // AARCH64 (F6:Pseudo-C)";
+            disasm_title = "[F1/TAB] DISASSEMBLY // AARCH64 (F6:SSA-IR)";
         } else if (g_target.elf_machine == NEXUS_EM_RISCV) {
-            disasm_title = "[F1/TAB] DISASSEMBLY // RISC-V 64 (F6:Pseudo-C)";
+            disasm_title = "[F1/TAB] DISASSEMBLY // RISC-V 64 (F6:SSA-IR)";
         }
     }
 
@@ -479,25 +491,25 @@ void render_disasm_pane(void) {
 
     if (!g_target.loaded) {
         fb_draw_text(px + 24, py + 56,
-                     "NEXUS-RE v5.0 TITAN // MULTI-ARCH, BINDIFF, COVERAGE & CALL-GRAPH READY",
+                     "NEXUS-RE v6.0 ZENITH // MULTI-ARCH, NXIR SSA, SMT, CWE/SARIF & TIL READY",
                      COLOR_NEON_CYAN, COLOR_BG_PANEL);
         fb_draw_text(px + 24, py + 84,
-                     "Quick Start TITAN v5.0 Workflow:",
+                     "Quick Start ZENITH v6.0 Workflow:",
                      COLOR_NEON_GREEN, COLOR_BG_PANEL);
         fb_draw_text(px + 36, py + 108,
                      "1. open samples/crackme_01_xor     ; Load ELF64 / PE32+ / ARM64 / RISC-V64",
                      COLOR_NEON_GREEN, COLOR_BG_PANEL);
         fb_draw_text(px + 36, py + 128,
-                     "2. cov profile pass NEXUS{...}     ; Lighthouse Coverage Heatmap (F3)",
+                     "2. ir verify_license / til sigs    ; NXIR SSA Microcode (O2) & TIL Protos",
                      COLOR_NEON_AMBER, COLOR_BG_PANEL);
         fb_draw_text(px + 36, py + 148,
-                     "3. cg _start / report triage.md    ; Call-Graph & Markdown Audit Report",
+                     "3. symexec verify_algebraic_gate   ; Coupled Bitvector SMT Solver + Verify",
                      COLOR_NEON_CYAN, COLOR_BG_PANEL);
         fb_draw_text(px + 36, py + 168,
-                     "4. bindiff samples/crackme_01_xor LIVE ; Structural & Instruction Diff",
+                     "4. audit / sarif cwe_audit.sarif   ; CWE Taint Sink Audit & OASIS SARIF",
                      COLOR_NEON_PURPLE, COLOR_BG_PANEL);
         fb_draw_text(px + 36, py + 188,
-                     "5. F4 (Hex/Stack/Bookmarks) / F6   ; Triple-Mode Pane 3 & Hex-Lift C",
+                     "5. F6 (ASM/SSA/C) / F3 / F4        ; 3-Mode Pane 1, Cov Gutter & Pane 3",
                      COLOR_FG_PRIMARY, COLOR_BG_PANEL);
         return;
     }
@@ -838,6 +850,349 @@ void draw_pseudo_c_line(int x, int y, int max_chars, const char *src, uint32_t h
     }
 }
 
+// ============================================================================
+// Pane 1 (Mode B): NXIR Medium-Level SSA Microcode & Optimizer (O2) (F6)
+// ============================================================================
+void draw_ssa_ir_line(int x, int y, int max_chars, const char *src, uint32_t hint_col, uint32_t bg) {
+    if (!src || max_chars <= 0) {
+        return;
+    }
+    const uint32_t base_col = (hint_col != 0) ? hint_col : COLOR_FG_PRIMARY;
+    int    col = 0;
+    size_t i   = 0;
+
+    while (src[i] != '\0' && col < max_chars) {
+        char c = src[i];
+
+        // Trailing SSA comment: '; ...' or '// ...'
+        if (c == ';' || (c == '/' && src[i + 1] == '/')) {
+            const char *cmt = src + i;
+            uint32_t cmt_col = (kstrstr(cmt, "FOLD") != nullptr ||
+                                kstrstr(cmt, "CONST") != nullptr ||
+                                kstrstr(cmt, "PHI") != nullptr ||
+                                kstrstr(cmt, "[") != nullptr)
+                               ? COLOR_NEON_GREEN
+                               : COLOR_FG_DIM;
+            while (src[i] != '\0' && col < max_chars) {
+                fb_draw_char(x + col * 8, y, (uint8_t)src[i], cmt_col, bg);
+                ++i;
+                ++col;
+            }
+            break;
+        }
+
+        // String literal
+        if (c == '"' || c == '\'') {
+            char quote = c;
+            fb_draw_char(x + col * 8, y, (uint8_t)src[i++], COLOR_NEON_YELLOW, bg);
+            ++col;
+            while (src[i] != '\0' && col < max_chars) {
+                char sc = src[i++];
+                fb_draw_char(x + col * 8, y, (uint8_t)sc, COLOR_NEON_YELLOW, bg);
+                ++col;
+                if (sc == quote) {
+                    break;
+                }
+            }
+            continue;
+        }
+
+        // Numeric literal (0x... or decimal)
+        if (kisdigit(c)) {
+            size_t start = i;
+            if (c == '0' && (src[i + 1] == 'x' || src[i + 1] == 'X')) {
+                i += 2;
+                while (kisxdigit(src[i])) {
+                    ++i;
+                }
+            } else {
+                while (kisdigit(src[i])) {
+                    ++i;
+                }
+            }
+            for (size_t k = start; k < i && col < max_chars; ++k, ++col) {
+                fb_draw_char(x + col * 8, y, (uint8_t)src[k], COLOR_NEON_AMBER, bg);
+            }
+            continue;
+        }
+
+        // Identifier, BB label, SSA variable (reg#ver), or SSA keyword
+        if (is_c_ident_start(c)) {
+            size_t start = i;
+            while (is_c_ident_char(src[i]) || src[i] == '.') {
+                ++i;
+            }
+            size_t      tlen = i - start;
+            const char *tok  = src + start;
+            uint32_t    tcol = base_col;
+
+            if (tok_eq(tok, tlen, "phi") || tok_eq(tok, tlen, "PHI")) {
+                tcol = COLOR_NEON_MAGENTA;
+            } else if (tok_eq(tok, tlen, "call") || tok_eq(tok, tlen, "CALL")) {
+                tcol = COLOR_NEON_GREEN;
+            } else if (tok_eq(tok, tlen, "if")   || tok_eq(tok, tlen, "goto") ||
+                       tok_eq(tok, tlen, "ret")  || tok_eq(tok, tlen, "return") ||
+                       tok_eq(tok, tlen, "br")   || tok_eq(tok, tlen, "syscall") ||
+                       tok_eq(tok, tlen, "trap")) {
+                tcol = COLOR_NEON_AMBER;
+            } else if (tlen >= 3 && tok[0] == 'B' && tok[1] == 'B' && kisdigit(tok[2])) {
+                tcol = COLOR_NEON_CYAN;
+            } else if (src[i] == '#' && kisdigit(src[i + 1])) {
+                tcol = (hint_col == COLOR_FG_DIM) ? COLOR_FG_DIM : COLOR_NEON_CYAN;
+            }
+
+            for (size_t k = start; k < i && col < max_chars; ++k, ++col) {
+                fb_draw_char(x + col * 8, y, (uint8_t)src[k], tcol, bg);
+            }
+            // SSA version tag (#0, #1, #2, ...)
+            if (src[i] == '#' && kisdigit(src[i + 1])) {
+                size_t vstart = i++;
+                while (kisdigit(src[i])) {
+                    ++i;
+                }
+                uint32_t vcol = (hint_col == COLOR_FG_DIM) ? COLOR_FG_DIM : COLOR_NEON_PURPLE;
+                for (size_t k = vstart; k < i && col < max_chars; ++k, ++col) {
+                    fb_draw_char(x + col * 8, y, (uint8_t)src[k], vcol, bg);
+                }
+            }
+            continue;
+        }
+
+        uint32_t pcol = base_col;
+        if (c == ':' || c == '=' || c == '<' || c == '>' ||
+            c == '+' || c == '-' || c == '^' || c == '&' || c == '|' || c == '*') {
+            pcol = (hint_col == COLOR_FG_DIM) ? COLOR_FG_DIM : COLOR_NEON_CYAN;
+        }
+        fb_draw_char(x + col * 8, y, (uint8_t)c, pcol, bg);
+        ++i;
+        ++col;
+    }
+}
+
+void render_ssa_pane(void) {
+    const int px = 6;
+    const int py = 32;
+    const int pw = 758;
+    const int ph = 504;
+
+    const bool     active        = (g_ui.active_pane == UI_PANE_DISASM);
+    const uint32_t cov_total     = cov_unique_insns_hit();
+    const bool     cov_gutter_on = g_ui.show_cov_gutter && (cov_total > 0U);
+
+    re_ssa_stats_t stats;
+    kmemset(&stats, 0, sizeof(stats));
+    s_ssa_hdr[0] = '\0';
+    int line_cnt = 0;
+    if (g_target.loaded) {
+        line_cnt = re_lift_function_ssa(g_ui.disasm_cursor,
+                                        2,
+                                        s_ssa_lines,
+                                        96,
+                                        s_ssa_hdr,
+                                        sizeof(s_ssa_hdr),
+                                        &stats);
+    }
+
+    char meta[48];
+    if (g_target.loaded) {
+        if (cov_total > 0U) {
+            ksnprintf(meta, sizeof(meta), "BB:%u IR:%u->%u COV:%s",
+                      stats.block_count,
+                      stats.raw_ir_ops,
+                      stats.opt_ir_ops,
+                      g_ui.show_cov_gutter ? "ON" : "OFF");
+        } else {
+            ksnprintf(meta, sizeof(meta), "BB:%u  OPS:%u->%u  PHI:%u",
+                      stats.block_count,
+                      stats.raw_ir_ops,
+                      stats.opt_ir_ops,
+                      stats.phi_count);
+        }
+    } else {
+        kstrcpy(meta, "STANDBY");
+    }
+
+    draw_cyber_pane_ex(px, py, pw, ph,
+                       "[F6:Pseudo-C] NXIR SSA MICROCODE (O2)",
+                       meta,
+                       active,
+                       22,
+                       active ? COLOR_NEON_CYAN  : COLOR_NEON_AMBER,
+                       active ? COLOR_NEON_AMBER : COLOR_NEON_CYAN,
+                       COLOR_NEON_AMBER,
+                       COLOR_NEON_AMBER,
+                       active ? COLOR_NEON_CYAN  : COLOR_NEON_AMBER);
+
+    if (!g_target.loaded) {
+        fb_draw_text(px + 24, py + 56,
+                     "NXIR v6.0 MEDIUM-LEVEL SSA MICROCODE & OPTIMIZER (O2) READY",
+                     COLOR_NEON_AMBER, COLOR_BG_PANEL);
+        fb_draw_text(px + 24, py + 84,
+                     "Load an x86_64, Win64 PE32+, ARM64 or RISC-V64 target to lift into SSA:",
+                     COLOR_FG_PRIMARY, COLOR_BG_PANEL);
+        fb_draw_text(px + 36, py + 112,
+                     "1. open samples/crackme_01_xor    ; Load target binary",
+                     COLOR_NEON_GREEN, COLOR_BG_PANEL);
+        fb_draw_text(px + 36, py + 132,
+                     "2. ir verify_license              ; Print O2-optimized SSA IR + Phi + DSE",
+                     COLOR_NEON_AMBER, COLOR_BG_PANEL);
+        fb_draw_text(px + 36, py + 152,
+                     "3. ir verify_license raw          ; Inspect unoptimized O0 lifted microcode",
+                     COLOR_NEON_CYAN, COLOR_BG_PANEL);
+        fb_draw_text(px + 36, py + 172,
+                     "4. cov run <arg> / F3             ; Overlay Lighthouse Hit Counts on SSA!",
+                     COLOR_FG_PRIMARY, COLOR_BG_PANEL);
+        return;
+    }
+
+    if (line_cnt <= 0) {
+        char err_buf[80];
+        ksnprintf(err_buf, sizeof(err_buf),
+                  "[!] No SSA-liftable function at cursor 0x%08llx.",
+                  (unsigned long long)g_ui.disasm_cursor);
+        fb_draw_text(px + 24, py + 56, err_buf, COLOR_NEON_AMBER, COLOR_BG_PANEL);
+        fb_draw_text(px + 24, py + 80,
+                     "Use 'func', 's verify_license', or 'ir <symbol>' to select a function.",
+                     COLOR_FG_DIM, COLOR_BG_PANEL);
+        return;
+    }
+
+    const int start_y  = py + 29;
+    const int row_h    = 17;
+    const int vis_rows = 26; // Row 0 is the SSA function summary header; rows 1..26 render IR
+
+    // Line 0: SSA Function Summary Header (BBs / raw->opt ops / phi / Fold / DSE)
+    char sum_hdr[112];
+    if (s_ssa_hdr[0] != '\0') {
+        ksnprintf(sum_hdr, sizeof(sum_hdr),
+                  "%s | BBs:%u | Ops:%u->%u | Phi:%u | Fold:%u | DSE:%u",
+                  s_ssa_hdr,
+                  stats.block_count,
+                  stats.raw_ir_ops,
+                  stats.opt_ir_ops,
+                  stats.phi_count,
+                  stats.folded_consts,
+                  stats.dead_eliminated);
+    } else {
+        ksnprintf(sum_hdr, sizeof(sum_hdr),
+                  "SSA fn@0x%08llx | BBs:%u | Ops:%u->%u | Phi:%u | Fold:%u | DSE:%u",
+                  (unsigned long long)g_ui.disasm_cursor,
+                  stats.block_count,
+                  stats.raw_ir_ops,
+                  stats.opt_ir_ops,
+                  stats.phi_count,
+                  stats.folded_consts,
+                  stats.dead_eliminated);
+    }
+    fb_fill_rect(px + 2, start_y - 1, pw - 4, 17, COLOR_BG_HEADER);
+    fb_draw_text_clipped(px + 10, start_y, (pw - 20) / 8, sum_hdr,
+                         COLOR_NEON_AMBER, COLOR_BG_HEADER);
+    fb_draw_hline(px + 2, start_y + 16, pw - 4, COLOR_BORDER_NEON);
+
+    // Auto-scroll viewport around current cursor/RIP when SSA lines exceed vis_rows
+    int first_line = 0;
+    if (line_cnt > vis_rows) {
+        uint64_t focus_addr = (g_sandbox.regs.rip != 0 &&
+                               (g_sandbox.state == SANDBOX_PAUSED_BP ||
+                                g_sandbox.state == SANDBOX_PAUSED_STEP))
+                              ? g_sandbox.regs.rip
+                              : g_ui.disasm_cursor;
+        int      best_idx  = 0;
+        uint64_t best_dist = ~0ULL;
+        for (int i = 0; i < line_cnt; ++i) {
+            uint64_t la = s_ssa_lines[i].addr;
+            if (la == 0ULL) continue;
+            uint64_t dist = (la >= focus_addr) ? (la - focus_addr) : (focus_addr - la);
+            if (dist < best_dist) {
+                best_dist = dist;
+                best_idx  = i;
+                if (dist == 0ULL) break;
+            }
+        }
+        first_line = best_idx - (vis_rows / 3);
+        if (first_line < 0) {
+            first_line = 0;
+        }
+        if (first_line > line_cnt - vis_rows) {
+            first_line = line_cnt - vis_rows;
+        }
+    }
+
+    const int vline_x     = cov_gutter_on ? (px + 142) : (px + 116);
+    const int code_x      = cov_gutter_on ? (px + 150) : (px + 124);
+    const int max_ssa_col = (px + pw - 8 - code_x) / 8;
+
+    fb_draw_vline(vline_x, start_y + 17, ph - 47, COLOR_BORDER_NEON);
+
+    for (int row = 0; row < vis_rows && (first_line + row) < line_cnt; ++row) {
+        const int            idx    = first_line + row;
+        const re_ssa_line_t &sl     = s_ssa_lines[idx];
+        const int            ry     = start_y + (row + 1) * row_h;
+        const bool           is_rip = (sl.addr != 0ULL && g_sandbox.regs.rip != 0ULL &&
+                                       sl.addr == g_sandbox.regs.rip);
+        const bool           is_cur = (sl.addr != 0ULL && sl.addr == g_ui.disasm_cursor);
+        const uint16_t       hits   = (g_ui.show_cov_gutter && sl.addr != 0ULL)
+                                      ? cov_get_hit_count(sl.addr)
+                                      : 0U;
+
+        const uint32_t cov_bg = (hits >= 10U) ? 0xFF0F3023U : 0xFF0B241BU;
+        const uint32_t row_bg = is_rip ? COLOR_BG_HIGHLIGHT
+                                       : ((hits > 0U) ? cov_bg
+                                                      : (is_cur ? 0xFF141A2AU : COLOR_BG_PANEL));
+
+        if (row_bg != COLOR_BG_PANEL) {
+            fb_fill_rect(px + 2, ry, pw - 4, 16, row_bg);
+            fb_fill_rect(px + 2, ry, 3, 16,
+                         is_rip ? COLOR_NEON_GREEN
+                                : (is_cur ? COLOR_NEON_AMBER : COLOR_NEON_GREEN));
+            fb_draw_vline(vline_x, ry, 16, COLOR_BORDER_NEON);
+        }
+
+        if (sl.addr != 0ULL) {
+            bool has_bp = (sandbox_find_sw_bp(sl.addr) != nullptr) || has_hw_bp_at(sl.addr);
+            if (has_bp) {
+                fb_draw_char(px + 6, ry, 0x07U, COLOR_NEON_RED, row_bg);
+            }
+        }
+        if (is_rip) {
+            fb_draw_char(px + 15, ry, 0x10U, COLOR_NEON_GREEN, row_bg);
+        } else if (is_cur) {
+            fb_draw_char(px + 15, ry, '>', COLOR_NEON_AMBER, row_bg);
+        }
+
+        char lno_buf[8];
+        ksnprintf(lno_buf, sizeof(lno_buf), "%02d", idx + 1);
+        fb_draw_text(px + 25, ry, lno_buf,
+                     is_rip ? COLOR_NEON_GREEN : COLOR_FG_DIM, row_bg);
+
+        char addr_buf[12];
+        if (sl.addr != 0ULL) {
+            ksnprintf(addr_buf, sizeof(addr_buf), "%08llx",
+                      (unsigned long long)(sl.addr & 0xFFFFFFFFULL));
+        } else {
+            kstrcpy(addr_buf, "        ");
+        }
+        uint32_t addr_col = (is_rip || hits > 0U)
+                            ? COLOR_NEON_GREEN
+                            : (is_cur ? COLOR_NEON_CYAN : COLOR_FG_DIM);
+        const int addr_x = cov_gutter_on ? (px + 45) : (px + 48);
+        fb_draw_text(addr_x, ry, addr_buf, addr_col, row_bg);
+
+        if (g_ui.show_cov_gutter && sl.addr != 0ULL && hits > 0U) {
+            char hit_badge[8];
+            format_cov_hit_badge(hits, hit_badge);
+            const uint32_t pill_bg = is_rip ? COLOR_BG_HIGHLIGHT : 0xFF123E2DU;
+            fb_fill_rect(px + 112, ry, 26, 15, pill_bg);
+            fb_draw_text(px + 113, ry, hit_badge, COLOR_NEON_GREEN, pill_bg);
+        }
+
+        draw_ssa_ir_line(code_x, ry, max_ssa_col, sl.text, sl.color, row_bg);
+    }
+}
+
+// ============================================================================
+// Pane 1 (Mode C): Hex-Rays Style Structured Pseudo-C Decompiler (F6)
+// ============================================================================
 void render_decompiler_pane(void) {
     const int px = 6;
     const int py = 32;
@@ -873,9 +1228,9 @@ void render_decompiler_pane(void) {
         kstrcpy(meta, "STANDBY");
     }
 
-    // Bright neon purple/cyan border accent for Hex-Lift v5.0 Decompiler view!
+    // Bright neon purple/cyan border accent for Hex-Lift v6.0 Decompiler view!
     draw_cyber_pane_ex(px, py, pw, ph,
-                       "[F6:Disasm] PSEUDO-C DECOMPILER // HEX-LIFT v5.0",
+                       "[F6:Disasm] PSEUDO-C DECOMPILER // HEX-LIFT v6.0",
                        meta,
                        active,
                        22,
@@ -887,7 +1242,7 @@ void render_decompiler_pane(void) {
 
     if (!g_target.loaded) {
         fb_draw_text(px + 24, py + 56,
-                     "HEX-LIFT v5.0 STRUCTURED MULTI-ARCH -> PSEUDO-C DECOMPILER READY",
+                     "HEX-LIFT v6.0 STRUCTURED MULTI-ARCH -> PSEUDO-C DECOMPILER READY",
                      COLOR_NEON_PURPLE, COLOR_BG_PANEL);
         fb_draw_text(px + 24, py + 84,
                      "Load an ELF64 or Win64 PE32+ target to lift SysV / MS-x64 ABI into C:",
@@ -1775,32 +2130,37 @@ void render_bottom_keybar(void) {
         const char *desc;
     };
     const key_hint_t hints[] = {
-        { "F1", ":Help"    },
-        { "F2", ":BP"      },
-        { "F3", ":CovMap"  },
-        { "F4", ":Pane3"   },
-        { "F5", ":Run"     },
-        { "F6", ":Decomp"  },
-        { "F7", ":Step"    },
-        { "F8", ":Trace"   },
-        { "F9", ":RevStep" }
+        { "F1", ":Help"            },
+        { "F2", ":BP"              },
+        { "F3", ":CovMap"          },
+        { "F4", ":Pane3"           },
+        { "F5", ":Run"             },
+        { "F6", ":Mode(ASM/SSA/C)" },
+        { "F7", ":Step"            },
+        { "F8", ":Trace"           },
+        { "F9", ":RevStep"         }
     };
 
-    const bool ttd_ready = (ttd_history_depth() > 0);
-    const bool cov_ready = g_ui.show_cov_gutter && (cov_unique_insns_hit() > 0U);
-    const int  ky        = 780;
-    int        kx        = 10;
+    const uint8_t pane1_mode = effective_left_pane_mode();
+    const bool    ttd_ready  = (ttd_history_depth() > 0);
+    const bool    cov_ready  = g_ui.show_cov_gutter && (cov_unique_insns_hit() > 0U);
+    const int     ky         = 780;
+    int           kx         = 10;
 
     for (size_t i = 0; i < sizeof(hints) / sizeof(hints[0]); ++i) {
         const bool is_f3_active = (i == 2 && cov_ready);
         const bool is_f4_stack  = (i == 3 && g_ui.right_mid_stack_view);
         const bool is_f4_bmarks = (i == 3 && g_ui.right_mid_bookmarks_view);
-        const bool is_f6_active = (i == 5 && g_ui.left_pane_decompiler);
+        const bool is_f6_ssa    = (i == 5 && pane1_mode == 1U);
+        const bool is_f6_decomp = (i == 5 && pane1_mode == 2U);
         const bool is_f9_active = (i == 8 && ttd_ready);
 
         uint32_t kcol = COLOR_NEON_CYAN;
         uint32_t dcol = COLOR_FG_PRIMARY;
-        if (is_f4_stack || is_f6_active) {
+        if (is_f6_ssa) {
+            kcol = COLOR_NEON_AMBER;
+            dcol = COLOR_NEON_AMBER;
+        } else if (is_f4_stack || is_f6_decomp) {
             kcol = COLOR_NEON_PURPLE;
             dcol = COLOR_NEON_PURPLE;
         } else if (is_f3_active || is_f4_bmarks || is_f9_active) {
@@ -1819,11 +2179,11 @@ void render_bottom_keybar(void) {
         kx += (int)kstrlen(hints[i].desc) * 8 + 12;
     }
 
-    const char *status_str = "| TITAN v5.0";
+    const char *status_str = "| ZENITH v6.0";
     int rx = 1270 - (int)kstrlen(status_str) * 8;
-    fb_draw_text(rx,      ky, "| ",    COLOR_FG_DIM,     COLOR_BG_HEADER);
-    fb_draw_text(rx + 16, ky, "TITAN", COLOR_NEON_CYAN,  COLOR_BG_HEADER);
-    fb_draw_text(rx + 56, ky, " v5.0", COLOR_NEON_GREEN, COLOR_BG_HEADER);
+    fb_draw_text(rx,      ky, "| ",     COLOR_FG_DIM,     COLOR_BG_HEADER);
+    fb_draw_text(rx + 16, ky, "ZENITH", COLOR_NEON_CYAN,  COLOR_BG_HEADER);
+    fb_draw_text(rx + 64, ky, " v6.0",  COLOR_NEON_GREEN, COLOR_BG_HEADER);
 }
 
 } // namespace
@@ -1973,7 +2333,10 @@ void ui_render_hud(const char *current_cmdline) {
     fb_clear(COLOR_BG_DARK);
 
     render_top_telemetry_bar();
-    if (g_ui.left_pane_decompiler) {
+    const uint8_t pane1_mode = effective_left_pane_mode();
+    if (pane1_mode == 1U) {
+        render_ssa_pane();
+    } else if (pane1_mode == 2U) {
         render_decompiler_pane();
     } else {
         render_disasm_pane();

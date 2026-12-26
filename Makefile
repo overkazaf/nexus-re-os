@@ -58,6 +58,9 @@ KERNEL_CPP_SRCS := \
     re_core/project_db.cpp \
     re_core/bindiff.cpp \
     re_core/callgraph_report.cpp \
+    re_core/ssa_ir.cpp \
+    re_core/vuln_audit.cpp \
+    re_core/typelib_sig.cpp \
     re_core/disasm_x86_64.cpp \
     re_core/cfg_xref.cpp \
     re_core/scanner_patcher.cpp \

@@ -1,6 +1,9 @@
 #include "ui_shell.h"
 #include "drivers.h"
 #include "re_core.h"
+#include "ssa_ir.h"
+#include "vuln_audit.h"
+#include "typelib_sig.h"
 #include "sandbox.h"
 #include "paging_ring3.h"
 #include "gdb_stub.h"
@@ -20,7 +23,7 @@
 #include "klibc.h"
 
 // ============================================================================
-// NEXUS-RE OS v5.0 TITAN // Multi-Arch & SMP Ring-0/Ring-3 Interactive RE Shell
+// NEXUS-RE OS v6.0 ZENITH // Multi-Arch & SMP Ring-0/Ring-3 Interactive RE Shell
 // ============================================================================
 
 extern "C" void ui_console_clear(void);
@@ -552,7 +555,7 @@ int hex_nibble(char c) {
 int cmd_help(int argc, char **argv) {
     (void)argc; (void)argv;
     kprintf_color(COLOR_NEON_CYAN, ANSI_CYAN,
-                  "=== NEXUS-RE OS v5.0 TITAN // MULTI-ARCH & SMP RING-0/RING-3 RE WORKBENCH ===\n");
+                  "=== NEXUS-RE OS v6.0 ZENITH // MULTI-ARCH & SMP RING-0/RING-3 RE WORKBENCH ===\n");
 
     kprintf_color(COLOR_NEON_GREEN, ANSI_GREEN, "[Core VFS, Multi-Core SMP, Persistent Project DB, Playbooks & HUD Views]\n");
     kprintf("  ls                           List initrd & dynamic TarFS files (samples, plugins, disk)\n");
@@ -561,9 +564,15 @@ int cmd_help(int argc, char **argv) {
     kprintf("  smp [status|sweep|bench]     Multi-core APIC vCPU table, parallel sweep & 16-MiB hash bench\n");
     kprintf("  proj <info|save|load>        Persistent .nxproj RE project DB on ATA NXFS (/disk/*.nxproj)\n");
     kprintf("  disk <info|ls|save|load|...> Persistent ATA PIO NXFS volume (save/load/export-c/cat/rm/format)\n");
-    kprintf("  view <disasm|decomp|stack|bookmarks|cov|hex|toggle>  Switch Pane 1 (F6), Gutter (F3) or Pane 3 (F4)\n");
+    kprintf("  view <disasm|ssa|decomp|stack|bookmarks|cov|hex|toggle>  Cycle Pane 1 (F6), Gutter (F3) or Pane 3 (F4)\n");
     kprintf("  clear                        Clear terminal & HUD console buffer\n");
     kprintf("  poweroff | quit | exit       Clean ACPI shutdown of QEMU VM\n");
+
+    kprintf_color(COLOR_NEON_GREEN, ANSI_GREEN, "[v6.0 ZENITH: NXIR SSA Microcode, CWE Taint/Vuln Auditor, SARIF v2.1.0 & TIL]\n");
+    kprintf("  ir | ssa [func|addr] [raw|opt]  Lift function to NXIR Medium-Level SSA Microcode (F6)\n");
+    kprintf("  audit | vuln                 Static CWE taint sink, stack/integer bounds & W^X audit\n");
+    kprintf("  sarif [dest_file.sarif]      Export OASIS SARIF v2.1.0 JSON report to /disk/<file>.sarif\n");
+    kprintf("  til [list|apply|sigs|proto]  Commercial .til platform type libraries & prototype recovery\n");
 
     kprintf_color(COLOR_NEON_GREEN, ANSI_GREEN, "[v5.0 TITAN: BinDiff, Call-Graph, Lighthouse Coverage, Audit Report & Bookmarks]\n");
     kprintf("  bindiff [path_a] [path_b]    Structural CFG & instruction-level diff (pass LIVE for patched image)\n");
@@ -717,6 +726,9 @@ int cmd_open(int argc, char **argv) {
                       "[!] Failed to load ELF64/PE32+ target '%s'\n", argv[1]);
         return 1;
     }
+
+    til_reset_target();
+    til_apply_auto(false);
 
     char msg[96];
     ksnprintf(msg, sizeof(msg), "Loaded %s", g_target.filepath);
@@ -2118,19 +2130,20 @@ int cmd_decompile(int argc, char **argv) {
                                          sizeof(g_cli_decomp_sig));
     if (line_cnt <= 0) {
         kprintf_color(COLOR_NEON_RED, ANSI_RED,
-                      "[!] Hex-Lift v3.0 could not decompile function @ 0x%08llx\n",
+                      "[!] Hex-Lift v6.0 could not decompile function @ 0x%08llx\n",
                       (unsigned long long)target_addr);
         return 1;
     }
 
     // Synchronize 1280x800 Graphical HUD Pane 1 to Pseudo-C Decompiler View!
     g_ui.disasm_cursor        = target_addr;
+    g_ui.left_pane_mode       = 2U;
     g_ui.left_pane_decompiler = true;
     g_ui.dirty                = true;
-    ui_notify("Switched Pane 1 -> Pseudo-C Decompiler");
+    ui_notify("Pane 1: Hex-Lift v6.0 Pseudo-C");
 
     kprintf_color(COLOR_NEON_PURPLE, ANSI_MAGENTA,
-                  "=== HEX-LIFT v3.0 // STRUCTURED PSEUDO-C DECOMPILER (%d lines @ 0x%08llx) ===\n",
+                  "=== HEX-LIFT v6.0 // STRUCTURED PSEUDO-C DECOMPILER (%d lines @ 0x%08llx) ===\n",
                   line_cnt, (unsigned long long)target_addr);
     if (g_cli_decomp_sig[0] != '\0') {
         kprintf_color(COLOR_NEON_CYAN, ANSI_CYAN,
@@ -2200,15 +2213,25 @@ int cmd_view(int argc, char **argv) {
                             : (g_ui.right_mid_bookmarks_view
                                ? "BOOKMARKS & COVERAGE INTELLIGENCE"
                                : "MEMORY INSPECTOR & ENTROPY");
+    uint8_t cur_mode = g_ui.left_pane_mode;
+    if (cur_mode == 0U && g_ui.left_pane_decompiler) {
+        cur_mode = 2U;
+    }
     if (argc < 2) {
+        const char *p1_prefix = (cur_mode == 1U)
+                                ? "NXIR SSA MICROCODE (O2)"
+                                : ((cur_mode == 2U)
+                                   ? "PSEUDO-C DECOMPILER (Hex-Lift v6.0)"
+                                   : isa_lbl);
+        const char *p1_suffix = (cur_mode == 0U) ? " DISASSEMBLY" : "";
         kprintf_color(COLOR_NEON_CYAN, ANSI_CYAN,
                       "[VIEW] Pane 1: %s%s (F6) | Gutter: %s (F3) | Pane 3: %s (F4)\n",
-                      g_ui.left_pane_decompiler ? "PSEUDO-C DECOMPILER (Hex-Lift v5.0)" : isa_lbl,
-                      g_ui.left_pane_decompiler ? "" : " DISASSEMBLY",
+                      p1_prefix,
+                      p1_suffix,
                       g_ui.show_cov_gutter ? "COV ON" : "COV OFF",
                       pane3_lbl);
         kprintf_color(COLOR_FG_DIM, ANSI_DIM,
-                      "       Usage: view <disasm|decomp|toggle|stack|bookmarks|cov|hex>\n");
+                      "       Usage: view <disasm|ssa|decomp|toggle|stack|bookmarks|cov|hex>\n");
         return 0;
     }
 
@@ -2272,27 +2295,36 @@ int cmd_view(int argc, char **argv) {
 
     if (kstrcasecmp(argv[1], "disasm") == 0 || kstrcasecmp(argv[1], "asm") == 0 ||
         kstrcasecmp(argv[1], "dis") == 0) {
+        g_ui.left_pane_mode       = 0U;
+        g_ui.left_pane_decompiler = false;
+    } else if (kstrcasecmp(argv[1], "ssa") == 0 || kstrcasecmp(argv[1], "ir") == 0 ||
+               kstrcasecmp(argv[1], "nxir") == 0) {
+        g_ui.left_pane_mode       = 1U;
         g_ui.left_pane_decompiler = false;
     } else if (kstrcasecmp(argv[1], "decomp") == 0 || kstrcasecmp(argv[1], "pdc") == 0 ||
                kstrcasecmp(argv[1], "c") == 0) {
+        g_ui.left_pane_mode       = 2U;
         g_ui.left_pane_decompiler = true;
-    } else if (kstrcasecmp(argv[1], "toggle") == 0) {
-        g_ui.left_pane_decompiler = !g_ui.left_pane_decompiler;
+    } else if (kstrcasecmp(argv[1], "toggle") == 0 || kstrcasecmp(argv[1], "cycle") == 0) {
+        g_ui.left_pane_mode       = (uint8_t)((cur_mode + 1U) % 3U);
+        g_ui.left_pane_decompiler = (g_ui.left_pane_mode == 2U);
     } else {
         kprintf_color(COLOR_NEON_AMBER, ANSI_AMBER,
-                      "Usage: view <disasm|decomp|toggle|stack|bookmarks|cov|hex>\n");
+                      "Usage: view <disasm|ssa|decomp|toggle|stack|bookmarks|cov|hex>\n");
         return 1;
     }
 
-    ui_notify(g_ui.left_pane_decompiler
-              ? "Switched Pane 1 -> Pseudo-C Decompiler"
-              : "Switched Pane 1 -> Disassembly");
     g_ui.dirty = true;
-
-    if (g_ui.left_pane_decompiler) {
+    if (g_ui.left_pane_mode == 1U) {
+        ui_notify("Pane 1: NXIR SSA Microcode (O2)");
+        kprintf_color(COLOR_NEON_AMBER, ANSI_AMBER,
+                      "[VIEW] Pane 1 -> NXIR SSA MICROCODE (O2)\n");
+    } else if (g_ui.left_pane_mode == 2U) {
+        ui_notify("Pane 1: Hex-Lift v6.0 Pseudo-C");
         kprintf_color(COLOR_NEON_PURPLE, ANSI_MAGENTA,
-                      "[VIEW] Pane 1 -> PSEUDO-C DECOMPILER (Hex-Lift v5.0)\n");
+                      "[VIEW] Pane 1 -> PSEUDO-C DECOMPILER (Hex-Lift v6.0)\n");
     } else {
+        ui_notify("Pane 1: Disassembly");
         kprintf_color(COLOR_NEON_CYAN, ANSI_CYAN,
                       "[VIEW] Pane 1 -> %s DISASSEMBLY\n", isa_lbl);
     }
@@ -4144,6 +4176,138 @@ int cmd_bm(int argc, char **argv) {
     return 1;
 }
 
+// ============================================================================
+// v6.0 ZENITH Commands: NXIR Medium-Level SSA Microcode, CWE Vuln Auditor,
+//                       OASIS SARIF v2.1.0 Exporter & Platform Type Libraries
+// ============================================================================
+
+int cmd_ir(int argc, char **argv) {
+    if (!require_loaded_target()) return 1;
+
+    const char *sym_or_null = nullptr;
+    bool        is_raw      = false;
+
+    if (argc >= 2) {
+        if (kstrcasecmp(argv[1], "raw") == 0 || kstrcasecmp(argv[1], "o0") == 0) {
+            is_raw = true;
+        } else if (kstrcasecmp(argv[1], "opt") == 0 || kstrcasecmp(argv[1], "o2") == 0) {
+            is_raw = false;
+        } else {
+            sym_or_null = argv[1];
+            if (argc >= 3 && (kstrcasecmp(argv[2], "raw") == 0 ||
+                              kstrcasecmp(argv[2], "o0") == 0 ||
+                              kstrcmp(argv[2], "0") == 0)) {
+                is_raw = true;
+            }
+        }
+    }
+
+    if (sym_or_null) {
+        uint64_t faddr = 0;
+        if (parse_addr_or_sym(sym_or_null, &faddr)) {
+            g_ui.disasm_cursor = faddr;
+        }
+    }
+
+    re_print_function_ssa(sym_or_null, is_raw ? 0 : 2);
+    g_ui.dirty = true;
+    return 0;
+}
+
+int cmd_audit(int argc, char **argv) {
+    (void)argc; (void)argv;
+    if (!require_loaded_target()) return 1;
+    re_vuln_audit_print();
+    ui_notify("CWE security audit complete");
+    g_ui.dirty = true;
+    return 0;
+}
+
+int cmd_sarif(int argc, char **argv) {
+    if (!require_loaded_target()) return 1;
+    const char *raw_dest = (argc >= 2 && argv[1][0] != '\0') ? argv[1] : "cwe_audit.sarif";
+    const char *dest_filename = normalize_disk_filename(raw_dest);
+    if (!dest_filename || dest_filename[0] == '\0') {
+        dest_filename = "cwe_audit.sarif";
+    }
+    if (!re_vuln_export_sarif(dest_filename)) {
+        kprintf_color(COLOR_NEON_RED, ANSI_RED,
+                      "[SARIF] Failed to export OASIS SARIF v2.1.0 report '%s'.\n", dest_filename);
+        return 1;
+    }
+    char msg[64];
+    ksnprintf(msg, sizeof(msg), "SARIF -> /disk/%s", dest_filename);
+    ui_notify(msg);
+    g_ui.dirty = true;
+    return 0;
+}
+
+int cmd_til(int argc, char **argv) {
+    if (argc < 2 || kstrcasecmp(argv[1], "list") == 0 || kstrcasecmp(argv[1], "ls") == 0) {
+        til_print_libraries();
+        return 0;
+    }
+
+    if (kstrcasecmp(argv[1], "apply") == 0 || kstrcasecmp(argv[1], "auto") == 0) {
+        if (!require_loaded_target()) return 1;
+        til_apply_auto(true);
+        ui_notify("Applied platform .til type library");
+        g_ui.dirty = true;
+        return 0;
+    }
+
+    if (kstrcasecmp(argv[1], "sigs") == 0 || kstrcasecmp(argv[1], "sig") == 0 ||
+        kstrcasecmp(argv[1], "signatures") == 0) {
+        if (!require_loaded_target()) return 1;
+        const char *filter = (argc >= 3) ? argv[2] : nullptr;
+        til_print_signatures(filter);
+        return 0;
+    }
+
+    if (kstrcasecmp(argv[1], "proto") == 0 || kstrcasecmp(argv[1], "set") == 0) {
+        if (!require_loaded_target()) return 1;
+        if (argc < 5) {
+            kprintf_color(COLOR_NEON_AMBER, ANSI_AMBER,
+                          "Usage: til proto <func_or_addr> <ret_type> <nargs 0..6>\n");
+            return 1;
+        }
+        const char *nargs_tok = argv[argc - 1];
+        if (!is_pure_decimal(nargs_tok)) {
+            kprintf_color(COLOR_NEON_RED, ANSI_RED,
+                          "[TIL] Expected integer argument count (0..6), got '%s'\n", nargs_tok);
+            return 1;
+        }
+        int nargs = (int)kstrtoull(nargs_tok, nullptr, 10);
+        if (nargs < 0 || nargs > 6) {
+            kprintf_color(COLOR_NEON_RED, ANSI_RED,
+                          "[TIL] Argument count must be in 0..6 (got %d).\n", nargs);
+            return 1;
+        }
+        char ret_type[24];
+        ret_type[0] = '\0';
+        for (int i = 3; i < argc - 1; ++i) {
+            if (i > 3 && kstrlen(ret_type) + 2U < sizeof(ret_type)) {
+                kstrcat(ret_type, " ");
+            }
+            if (kstrlen(ret_type) + kstrlen(argv[i]) + 1U < sizeof(ret_type)) {
+                kstrcat(ret_type, argv[i]);
+            }
+        }
+        if (!til_set_user_proto(argv[2], ret_type, nargs)) {
+            kprintf_color(COLOR_NEON_RED, ANSI_RED,
+                          "[TIL] Could not set prototype for '%s'.\n", argv[2]);
+            return 1;
+        }
+        ui_notify("Updated TIL function prototype");
+        g_ui.dirty = true;
+        return 0;
+    }
+
+    kprintf_color(COLOR_NEON_AMBER, ANSI_AMBER,
+                  "Usage: til [list | apply | sigs [filter] | proto <func> <ret_type> <nargs>]\n");
+    return 1;
+}
+
 int execute_single_command(char *subline) {
     char *argv[SHELL_MAX_ARGS];
     int argc = ktokenize(subline, argv, SHELL_MAX_ARGS);
@@ -4168,6 +4332,11 @@ int execute_single_command(char *subline) {
     if (kstrcasecmp(c, "s") == 0 || kstrcasecmp(c, "seek") == 0)       return cmd_seek(argc, argv);
     if (kstrcasecmp(c, "pd") == 0 || kstrcasecmp(c, "dis") == 0)       return cmd_disasm(argc, argv);
     if (kstrcasecmp(c, "pdc") == 0 || kstrcasecmp(c, "decomp") == 0)   return cmd_decompile(argc, argv);
+    if (kstrcasecmp(c, "ir") == 0 || kstrcasecmp(c, "ssa") == 0 ||
+        kstrcasecmp(c, "nxir") == 0)                             return cmd_ir(argc, argv);
+    if (kstrcasecmp(c, "audit") == 0 || kstrcasecmp(c, "vuln") == 0)   return cmd_audit(argc, argv);
+    if (kstrcasecmp(c, "sarif") == 0)                            return cmd_sarif(argc, argv);
+    if (kstrcasecmp(c, "til") == 0 || kstrcasecmp(c, "typelib") == 0)  return cmd_til(argc, argv);
     if (kstrcasecmp(c, "view") == 0)                             return cmd_view(argc, argv);
     if (kstrcasecmp(c, "px") == 0 || kstrcasecmp(c, "hex") == 0)       return cmd_hex(argc, argv);
     if (kstrcasecmp(c, "xref") == 0 || kstrcasecmp(c, "xrefs") == 0)   return cmd_xref(argc, argv);
@@ -4287,8 +4456,8 @@ void shell_init(void) {
     g_history_head  = 0;
 
     kprintf_color(COLOR_NEON_CYAN, ANSI_CYAN,
-                  "[SHELL] NEXUS-RE v5.0 TITAN online (SMP + Multi-Arch + BinDiff + Coverage + CallGraph + .nxproj). Type 'help' or F1..F9.\n");
-    ui_notify("NEXUS-RE v5.0 TITAN Ready");
+                  "[SHELL] NEXUS-RE v6.0 ZENITH online (SMP + Multi-Arch + NXIR SSA + SMT + CWE/SARIF + TIL + .nxproj). Type 'help' or F1..F9.\n");
+    ui_notify("NEXUS-RE v6.0 ZENITH Ready");
 }
 
 int shell_execute_line(const char *cmdline) {
@@ -4480,10 +4649,16 @@ void shell_run_loop(void) {
             serial_print_prompt(line_buf);
             need_hud_redraw = true;
         } else if (key == KEY_F6) {
-            g_ui.left_pane_decompiler = !g_ui.left_pane_decompiler;
-            ui_notify(g_ui.left_pane_decompiler
-                      ? "Switched Pane 1 -> Pseudo-C Decompiler"
-                      : "Switched Pane 1 -> Disassembly");
+            if (g_ui.left_pane_mode == 0U && g_ui.left_pane_decompiler) {
+                g_ui.left_pane_mode = 2U;
+            }
+            g_ui.left_pane_mode       = (uint8_t)((g_ui.left_pane_mode + 1U) % 3U);
+            g_ui.left_pane_decompiler = (g_ui.left_pane_mode == 2U);
+            ui_notify((g_ui.left_pane_mode == 0U)
+                      ? "Pane 1: Disassembly"
+                      : ((g_ui.left_pane_mode == 1U)
+                         ? "Pane 1: NXIR SSA Microcode (O2)"
+                         : "Pane 1: Hex-Lift v6.0 Pseudo-C"));
             g_ui.dirty      = true;
             need_hud_redraw = true;
         } else if (key == KEY_F7) {

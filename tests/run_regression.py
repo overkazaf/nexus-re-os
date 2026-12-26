@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-NEXUS-RE OS v5.0 TITAN — Automated End-to-End Multi-Arch, 4-Core SMP & RE Workstation Suite
-===========================================================================================
+NEXUS-RE OS v6.0 ZENITH — Automated End-to-End Multi-Arch, 4-Core SMP & RE Workstation Suite
+============================================================================================
 Boots `build/nexus-re.iso` under `qemu-system-x86_64 -smp 4` with a fresh 16-MiB ATA
 persistent disk (`build/persist.img`) across TWO Cold Boots and deterministically
-verifies all 14 v5.0 TITAN architectural deliverables:
+verifies all 18 v6.0 ZENITH commercial-grade architectural deliverables:
 
   [01] 4-Core SMP APIC Wakeup & Parallel Sweep (BSP + 3 APs, 4-core job distribution)
   [02] x86_64 ELF64 Crackme + Static XOR `deobf` + Ring-3 Sandbox Execution
@@ -17,11 +17,15 @@ verifies all 14 v5.0 TITAN architectural deliverables:
   [09] Lighthouse Code-Coverage & Differential Profiler (`cov diff`)
   [10] Whole-Program Call-Graph & Executive Markdown Audit Report (`cg` + `report`)
   [11] String-to-Code XREF & Memory Forensics (`strxref` + `memmap`)
-  [12] Cold Reboot #2 `.nxproj` + Persisted Markdown Report Verification
-  [13] Structural & Instruction-Level Binary Diffing (`bindiff samples/crackme_01_xor LIVE`)
-  [14] Live Host `GNU gdb` Remote Serial Protocol (RSP) Attach over COM2 (`CS=0x33`)
+  [12] NXIR Medium-Level SSA Microcode & Optimizer (`ir verify_license`)
+  [13] Commercial Platform Type Libraries, Prototypes & Insn Mix (`til` + `imix`)
+  [14] Symbolic Execution & Coupled Bitvector SMT Solver (`symexec ... verify`)
+  [15] Commercial CWE Taint Sink Auditor & OASIS SARIF v2.1.0 Export (`audit` + `sarif`)
+  [16] Cold Reboot #2 `.sarif` + `.md` + `.nxproj` Persistence Verification
+  [17] Structural & Instruction-Level Binary Diffing (`bindiff samples/crackme_01_xor LIVE`)
+  [18] Live Host `GNU gdb` Remote Serial Protocol (RSP) Attach over COM2 (`CS=0x33`)
 
-Exits with status 0 if and only if all 14 checks pass.
+Exits with status 0 if and only if all 18 checks pass.
 """
 
 from __future__ import annotations
@@ -271,7 +275,7 @@ def main() -> int:
     print(
         f"\n{C_CYAN}{C_BOLD}"
         "==============================================================================\n"
-        "  NEXUS-RE OS v5.0 TITAN // AUTOMATED 14-CHECK 2-BOOT QEMU SUITE (-smp 4)\n"
+        "  NEXUS-RE OS v6.0 ZENITH // AUTOMATED 18-CHECK 2-BOOT QEMU SUITE (-smp 4)\n"
         "=============================================================================="
         f"{C_RESET}"
     )
@@ -297,7 +301,7 @@ def main() -> int:
 
     try:
         # =====================================================================
-        # COLD BOOT #1: Checks 01 .. 11
+        # COLD BOOT #1: Checks 01 .. 15
         # =====================================================================
         print(f"\n{C_MAGENTA}{C_BOLD}[COLD BOOT #1]{C_RESET} Booting {ISO_PATH.name} with `-smp 4`...")
         vm1.start(boot_timeout=35.0)
@@ -531,18 +535,134 @@ def main() -> int:
             check_11_strxref_and_memmap,
         )
 
+        # 12. NXIR Medium-Level SSA Microcode & Optimizer (`ir verify_license`)
+        def check_12_nxir_ssa_microcode() -> str:
+            out = vm1.run_cmd("open samples/crackme_01_xor; ir verify_license", timeout=25.0)
+            if "Unknown command" in out or "[!]" in out:
+                raise AssertionError(f"'ir verify_license' reported an error:\n{out}")
+            if "BB" not in out:
+                raise AssertionError(f"Expected 'BB' basic blocks in SSA IR output:\n{out}")
+            if ("#" not in out) and ("phi" not in out.lower()):
+                raise AssertionError(
+                    f"Expected '#' SSA versioned variables or 'phi' nodes in SSA IR output:\n{out}"
+                )
+            if not any(tok in out.lower() for tok in ("dse", "fold", "opt", "ops", "phi")):
+                raise AssertionError(
+                    f"Expected SSA optimization stats (ops/phi/fold/DSE) in output:\n{out}"
+                )
+            return "ir verify_license lifted & optimized NXIR SSA basic blocks (BB + SSA vars/PHI + O2 stats)"
+
+        run_check(
+            results,
+            12,
+            "NXIR Medium-Level SSA Microcode & Optimizer (ir verify_license)",
+            check_12_nxir_ssa_microcode,
+        )
+
+        # 13. Commercial Platform Type Libraries & Prototype Recovery (`til` + `imix`)
+        def check_13_til_and_imix() -> str:
+            til_out = vm1.run_cmd("til list; til apply; til sigs", timeout=25.0)
+            if "Unknown command" in til_out or "[!]" in til_out:
+                raise AssertionError(f"'til' command reported an error:\n{til_out}")
+            if "linux_x64_sysv.til" not in til_out or "win64_pe_sdk.til" not in til_out:
+                raise AssertionError(
+                    f"Expected 'linux_x64_sysv.til' and 'win64_pe_sdk.til' in 'til list':\n{til_out}"
+                )
+            if "__sysv_amd64" not in til_out or "verify_license" not in til_out:
+                raise AssertionError(
+                    f"Expected '__sysv_amd64' recovered prototypes (verify_license) in 'til sigs':\n{til_out}"
+                )
+
+            imix_out = vm1.run_cmd("imix verify_license", timeout=25.0)
+            if "Unknown command" in imix_out or "[!]" in imix_out:
+                raise AssertionError(f"'imix verify_license' failed:\n{imix_out}")
+            if "verify_license" not in imix_out and "%" not in imix_out:
+                raise AssertionError(
+                    f"Expected instruction mix telemetry in 'imix verify_license':\n{imix_out}"
+                )
+            return "til cataloged linux_x64_sysv.til & win64_pe_sdk.til, recovered __sysv_amd64 protos & ran imix verify_license"
+
+        run_check(
+            results,
+            13,
+            "Commercial Platform Type Libraries & Prototype Recovery (til + imix)",
+            check_13_til_and_imix,
+        )
+
+        # 14. Symbolic Execution & Coupled Bitvector SMT Solver (`symexec ... verify`)
+        def check_14_symexec_smt_solver() -> str:
+            out = vm1.run_cmd(
+                "open samples/sym_cwe_audit_lab; symexec verify_algebraic_gate verify",
+                timeout=35.0,
+            )
+            if "Unknown command" in out:
+                raise AssertionError(f"'symexec' plugin command not registered:\n{out}")
+            if "NX6Z-SMT" not in out:
+                raise AssertionError(
+                    f"Expected coupled bitvector SMT solver to recover 'NX6Z-SMT':\n{out}"
+                )
+            if "SMT GATE VERIFIED" not in out:
+                raise AssertionError(
+                    f"Expected hardware Ring-3 verification to print 'SMT GATE VERIFIED':\n{out}"
+                )
+            return 'symexec solved coupled bitvector predicate -> "NX6Z-SMT" & Ring-3 verified "SMT GATE VERIFIED"'
+
+        run_check(
+            results,
+            14,
+            "Symbolic Execution & Coupled Bitvector SMT Solver (symexec verify)",
+            check_14_symexec_smt_solver,
+        )
+
+        # 15. Commercial CWE Taint Sink Auditor & OASIS SARIF v2.1.0 Export (`audit` + `sarif`)
+        def check_15_cwe_audit_and_sarif() -> str:
+            out = vm1.run_cmd("audit; sarif cwe_audit.sarif", timeout=30.0)
+            missing = [
+                tok
+                for tok in (
+                    "CWE-121",
+                    "audit_cwe121_stack_ingest",
+                    "CWE-190",
+                    "audit_cwe190_size_calc",
+                    "cwe_audit.sarif",
+                )
+                if tok not in out
+            ]
+            if missing or "Failed" in out:
+                raise AssertionError(
+                    f"CWE audit / SARIF v2.1.0 export missing expected tokens {missing}:\n{out}"
+                )
+            return "Flagged CWE-121 (audit_cwe121_stack_ingest) & CWE-190 (audit_cwe190_size_calc), exported /disk/cwe_audit.sarif"
+
+        run_check(
+            results,
+            15,
+            "Commercial CWE Taint Sink Auditor & OASIS SARIF v2.1.0 Export",
+            check_15_cwe_audit_and_sarif,
+        )
+
         # Cleanly power off QEMU Cold Boot #1 to prove ATA NXFS persistence across power loss
         print(f"\n{C_MAGENTA}{C_BOLD}[POWEROFF #1]{C_RESET} Halting QEMU Cold Boot #1 cleanly...")
         vm1.shutdown()
 
         # =====================================================================
-        # COLD BOOT #2: Checks 12 .. 14
+        # COLD BOOT #2: Checks 16 .. 18
         # =====================================================================
         print(f"{C_MAGENTA}{C_BOLD}[COLD BOOT #2]{C_RESET} Cold-booting QEMU #2 with persisted ATA disk...")
         vm2.start(boot_timeout=35.0)
 
-        # 12. Cold Reboot #2 .nxproj + Persisted Markdown Report Verification
-        def check_12_cold_reboot_report_and_nxproj() -> str:
+        # 16. Cold Reboot #2 Persistence Verification (.sarif + .md + .nxproj)
+        def check_16_cold_reboot_persistence() -> str:
+            sarif_out = vm2.run_cmd("disk cat cwe_audit.sarif", timeout=25.0)
+            if (
+                "File not found" in sarif_out
+                or "2.1.0" not in sarif_out
+                or "CWE-121" not in sarif_out
+            ):
+                raise AssertionError(
+                    f"Persisted '/disk/cwe_audit.sarif' missing SARIF v2.1.0 / CWE-121 after cold reboot:\n{sarif_out}"
+                )
+
             out = vm2.run_cmd(
                 "disk cat vault_triage.md; "
                 "proj load vault_audit.nxproj; "
@@ -570,17 +690,17 @@ def main() -> int:
                 raise AssertionError(
                     f"Cold-reboot Markdown report + .nxproj verification missing tokens {missing}:\n{out}"
                 )
-            return "Cold reboot verified /disk/vault_triage.md + .nxproj (neural_auth_fn, LIVE PATCH & ACCESS GRANTED)"
+            return "Cold reboot verified /disk/cwe_audit.sarif (2.1.0/CWE-121) + vault_triage.md + vault_audit.nxproj (ACCESS GRANTED)"
 
         run_check(
             results,
-            12,
-            "Cold Reboot #2 .nxproj + Persisted Markdown Report Verification",
-            check_12_cold_reboot_report_and_nxproj,
+            16,
+            "Cold Reboot #2 .sarif + .md + .nxproj Persistence Verification",
+            check_16_cold_reboot_persistence,
         )
 
-        # 13. Structural & Instruction-Level Binary Diffing (`bindiff`)
-        def check_13_bindiff_live() -> str:
+        # 17. Structural & Instruction-Level Binary Diffing (`bindiff`)
+        def check_17_bindiff_live() -> str:
             diff_out = vm2.run_cmd("bindiff samples/crackme_01_xor LIVE", timeout=25.0)
             if not re.search(r"MODIFIED[^\n]*\bmain\b", diff_out):
                 raise AssertionError(
@@ -594,13 +714,13 @@ def main() -> int:
 
         run_check(
             results,
-            13,
+            17,
             "Structural & Instruction-Level Binary Diffing (bindiff LIVE)",
-            check_13_bindiff_live,
+            check_17_bindiff_live,
         )
 
-        # 14. Live Host GNU gdb Remote RSP Attach
-        def check_14_live_gdb_rsp() -> str:
+        # 18. Live Host GNU gdb Remote RSP Attach
+        def check_18_live_gdb_rsp() -> str:
             vm2.enter_gdbstub_and_wait_banner(timeout=15.0)
 
             deadline = time.monotonic() + 5.0
@@ -645,9 +765,9 @@ def main() -> int:
 
         run_check(
             results,
-            14,
+            18,
             "Live Host GNU gdb Remote RSP Attach (COM2)",
-            check_14_live_gdb_rsp,
+            check_18_live_gdb_rsp,
         )
 
         print(f"\n{C_MAGENTA}{C_BOLD}[POWEROFF #2]{C_RESET} Halting QEMU Cold Boot #2 cleanly...")
@@ -659,7 +779,7 @@ def main() -> int:
 
     total_dt = time.monotonic() - suite_t0
     passed_n = sum(1 for r in results if r.passed)
-    total_n  = 14
+    total_n  = 18
 
     print(
         f"\n{C_CYAN}{C_BOLD}"
@@ -668,7 +788,7 @@ def main() -> int:
     )
     if len(results) == total_n and passed_n == total_n:
         print(
-            f"  {C_GREEN}{C_BOLD}ALL {passed_n}/{total_n} NEXUS-RE v5.0 TITAN REGRESSION CHECKS PASSED!{C_RESET} "
+            f"  {C_GREEN}{C_BOLD}ALL {passed_n}/{total_n} NEXUS-RE v6.0 ZENITH REGRESSION CHECKS PASSED!{C_RESET} "
             f"{C_DIM}(total {total_dt:.2f}s){C_RESET}"
         )
         print(

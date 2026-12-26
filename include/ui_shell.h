@@ -15,7 +15,8 @@ typedef struct {
     uint64_t  disasm_cursor;
     uint64_t  hex_cursor;
     ui_pane_t active_pane;
-    bool      left_pane_decompiler;     // false = Disassembly, true = Pseudo-C Decompiler (F6)
+    bool      left_pane_decompiler;     // Legacy flag kept synced when left_pane_mode == 2
+    uint8_t   left_pane_mode;           // 0 = Disasm, 1 = NXIR SSA Microcode, 2 = Hex-Lift Pseudo-C (F6)
     bool      right_mid_stack_view;     // Pane 3 mode 1: Telescoping Stack/BT (F4 cycle)
     bool      right_mid_bookmarks_view; // Pane 3 mode 2: Bookmarks & Coverage Frontier (F4 cycle)
     bool      show_cov_gutter;          // Show Lighthouse execution hit-count gutter in Pane 1 (F3)
