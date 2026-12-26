@@ -8,6 +8,7 @@
 #include "ata_disk.h"
 #include "timetravel.h"
 #include "coverage.h"
+#include "cpp_rtti_vtable.h"
 #include "pe_win64.h"
 #include "smp.h"
 #include "cross_arch.h"
@@ -16,7 +17,7 @@
 #include "klibc.h"
 
 // ============================================================================
-// NEXUS-RE OS v6.0 ZENITH // 4-Pane Multi-Arch & SMP VBE Graphical RE Workbench
+// NEXUS-RE OS v7.0 SINGULARITY // 4-Pane Multi-Arch & SMP VBE Graphical RE Workbench
 // Target Resolution: 1280x800 x 32-bit TrueColor (Zero FPU/SSE instructions!)
 // ============================================================================
 
@@ -258,10 +259,10 @@ void render_top_telemetry_bar(void) {
 
     const int ty = 5;
 
-    // Left Brand: [NEXUS-RE v6.0]
+    // Left Brand: [NEXUS-RE v7.0]
     fb_draw_text(8,   ty, "[",        COLOR_NEON_CYAN,  COLOR_BG_HEADER);
     fb_draw_text(16,  ty, "NEXUS-RE", COLOR_NEON_CYAN,  COLOR_BG_HEADER);
-    fb_draw_text(80,  ty, " v6.0",    COLOR_NEON_GREEN, COLOR_BG_HEADER);
+    fb_draw_text(80,  ty, " v7.0",    COLOR_NEON_GREEN, COLOR_BG_HEADER);
     fb_draw_text(120, ty, "]",        COLOR_NEON_CYAN,  COLOR_BG_HEADER);
 
     const bool     ring3_on   = sandbox_get_ring3_mode();
@@ -491,25 +492,25 @@ void render_disasm_pane(void) {
 
     if (!g_target.loaded) {
         fb_draw_text(px + 24, py + 56,
-                     "NEXUS-RE v6.0 ZENITH // MULTI-ARCH, NXIR SSA, SMT, CWE/SARIF & TIL READY",
+                     "NEXUS-RE v7.0 SINGULARITY // FUZZER, C++ RTTI/VTABLE, OLLVM/MBA & SYNC READY",
                      COLOR_NEON_CYAN, COLOR_BG_PANEL);
         fb_draw_text(px + 24, py + 84,
-                     "Quick Start ZENITH v6.0 Workflow:",
+                     "Quick Start SINGULARITY v7.0 Workflow:",
                      COLOR_NEON_GREEN, COLOR_BG_PANEL);
         fb_draw_text(px + 36, py + 108,
-                     "1. open samples/crackme_01_xor     ; Load ELF64 / PE32+ / ARM64 / RISC-V64",
+                     "1. open samples/cpp_ollvm_lab     ; Load C++20 RTTI/VTable & OLLVM ELF64",
                      COLOR_NEON_GREEN, COLOR_BG_PANEL);
         fb_draw_text(px + 36, py + 128,
-                     "2. ir verify_license / til sigs    ; NXIR SSA Microcode (O2) & TIL Protos",
+                     "2. rtti / demangle <sym>          ; Recover C++ VTables & Demangle Itanium",
                      COLOR_NEON_AMBER, COLOR_BG_PANEL);
         fb_draw_text(px + 36, py + 148,
-                     "3. symexec verify_algebraic_gate   ; Coupled Bitvector SMT Solver + Verify",
+                     "3. deflat <fn> / mba <fn>         ; OLLVM De-Flattening & 256-Vec MBA Fold",
                      COLOR_NEON_CYAN, COLOR_BG_PANEL);
         fb_draw_text(px + 36, py + 168,
-                     "4. audit / sarif cwe_audit.sarif   ; CWE Taint Sink Audit & OASIS SARIF",
+                     "4. fuzz 400 AAAA / sync commit    ; Greybox Fuzzer & Multi-Analyst Sync",
                      COLOR_NEON_PURPLE, COLOR_BG_PANEL);
         fb_draw_text(px + 36, py + 188,
-                     "5. F6 (ASM/SSA/C) / F3 / F4        ; 3-Mode Pane 1, Cov Gutter & Pane 3",
+                     "5. F6 (ASM/SSA/C) / F3 / F4       ; 3-Mode Pane 1, Cov Gutter & Pane 3",
                      COLOR_FG_PRIMARY, COLOR_BG_PANEL);
         return;
     }
@@ -527,10 +528,21 @@ void render_disasm_pane(void) {
         if (re_symbol_at(cur_addr, sym_name, sizeof(sym_name), &sym_delta) &&
             sym_delta == 0 && sym_name[0] != '\0' && (row + 1 < max_rows)) {
             int sy = start_y + row * row_h;
-            char hdr[72];
-            ksnprintf(hdr, sizeof(hdr), "<%s>:", sym_name);
-            fb_draw_text_clipped(px + 26, sy, 48, hdr, COLOR_NEON_GREEN, COLOR_BG_PANEL);
+            const int max_hdr_chars = (pw - 36) / 8;
+            char hdr[160];
+            char dem_buf[96];
+            dem_buf[0] = '\0';
+            if (sym_name[0] == '_' && sym_name[1] == 'Z' &&
+                re_cpp_demangle(sym_name, dem_buf, sizeof(dem_buf)) && dem_buf[0] != '\0') {
+                ksnprintf(hdr, sizeof(hdr), "<%s>: // %s", sym_name, dem_buf);
+            } else {
+                ksnprintf(hdr, sizeof(hdr), "<%s>:", sym_name);
+            }
+            fb_draw_text_clipped(px + 26, sy, max_hdr_chars, hdr, COLOR_NEON_GREEN, COLOR_BG_PANEL);
             int hlen = (int)kstrlen(hdr);
+            if (hlen > max_hdr_chars) {
+                hlen = max_hdr_chars;
+            }
             int line_x = px + 26 + hlen * 8 + 8;
             if (line_x < px + pw - 24) {
                 fb_draw_hline(line_x, sy + 8, (px + pw - 16) - line_x, COLOR_BORDER_NEON);
@@ -1025,7 +1037,7 @@ void render_ssa_pane(void) {
 
     if (!g_target.loaded) {
         fb_draw_text(px + 24, py + 56,
-                     "NXIR v6.0 MEDIUM-LEVEL SSA MICROCODE & OPTIMIZER (O2) READY",
+                     "NXIR v7.0 MEDIUM-LEVEL SSA MICROCODE & OPTIMIZER (O2) READY",
                      COLOR_NEON_AMBER, COLOR_BG_PANEL);
         fb_draw_text(px + 24, py + 84,
                      "Load an x86_64, Win64 PE32+, ARM64 or RISC-V64 target to lift into SSA:",
@@ -1228,9 +1240,9 @@ void render_decompiler_pane(void) {
         kstrcpy(meta, "STANDBY");
     }
 
-    // Bright neon purple/cyan border accent for Hex-Lift v6.0 Decompiler view!
+    // Bright neon purple/cyan border accent for Hex-Lift v7.0 Decompiler view!
     draw_cyber_pane_ex(px, py, pw, ph,
-                       "[F6:Disasm] PSEUDO-C DECOMPILER // HEX-LIFT v6.0",
+                       "[F6:Disasm] PSEUDO-C DECOMPILER // HEX-LIFT v7.0",
                        meta,
                        active,
                        22,
@@ -1242,7 +1254,7 @@ void render_decompiler_pane(void) {
 
     if (!g_target.loaded) {
         fb_draw_text(px + 24, py + 56,
-                     "HEX-LIFT v6.0 STRUCTURED MULTI-ARCH -> PSEUDO-C DECOMPILER READY",
+                     "HEX-LIFT v7.0 STRUCTURED MULTI-ARCH -> PSEUDO-C DECOMPILER READY",
                      COLOR_NEON_PURPLE, COLOR_BG_PANEL);
         fb_draw_text(px + 24, py + 84,
                      "Load an ELF64 or Win64 PE32+ target to lift SysV / MS-x64 ABI into C:",
@@ -2179,11 +2191,11 @@ void render_bottom_keybar(void) {
         kx += (int)kstrlen(hints[i].desc) * 8 + 12;
     }
 
-    const char *status_str = "| ZENITH v6.0";
+    const char *status_str = "| SINGULARITY v7.0";
     int rx = 1270 - (int)kstrlen(status_str) * 8;
-    fb_draw_text(rx,      ky, "| ",     COLOR_FG_DIM,     COLOR_BG_HEADER);
-    fb_draw_text(rx + 16, ky, "ZENITH", COLOR_NEON_CYAN,  COLOR_BG_HEADER);
-    fb_draw_text(rx + 64, ky, " v6.0",  COLOR_NEON_GREEN, COLOR_BG_HEADER);
+    fb_draw_text(rx,       ky, "| ",          COLOR_FG_DIM,     COLOR_BG_HEADER);
+    fb_draw_text(rx + 16,  ky, "SINGULARITY", COLOR_NEON_CYAN,  COLOR_BG_HEADER);
+    fb_draw_text(rx + 104, ky, " v7.0",       COLOR_NEON_GREEN, COLOR_BG_HEADER);
 }
 
 } // namespace

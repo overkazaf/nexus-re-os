@@ -1,4 +1,4 @@
-name: NEXUS-RE OS v6.0 ZENITH CI
+name: NEXUS-RE OS v7.0 SINGULARITY CI
 
 on:
   push:
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build-and-qemu-regression:
-    name: Build Bootable ISO & Run NEXUS-RE OS v6.0 ZENITH (18-Check QEMU SMP Suite)
+    name: Build Bootable ISO & Run NEXUS-RE OS v7.0 SINGULARITY (22-Check QEMU SMP Suite)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
 
@@ -35,19 +35,19 @@ jobs:
             binutils-riscv64-linux-gnu \
             python3
 
-      - name: Build NEXUS-RE OS v6.0 ZENITH kernel, plugins, multi-arch targets & ISO
+      - name: Build NEXUS-RE OS v7.0 SINGULARITY kernel, plugins, multi-arch targets & ISO
         run: make -j$(nproc) all
 
       - name: Verify zero SSE/FPU instructions in Ring-0 kernel ELF
         run: |
           ! objdump -d build/nexus-kernel.elf | grep -E '\b(xmm|ymm|zmm|mm[0-7]|movss|movsd|movaps|movups|cvtsi)\b'
 
-      - name: Run NEXUS-RE OS v6.0 ZENITH (18-Check QEMU SMP Suite)
+      - name: Run NEXUS-RE OS v7.0 SINGULARITY (22-Check QEMU SMP Suite)
         run: make test
 
-      - name: Upload Bootable NEXUS-RE OS v6.0 ZENITH ISO Artifact
+      - name: Upload Bootable NEXUS-RE OS v7.0 SINGULARITY ISO Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: nexus-re-v6.0-zenith-iso
+          name: nexus-re-v7.0-singularity-iso
           path: build/nexus-re.iso
           if-no-files-found: error

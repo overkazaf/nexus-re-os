@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-NEXUS-RE OS v6.0 ZENITH — Automated End-to-End Multi-Arch, 4-Core SMP & RE Workstation Suite
-============================================================================================
+NEXUS-RE OS v7.0 SINGULARITY — Automated End-to-End Multi-Arch, 4-Core SMP & RE Workstation Suite
+=================================================================================================
 Boots `build/nexus-re.iso` under `qemu-system-x86_64 -smp 4` with a fresh 16-MiB ATA
 persistent disk (`build/persist.img`) across TWO Cold Boots and deterministically
-verifies all 18 v6.0 ZENITH commercial-grade architectural deliverables:
+verifies all 22 v7.0 SINGULARITY commercial-grade architectural deliverables:
 
   [01] 4-Core SMP APIC Wakeup & Parallel Sweep (BSP + 3 APs, 4-core job distribution)
   [02] x86_64 ELF64 Crackme + Static XOR `deobf` + Ring-3 Sandbox Execution
@@ -21,11 +21,15 @@ verifies all 18 v6.0 ZENITH commercial-grade architectural deliverables:
   [13] Commercial Platform Type Libraries, Prototypes & Insn Mix (`til` + `imix`)
   [14] Symbolic Execution & Coupled Bitvector SMT Solver (`symexec ... verify`)
   [15] Commercial CWE Taint Sink Auditor & OASIS SARIF v2.1.0 Export (`audit` + `sarif`)
-  [16] Cold Reboot #2 `.sarif` + `.md` + `.nxproj` Persistence Verification
-  [17] Structural & Instruction-Level Binary Diffing (`bindiff samples/crackme_01_xor LIVE`)
-  [18] Live Host `GNU gdb` Remote Serial Protocol (RSP) Attach over COM2 (`CS=0x33`)
+  [16] C++ ABI Demangler, RTTI & VTable Hierarchy Recovery (`rtti` + `demangle`)
+  [17] OLLVM Control-Flow De-Flattening & 256-Vector MBA Simplifier (`deflat` + `mba`)
+  [18] In-Kernel Coverage-Guided Greybox Snapshot Fuzzer (`fuzz 400 AAAA`)
+  [19] Lumina / BinSync-Style Multi-Analyst Collaborative Sync (`sync commit` + `sync pull`)
+  [20] Cold Reboot #2 `.sarif` + `.md` + `.nxproj` Persistence Verification
+  [21] Structural & Instruction-Level Binary Diffing (`bindiff samples/crackme_01_xor LIVE`)
+  [22] Live Host `GNU gdb` Remote Serial Protocol (RSP) Attach over COM2 (`CS=0x33`)
 
-Exits with status 0 if and only if all 18 checks pass.
+Exits with status 0 if and only if all 22 checks pass.
 """
 
 from __future__ import annotations
@@ -275,7 +279,7 @@ def main() -> int:
     print(
         f"\n{C_CYAN}{C_BOLD}"
         "==============================================================================\n"
-        "  NEXUS-RE OS v6.0 ZENITH // AUTOMATED 18-CHECK 2-BOOT QEMU SUITE (-smp 4)\n"
+        "  NEXUS-RE OS v7.0 SINGULARITY // AUTOMATED 22-CHECK 2-BOOT QEMU SUITE (-smp 4)\n"
         "=============================================================================="
         f"{C_RESET}"
     )
@@ -301,7 +305,7 @@ def main() -> int:
 
     try:
         # =====================================================================
-        # COLD BOOT #1: Checks 01 .. 15
+        # COLD BOOT #1: Checks 01 .. 19
         # =====================================================================
         print(f"\n{C_MAGENTA}{C_BOLD}[COLD BOOT #1]{C_RESET} Booting {ISO_PATH.name} with `-smp 4`...")
         vm1.start(boot_timeout=35.0)
@@ -641,18 +645,139 @@ def main() -> int:
             check_15_cwe_audit_and_sarif,
         )
 
+        # 16. C++ ABI Demangler, RTTI & VTable Hierarchy Recovery (`rtti` + `demangle`)
+        def check_16_cpp_rtti_vtable_demangle() -> str:
+            out = vm1.run_cmd(
+                "open samples/cpp_ollvm_lab; rtti; demangle _ZNK17ZenithVaultCipher9transformEjj",
+                timeout=30.0,
+            )
+            if "Unknown command" in out or "Failed to load" in out:
+                raise AssertionError(f"C++ RTTI/demangle command failed:\n{out}")
+            rtti_part = out.split("[C++ ABI]")[0]
+            if "ZenithVaultCipher" not in rtti_part or "CipherModule" not in rtti_part:
+                raise AssertionError(
+                    f"Expected 'rtti' to recover ZenithVaultCipher & CipherModule class hierarchy:\n{out}"
+                )
+            expected_sig = "ZenithVaultCipher::transform(unsigned int, unsigned int) const"
+            if expected_sig not in out:
+                raise AssertionError(
+                    f"Expected 'demangle' to recover '{expected_sig}':\n{out}"
+                )
+            return (
+                "Recovered ZenithVaultCipher : CipherModule RTTI/VTable & demangled "
+                "ZenithVaultCipher::transform(unsigned int, unsigned int) const"
+            )
+
+        run_check(
+            results,
+            16,
+            "C++ ABI Demangler, RTTI & VTable Hierarchy Recovery (rtti + demangle)",
+            check_16_cpp_rtti_vtable_demangle,
+        )
+
+        # 17. OLLVM Control-Flow De-Flattening & 256-Vector MBA Simplifier (`deflat` + `mba`)
+        def check_17_ollvm_deflat_and_mba() -> str:
+            out = vm1.run_cmd(
+                "deflat ollvm_flattened_verify; mba mba_fold_add",
+                timeout=30.0,
+            )
+            if "Unknown command" in out:
+                raise AssertionError(f"'deflat' or 'mba' plugin command not registered:\n{out}")
+            missing_states = [
+                f"0x{st}"
+                for st in ("1100", "2200", "3300", "4400", "7777")
+                if not re.search(rf"0x0*{st}\b", out, re.IGNORECASE)
+            ]
+            if missing_states:
+                raise AssertionError(
+                    f"OLLVM 'deflat ollvm_flattened_verify' missing state transitions {missing_states}:\n{out}"
+                )
+            if not re.search(r"\bx\s*\+\s*y\b", out, re.IGNORECASE):
+                raise AssertionError(
+                    f"MBA simplifier 'mba mba_fold_add' did not simplify expression to 'x + y':\n{out}"
+                )
+            if not re.search(r"256\s*/\s*256\b", out):
+                raise AssertionError(
+                    f"MBA simplifier 'mba mba_fold_add' did not report 256/256 vector equivalence:\n{out}"
+                )
+            return "deflat recovered 0x1100->0x2200->0x3300->0x4400->0x7777 & mba simplified (x^y)+2*(x&y) -> x + y (256/256)"
+
+        run_check(
+            results,
+            17,
+            "OLLVM Control-Flow De-Flattening & 256-Vector MBA Simplifier",
+            check_17_ollvm_deflat_and_mba,
+        )
+
+        # 18. In-Kernel Coverage-Guided Greybox Snapshot Fuzzer (`fuzz 400 AAAA`)
+        def check_18_greybox_snapshot_fuzzer() -> str:
+            out = vm1.run_cmd("fuzz 400 AAAA", timeout=35.0)
+            if "Unknown command" in out:
+                raise AssertionError(f"'fuzz' command not registered:\n{out}")
+            if "FUZ!" not in out:
+                raise AssertionError(
+                    f"Expected coverage-guided greybox fuzzer to discover 'FUZ!' in corpus:\n{out}"
+                )
+            if ("EXIT=0 SOLUTION UNLOCKED" not in out) and (
+                re.search(r"\b[1-9][0-9]*\s+exit[-_=\s]*0\s+solution", out, re.IGNORECASE) is None
+            ):
+                raise AssertionError(
+                    f"Expected greybox fuzzer to unlock >= 1 exit-0 winning solution:\n{out}"
+                )
+            return 'Greybox snapshot fuzzer evolved "AAAA" -> "FUZ!" & unlocked EXIT=0 solution'
+
+        run_check(
+            results,
+            18,
+            "In-Kernel Coverage-Guided Greybox Snapshot Fuzzer (fuzz 400 AAAA)",
+            check_18_greybox_snapshot_fuzzer,
+        )
+
+        # 19. Lumina / BinSync-Style Multi-Analyst Collaborative Sync (`sync commit` + `sync pull`)
+        def check_19_collab_sync() -> str:
+            out = vm1.run_cmd(
+                'sync commit analyst_alice "v7_audit"; open samples/cpp_ollvm_lab; sync pull analyst_alice',
+                timeout=35.0,
+            )
+            if "Unknown command" in out or "Failed" in out:
+                raise AssertionError(f"'sync' collaborative commit/pull failed:\n{out}")
+            reload_marker = "ELF64 Target Loaded: samples/cpp_ollvm_lab"
+            if reload_marker not in out:
+                raise AssertionError(
+                    f"Expected target reload '{reload_marker}' between sync commit and sync pull:\n{out}"
+                )
+            commit_part, pull_part = out.split(reload_marker, 1)
+            if "[!]" in commit_part or "analyst_alice" not in commit_part:
+                raise AssertionError(
+                    f"Expected clean 'sync commit analyst_alice \"v7_audit\"' before target reload:\n{out}"
+                )
+            if "[!]" in pull_part or not re.search(
+                r"(pull|merg|appl|sync|restor)", pull_part, re.IGNORECASE
+            ):
+                raise AssertionError(
+                    f"Expected clean 'sync pull analyst_alice' merge onto freshly reloaded target:\n{out}"
+                )
+            return 'Committed analyst_alice ("v7_audit"), reloaded cpp_ollvm_lab & cleanly pulled/merged metadata'
+
+        run_check(
+            results,
+            19,
+            "Lumina / BinSync-Style Multi-Analyst Collaborative Sync",
+            check_19_collab_sync,
+        )
+
         # Cleanly power off QEMU Cold Boot #1 to prove ATA NXFS persistence across power loss
         print(f"\n{C_MAGENTA}{C_BOLD}[POWEROFF #1]{C_RESET} Halting QEMU Cold Boot #1 cleanly...")
         vm1.shutdown()
 
         # =====================================================================
-        # COLD BOOT #2: Checks 16 .. 18
+        # COLD BOOT #2: Checks 20 .. 22
         # =====================================================================
         print(f"{C_MAGENTA}{C_BOLD}[COLD BOOT #2]{C_RESET} Cold-booting QEMU #2 with persisted ATA disk...")
         vm2.start(boot_timeout=35.0)
 
-        # 16. Cold Reboot #2 Persistence Verification (.sarif + .md + .nxproj)
-        def check_16_cold_reboot_persistence() -> str:
+        # 20. Cold Reboot #2 Persistence Verification (.sarif + .md + .nxproj)
+        def check_20_cold_reboot_persistence() -> str:
             sarif_out = vm2.run_cmd("disk cat cwe_audit.sarif", timeout=25.0)
             if (
                 "File not found" in sarif_out
@@ -694,13 +819,13 @@ def main() -> int:
 
         run_check(
             results,
-            16,
+            20,
             "Cold Reboot #2 .sarif + .md + .nxproj Persistence Verification",
-            check_16_cold_reboot_persistence,
+            check_20_cold_reboot_persistence,
         )
 
-        # 17. Structural & Instruction-Level Binary Diffing (`bindiff`)
-        def check_17_bindiff_live() -> str:
+        # 21. Structural & Instruction-Level Binary Diffing (`bindiff`)
+        def check_21_bindiff_live() -> str:
             diff_out = vm2.run_cmd("bindiff samples/crackme_01_xor LIVE", timeout=25.0)
             if not re.search(r"MODIFIED[^\n]*\bmain\b", diff_out):
                 raise AssertionError(
@@ -714,13 +839,13 @@ def main() -> int:
 
         run_check(
             results,
-            17,
+            21,
             "Structural & Instruction-Level Binary Diffing (bindiff LIVE)",
-            check_17_bindiff_live,
+            check_21_bindiff_live,
         )
 
-        # 18. Live Host GNU gdb Remote RSP Attach
-        def check_18_live_gdb_rsp() -> str:
+        # 22. Live Host GNU gdb Remote RSP Attach
+        def check_22_live_gdb_rsp() -> str:
             vm2.enter_gdbstub_and_wait_banner(timeout=15.0)
 
             deadline = time.monotonic() + 5.0
@@ -765,9 +890,9 @@ def main() -> int:
 
         run_check(
             results,
-            18,
+            22,
             "Live Host GNU gdb Remote RSP Attach (COM2)",
-            check_18_live_gdb_rsp,
+            check_22_live_gdb_rsp,
         )
 
         print(f"\n{C_MAGENTA}{C_BOLD}[POWEROFF #2]{C_RESET} Halting QEMU Cold Boot #2 cleanly...")
@@ -779,7 +904,7 @@ def main() -> int:
 
     total_dt = time.monotonic() - suite_t0
     passed_n = sum(1 for r in results if r.passed)
-    total_n  = 18
+    total_n  = 22
 
     print(
         f"\n{C_CYAN}{C_BOLD}"
@@ -788,7 +913,7 @@ def main() -> int:
     )
     if len(results) == total_n and passed_n == total_n:
         print(
-            f"  {C_GREEN}{C_BOLD}ALL {passed_n}/{total_n} NEXUS-RE v6.0 ZENITH REGRESSION CHECKS PASSED!{C_RESET} "
+            f"  {C_GREEN}{C_BOLD}ALL {passed_n}/{total_n} NEXUS-RE v7.0 SINGULARITY REGRESSION CHECKS PASSED!{C_RESET} "
             f"{C_DIM}(total {total_dt:.2f}s){C_RESET}"
         )
         print(

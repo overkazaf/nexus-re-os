@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEXUS-RE OS v7.0 SINGULARITY — 商业级多核裸机逆向工程专用操作系统</title>
+  <meta name="description" content="纯 C/C++20 与多架构汇编从零构建的 64 位 4 核裸机逆向工程专用操作系统。原生集成四架构伪 C 反编译、NXIR SSA 微码、符号执行 SMT 求解、覆盖率制导灰盒 Fuzzer、C++ RTTI 虚表恢复、OLLVM 反平坦化与 OASIS SARIF 2.1.0 漏洞审计。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="site-header" id="top-header">
+    <div class="container nav-inner">
+      <a href="#top" class="brand-mark" id="brand-home-link">
+        <span>NEXUS-RE OS</span>
+        <span class="brand-code">v7.0 SINGULARITY</span>
+      </a>
+      <nav class="nav-links" aria-label="主导航">
+        <a href="#onboarding" id="nav-onboarding">分层次快速入门</a>
+        <a href="#architecture" id="nav-architecture">架构与流水线图解</a>
+        <a href="#comparison" id="nav-comparison">主流竞品对比</a>
+        <a href="#plugins" id="nav-plugins">14 款动态插件库</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn btn-secondary btn-sm" id="nav-github-btn" href="https://github.com/overkazaf/nexus-re-os" target="_blank" rel="noopener">GitHub 源码</a>
+        <a class="btn btn-primary btn-sm" id="nav-download-iso-btn" href="https://github.com/overkazaf/nexus-re-os/releases/tag/v7.0.0" target="_blank" rel="noopener">下载可启动 ISO</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- HERO SECTION -->
+    <section class="hero-section">
+      <div class="container">
+        <p class="hero-eyebrow">BARE-METAL 4-CORE SMP REVERSE ENGINEERING OPERATING SYSTEM</p>
+        <h1 class="hero-title">装在 15MB 光盘镜像里的商业级裸机逆向操作系统</h1>
+        <p class="hero-lead">
+          不用安装庞大的虚拟机系统，也不用折腾任何 Python 依赖冲突。<strong>NEXUS-RE OS v7.0 SINGULARITY</strong> 使用纯 C/C++20 与多架构汇编从零编写，在 QEMU 中 <strong>1 秒冷启动</strong>，开箱即享四架构伪 C 反编译、NXIR SSA 微码、符号执行 SMT 求解、覆盖率快照 Fuzzer、C++ 虚表反混淆、时间旅行调试与硬件级 Ring-3 安全沙箱。
+        </p>
+
+        <div class="hero-cta-row">
+          <a class="btn btn-primary" id="hero-release-btn" href="https://github.com/overkazaf/nexus-re-os/releases/tag/v7.0.0" target="_blank" rel="noopener">
+            下载 v7.0.0 预编译 ISO 镜像
+          </a>
+          <a class="btn btn-secondary" id="hero-onboarding-btn" href="#onboarding">
+            3 分钟零门槛交互式教程
+          </a>
+          <a class="btn btn-secondary" id="hero-compare-btn" href="#comparison">
+            对比 IDA / Ghidra / Binary Ninja
+          </a>
+        </div>
+
+        <div class="quickstart-strip">
+          <code id="quickstart-cmd">qemu-system-x86_64 -smp 4 -cdrom nexus-re.iso -m 256M -vga std -serial stdio</code>
+          <button type="button" class="copy-btn" id="copy-quickstart-btn" data-copy="qemu-system-x86_64 -smp 4 -cdrom nexus-re.iso -m 256M -vga std -serial stdio">复制启动命令</button>
+        </div>
+
+        <div class="metrics-strip">
+          <div class="metric-item">
+            <div class="metric-val">4 ISAs</div>
+            <div class="metric-lbl">x86_64 · Win64 PE32+ · ARM64 · RISC-V64</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-val">14 .rpl</div>
+            <div class="metric-lbl">裸机动态重定位插件（支持串口免重启热注入）</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-val">CPL=3 W^X</div>
+            <div class="metric-lbl">4-KiB 硬件页表级非可执行栈沙箱隔离</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-val">22 / 22</div>
+            <div class="metric-lbl">双冷重启 4 核 SMP 全自动回归测试通过</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-val">~70K LOC</div>
+            <div class="metric-lbl">零警告纯 C/C++20 与汇编（零 Linux/glibc 依赖）</div>
+          </div>
+        </div>
+
+        <!-- LIVE QEMU HUD INTERACTIVE PREVIEW -->
+        <div class="hud-showcase">
+          <div class="hud-tabs" id="hud-tabs" role="tablist" aria-label="实机截图视图切换"></div>
+          <div class="hud-frame-wrap">
+            <img id="hud-active-img" class="zoomable-img" src="screenshots/nexus_v6_hud_ssa_symexec_smt.png" alt="NEXUS-RE OS 1280x800 实机工作台截图" />
+          </div>
+          <div class="hud-caption-bar">
+            <span id="hud-caption-text"></span>
+            <span class="hud-caption-cmd" id="hud-caption-cmd"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TIERED ONBOARDING SECTION -->
+    <section class="section" id="onboarding">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-kicker">ACCESSIBLE STEP-BY-STEP WORKFLOWS</div>
+          <h2 class="section-title">不同层次的人如何快速上手？点选你的角色立即体验</h2>
+          <p class="section-desc">
+            逆向工程不该被晦涩的环境配置挡在门外。我们按真实使用门槛设计了三条渐进式学习与实战路径——点击左侧每一步，右侧终端会同步展示真实输出与通俗原理解析。
+          </p>
+        </div>
+
+        <div class="tier-selector" role="tablist">
+          <button type="button" class="tier-btn active" id="tier-btn-beginner" data-tier="beginner">
+            <span class="tier-badge">LEVEL 01 · BEGINNER</span>
+            <div class="tier-name">零基础新手 · 3 分钟看懂黑盒程序</div>
+            <div class="tier-audience">刚学过 C 语言、不懂汇编也没关系</div>
+          </button>
+          <button type="button" class="tier-btn" id="tier-btn-practitioner" data-tier="practitioner">
+            <span class="tier-badge">LEVEL 02 · SECURITY ENGINEER</span>
+            <div class="tier-name">进阶安全工程师 · 反混淆、Fuzz 与漏洞挖掘</div>
+            <div class="tier-audience">CTF 选手、固件审计、1-Day 补丁分析</div>
+          </button>
+          <button type="button" class="tier-btn" id="tier-btn-architect" data-tier="architect">
+            <span class="tier-badge">LEVEL 03 · KERNEL &amp; TOOL ARCHITECT</span>
+            <div class="tier-name">高阶架构师 · SSA 微码、时间旅行与热插件开发</div>
+            <div class="tier-audience">反编译器研发、OS 内核极客、团队技术负责人</div>
+          </button>
+        </div>
+
+        <div class="tier-workbench">
+          <div>
+            <div class="scenario-story">
+              <h4 id="tier-story-title"></h4>
+              <p id="tier-story-text"></p>
+            </div>
+            <div class="step-list" id="tier-step-list"></div>
+          </div>
+
+          <div class="terminal-panel">
+            <div class="terminal-window">
+              <div class="terminal-bar">
+                <span>NEXUS-RE Interactive Dual-Head Shell (COM1 + 1280×800 VBE)</span>
+                <span id="term-active-cmd" style="color: var(--accent-emerald);"></span>
+              </div>
+              <pre class="terminal-body" id="term-active-output"></pre>
+            </div>
+            <div class="plain-explain-box">
+              <div class="plain-explain-title">通俗原理解析（为什么这一步很关键？）</div>
+              <p class="plain-explain-text" id="plain-explain-text"></p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VISUAL ARCHITECTURE & BLUEPRINTS SECTION -->
+    <section class="section" id="architecture">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-kicker">ARCHITECTURE &amp; PIPELINE BLUEPRINTS</div>
+          <h2 class="section-title">一张图看懂全栈六层架构与商业级分析流水线</h2>
+          <p class="section-desc">点击任意高清架构图可全屏放大检视每一层的内存地址映射、硬件隔离边界与数据流向。</p>
+        </div>
+
+        <div class="blueprint-grid">
+          <article class="blueprint-card full-span">
+            <div class="blueprint-img-wrap">
+              <img class="zoomable-img" src="images/nexus_architecture_blueprint.png" alt="NEXUS-RE OS v7.0 SINGULARITY 全栈系统架构与硬件隔离拓扑图" />
+            </div>
+            <div class="blueprint-meta">
+              <h3>全栈六层裸机微内核架构与低 2 GiB 零跳板地址空间</h3>
+              <p>将内核 (0x00100000)、32MB 内核堆、16MB 动态插件竞技场 (0x03000000) 与 32MB Ring-3 W^X 硬件沙箱 (0x04000000) 紧凑排布在 96MB 以内，使任意动态 .rpl 插件均可通过 32 位 PC32 重定位零跳板直连内核 API，同时彻底隔离被测样本权限。</p>
+            </div>
+          </article>
+
+          <article class="blueprint-card">
+            <div class="blueprint-img-wrap">
+              <img class="zoomable-img" src="images/nexus_commercial_pipeline.png" alt="商业级二进制智能分析流水线 SSA SMT CWE SARIF" />
+            </div>
+            <div class="blueprint-meta">
+              <h3>SSA 微码优化、符号执行 SMT 求解与 SARIF 漏洞流水线</h3>
+              <p>展示机器码如何先绑定平台 .til 类型库，抬升为带 PHI 节点的 NXIR SSA 中间表示，再分流驱动结构化伪 C 反编译、位向量 SMT 方程求解与 CWE 源汇污点审计。</p>
+            </div>
+          </article>
+
+          <article class="blueprint-card">
+            <div class="blueprint-img-wrap">
+              <img class="zoomable-img" src="images/nexus_tiered_onboarding.png" alt="零门槛三阶快速上手路线图" />
+            </div>
+            <div class="blueprint-meta">
+              <h3>三阶快速上手全景速查海报</h3>
+              <p>涵盖零基础新手 4 步破译密码锁、安全工程师自动化脱混淆与灰盒 Fuzz、以及内核极客 20 行 C++20 定制动态热加载插件的完整命令路线。</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- COMPETITOR COMPARISON SECTION -->
+    <section class="section" id="comparison">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-kicker">INDUSTRY BENCHMARK &amp; POSITIONING</div>
+          <h2 class="section-title">与主流商业及开源逆向软件的全方位对比</h2>
+          <p class="section-desc">
+            NEXUS-RE OS 并非要替代拥有数十年桌面生态的巨型商业 IDE，而是开创<strong>“自带硬件隔离沙箱、形式化求解与灰盒 Fuzzer 的超轻量裸机专用逆向操作系统”</strong>新形态。
+          </p>
+        </div>
+
+        <div class="blueprint-card" style="margin-bottom: 28px;">
+          <div class="blueprint-img-wrap">
+            <img class="zoomable-img" src="images/nexus_competitor_matrix.png" alt="主流逆向平台横向对比矩阵图" />
+          </div>
+        </div>
+
+        <div class="filter-pills" role="tablist" aria-label="对比维度筛选">
+          <button type="button" class="filter-pill active" id="filter-all" data-cat="all">全部对比维度 (10)</button>
+          <button type="button" class="filter-pill" id="filter-runtime" data-cat="runtime">部署形态与硬件沙箱</button>
+          <button type="button" class="filter-pill" id="filter-analysis" data-cat="analysis">反编译、SSA 与反混淆</button>
+          <button type="button" class="filter-pill" id="filter-security" data-cat="security">SMT 求解、Fuzz 与合规审计</button>
+        </div>
+
+        <div class="table-scroll">
+          <table class="comp-table">
+            <thead>
+              <tr>
+                <th>对比维度</th>
+                <th class="col-nexus">NEXUS-RE OS v7.0</th>
+                <th>IDA Pro 9 + Hex-Rays</th>
+                <th>Ghidra 11</th>
+                <th>Binary Ninja</th>
+                <th>Radare2 / Cutter</th>
+                <th>angr / REMnux</th>
+              </tr>
+            </thead>
+            <tbody id="comp-tbody">
+              <tr data-cat="runtime">
+                <td><strong>运行形态与宿主依赖</strong></td>
+                <td class="col-nexus">独立裸机 OS (~15MB ISO，零宿主依赖)</td>
+                <td>重型桌面软件 (需 Win/Mac/Linux)</td>
+                <td>桌面软件 (依赖大型 Java JVM)</td>
+                <td>桌面软件 (需宿主操作系统)</td>
+                <td>命令行/Qt 桌面工具</td>
+                <td>Python 框架 / 40GB Linux 发行版</td>
+              </tr>
+              <tr data-cat="runtime">
+                <td><strong>冷启动速度与环境配置</strong></td>
+                <td class="col-nexus">&lt; 1.2 秒直接开机即用，永无依赖冲突</td>
+                <td>秒级启动，安装包数 GB</td>
+                <td>JVM 预热与工程索引较慢</td>
+                <td>秒级启动，体积约 500MB</td>
+                <td>秒级启动，学习曲线陡峭</td>
+                <td>极易遇到 Python/Z3 环境依赖冲突</td>
+              </tr>
+              <tr data-cat="runtime">
+                <td><strong>硬件级隔离运行沙箱</strong></td>
+                <td class="col-nexus">内核原生 CPL=3 用户态 + 4K W^X 页表防逃逸</td>
+                <td>无（直接本地运行有中毒风险，需另配 VM）</td>
+                <td>无内置程序执行沙箱</td>
+                <td>无内置硬件隔离执行沙箱</td>
+                <td>依赖宿主进程 ptrace 调试</td>
+                <td>angr 为纯模拟；REMnux 依赖整机 VM</td>
+              </tr>
+              <tr data-cat="analysis">
+                <td><strong>多架构伪 C 反编译 &amp; SSA</strong></td>
+                <td class="col-nexus">内置 x86_64/Win64/ARM64/RV64 伪 C + NXIR SSA</td>
+                <td>行业最高成熟度（按架构单独高价授权）</td>
+                <td>内置数十种架构反编译器（免费强项）</td>
+                <td>极其优雅的 LLIL / MLIL / HLIL 分层 IR</td>
+                <td>需外接 ghidra/r2dec 插件</td>
+                <td>angr 含 VEX IR，非交互式伪 C 主打</td>
+              </tr>
+              <tr data-cat="analysis">
+                <td><strong>C++ 虚表恢复 &amp; OLLVM 反混淆</strong></td>
+                <td class="col-nexus">开箱内置 rtti / deflat / mba 256 向量证明</td>
+                <td>支持 RTTI，反平坦化需购买/编写插件</td>
+                <td>支持 RTTI，OLLVM 脱混淆需自写脚本</td>
+                <td>支持 RTTI，反混淆依赖社区插件</td>
+                <td>基础符号反修饰，反平坦化需外部脚本</td>
+                <td>适合编写百行 Python 脚本定制脱混淆</td>
+              </tr>
+              <tr data-cat="security">
+                <td><strong>符号执行 &amp; 位向量 SMT 求解</strong></td>
+                <td class="col-nexus">内置 symexec 一键求解并自动回灌沙箱验证</td>
+                <td>需安装第三方插件（依赖外部 Z3）</td>
+                <td>需自行编写脚本桥接 Z3</td>
+                <td>需安装第三方插件</td>
+                <td>可集成 r2angr / ESIL 模拟</td>
+                <td>angr 核心看家本领（功能最全面但较慢）</td>
+              </tr>
+              <tr data-cat="security">
+                <td><strong>覆盖率制导灰盒快照 Fuzzer</strong></td>
+                <td class="col-nexus">内核原生集成 (fuzz 命令，毫秒级重置+位图反馈)</td>
+                <td>无原生集成</td>
+                <td>无原生集成</td>
+                <td>无原生集成</td>
+                <td>无原生灰盒变异 Fuzzer</td>
+                <td>REMnux 需手工用 AFL++/QEMU 模式插桩</td>
+              </tr>
+              <tr data-cat="runtime">
+                <td><strong>时间旅行逆向调试 (TTD)</strong></td>
+                <td class="col-nexus">原生 32 帧零碎片环形快照时光倒流 (rstep/F9)</td>
+                <td>需连接外部 WinDbg TTD 后端</td>
+                <td>实验性动态 Trace 回放</td>
+                <td>支持接入 WinDbg TTD</td>
+                <td>基础内存快照回退</td>
+                <td>无硬件级交互式时间旅行调试</td>
+              </tr>
+              <tr data-cat="security">
+                <td><strong>CWE 漏洞审计 &amp; SARIF 导出</strong></td>
+                <td class="col-nexus">原生一键 audit + 标准 OASIS SARIF v2.1.0</td>
+                <td>需额外商业安全审计插件</td>
+                <td>需自行开发导出脚本</td>
+                <td>需付费订阅 Sidekick / 企业插件</td>
+                <td>无原生 SARIF 合规导出</td>
+                <td>无统一开箱 SARIF 报告生成</td>
+              </tr>
+              <tr data-cat="runtime">
+                <td><strong>开源协议、透明性与成本</strong></td>
+                <td class="col-nexus">100% 开源免费 · 从引导扇区到反编译器全透明</td>
+                <td>商业闭源（全套数千至上万美元/年）</td>
+                <td>开源免费（Apache 2.0，近百万行 Java/C++）</td>
+                <td>商业闭源（$300 ~ $2000+）</td>
+                <td>开源免费（LGPL）</td>
+                <td>开源免费</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="advice-grid">
+          <div class="advice-card">
+            <h3>什么时候应该继续使用 IDA Pro / Ghidra / Binary Ninja？</h3>
+            <p>当你需要逆向分析<strong>数百 MB 的超大型商业桌面软件、复杂浏览器引擎、冷门老旧芯片指令集（如 PowerPC / Tricore / SuperH）</strong>，或者依赖现成庞大的第三方 Python GUI 插件生态时，历经数十年打磨的 IDA Pro、Ghidra 与 Binary Ninja 依然是无可替代的主力桌面重武器。</p>
+          </div>
+          <div class="advice-card">
+            <h3>什么时候 NEXUS-RE OS 具有压倒性的独特优势？</h3>
+            <p>当你需要<strong>秒级启动一个绝对与宿主机硬件隔离的可疑样本安全分诊舱</strong>、在<strong>高校教学或团队培训中彻底告别“配环境两小时”</strong>、一站式联动<strong>【反编译 + SSA + SMT 方程求解 + 灰盒 Fuzz + 时间旅行 + SARIF 审计】</strong>快速攻克 CTF / IoT 固件关卡，或者想<strong>亲手研究/魔改一个从 Ring-0 内核直通反编译器的纯净 C++20 系统</strong>时，NEXUS-RE OS 是独一无二的极客利器。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 14 DYNAMIC PLUGINS & COMMAND SEARCH -->
+    <section class="section" id="plugins">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-kicker">EXTENSIBLE RING-0 .RPL PLUGIN ECOSYSTEM</div>
+          <h2 class="section-title">内置 14 款动态重定位插件 · 支持实时搜索与串口免重启热注入</h2>
+          <p class="section-desc">所有插件均通过标准 ELF64 可重定位目标文件 (.rpl) 编译，开机自动链接至 0x03000000 竞技场，你也可以在宿主机用 20 行 C++20 随时热打入新能力。</p>
+        </div>
+
+        <div class="search-bar-row">
+          <input type="search" id="plugin-search-input" class="search-input" placeholder="搜索插件或命令，例如：fuzz、smt、deflat、arm64、yara、strxref..." aria-label="搜索插件或命令" />
+        </div>
+
+        <div class="plugin-grid" id="plugin-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>NEXUS-RE OS v7.0 SINGULARITY</strong> · Pure Freestanding C/C++20 &amp; Multi-Arch Assembly Bare-Metal Reverse Engineering OS
+      </div>
+      <div style="display:flex;gap:20px;">
+        <a href="https://github.com/overkazaf/nexus-re-os" target="_blank" rel="noopener" id="footer-repo-link">GitHub Repository</a>
+        <a href="https://github.com/overkazaf/nexus-re-os/releases" target="_blank" rel="noopener" id="footer-releases-link">Releases &amp; ISO</a>
+        <a href="https://github.com/overkazaf/nexus-re-os/actions" target="_blank" rel="noopener" id="footer-ci-link">22-Check QEMU CI</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- HIGH-RES LIGHTBOX -->
+  <div class="lightbox" id="image-lightbox" role="dialog" aria-label="全屏大图预览">
+    <img id="lightbox-img" src="" alt="" />
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

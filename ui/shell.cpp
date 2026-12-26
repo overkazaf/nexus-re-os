@@ -16,6 +16,8 @@
 #include "bindiff.h"
 #include "callgraph_report.h"
 #include "coverage.h"
+#include "fuzzer.h"
+#include "cpp_rtti_vtable.h"
 #include "cross_arch.h"
 #include "tarfs.h"
 #include "memory.h"
@@ -23,7 +25,7 @@
 #include "klibc.h"
 
 // ============================================================================
-// NEXUS-RE OS v6.0 ZENITH // Multi-Arch & SMP Ring-0/Ring-3 Interactive RE Shell
+// NEXUS-RE OS v7.0 SINGULARITY // Multi-Arch & SMP Ring-0/Ring-3 Interactive RE Shell
 // ============================================================================
 
 extern "C" void ui_console_clear(void);
@@ -555,7 +557,7 @@ int hex_nibble(char c) {
 int cmd_help(int argc, char **argv) {
     (void)argc; (void)argv;
     kprintf_color(COLOR_NEON_CYAN, ANSI_CYAN,
-                  "=== NEXUS-RE OS v6.0 ZENITH // MULTI-ARCH & SMP RING-0/RING-3 RE WORKBENCH ===\n");
+                  "=== NEXUS-RE OS v7.0 SINGULARITY // MULTI-ARCH & SMP RING-0/RING-3 RE WORKBENCH ===\n");
 
     kprintf_color(COLOR_NEON_GREEN, ANSI_GREEN, "[Core VFS, Multi-Core SMP, Persistent Project DB, Playbooks & HUD Views]\n");
     kprintf("  ls                           List initrd & dynamic TarFS files (samples, plugins, disk)\n");
@@ -567,6 +569,11 @@ int cmd_help(int argc, char **argv) {
     kprintf("  view <disasm|ssa|decomp|stack|bookmarks|cov|hex|toggle>  Cycle Pane 1 (F6), Gutter (F3) or Pane 3 (F4)\n");
     kprintf("  clear                        Clear terminal & HUD console buffer\n");
     kprintf("  poweroff | quit | exit       Clean ACPI shutdown of QEMU VM\n");
+
+    kprintf_color(COLOR_NEON_GREEN, ANSI_GREEN, "[v7.0 SINGULARITY: Coverage-Guided Snapshot Fuzzer, C++ RTTI/VTable & Demangler]\n");
+    kprintf("  fuzz [corpus|iters [seed]]   In-kernel coverage-guided greybox snapshot fuzzer (default 400 AAAA)\n");
+    kprintf("  rtti | vtable                Recover Itanium/MSVC C++ RTTI descriptors, vtables & class hierarchy\n");
+    kprintf("  demangle <mangled_sym>       Demangle C++ ABI (_Z... / ?...) symbol into readable C++ signature\n");
 
     kprintf_color(COLOR_NEON_GREEN, ANSI_GREEN, "[v6.0 ZENITH: NXIR SSA Microcode, CWE Taint/Vuln Auditor, SARIF v2.1.0 & TIL]\n");
     kprintf("  ir | ssa [func|addr] [raw|opt]  Lift function to NXIR Medium-Level SSA Microcode (F6)\n");
@@ -729,6 +736,8 @@ int cmd_open(int argc, char **argv) {
 
     til_reset_target();
     til_apply_auto(false);
+    fuzz_reset();
+    re_cpp_analyze_rtti_vtables(true);
 
     char msg[96];
     ksnprintf(msg, sizeof(msg), "Loaded %s", g_target.filepath);
@@ -2130,7 +2139,7 @@ int cmd_decompile(int argc, char **argv) {
                                          sizeof(g_cli_decomp_sig));
     if (line_cnt <= 0) {
         kprintf_color(COLOR_NEON_RED, ANSI_RED,
-                      "[!] Hex-Lift v6.0 could not decompile function @ 0x%08llx\n",
+                      "[!] Hex-Lift v7.0 could not decompile function @ 0x%08llx\n",
                       (unsigned long long)target_addr);
         return 1;
     }
@@ -2140,10 +2149,10 @@ int cmd_decompile(int argc, char **argv) {
     g_ui.left_pane_mode       = 2U;
     g_ui.left_pane_decompiler = true;
     g_ui.dirty                = true;
-    ui_notify("Pane 1: Hex-Lift v6.0 Pseudo-C");
+    ui_notify("Pane 1: Hex-Lift v7.0 Pseudo-C");
 
     kprintf_color(COLOR_NEON_PURPLE, ANSI_MAGENTA,
-                  "=== HEX-LIFT v6.0 // STRUCTURED PSEUDO-C DECOMPILER (%d lines @ 0x%08llx) ===\n",
+                  "=== HEX-LIFT v7.0 // STRUCTURED PSEUDO-C DECOMPILER (%d lines @ 0x%08llx) ===\n",
                   line_cnt, (unsigned long long)target_addr);
     if (g_cli_decomp_sig[0] != '\0') {
         kprintf_color(COLOR_NEON_CYAN, ANSI_CYAN,
@@ -2221,7 +2230,7 @@ int cmd_view(int argc, char **argv) {
         const char *p1_prefix = (cur_mode == 1U)
                                 ? "NXIR SSA MICROCODE (O2)"
                                 : ((cur_mode == 2U)
-                                   ? "PSEUDO-C DECOMPILER (Hex-Lift v6.0)"
+                                   ? "PSEUDO-C DECOMPILER (Hex-Lift v7.0)"
                                    : isa_lbl);
         const char *p1_suffix = (cur_mode == 0U) ? " DISASSEMBLY" : "";
         kprintf_color(COLOR_NEON_CYAN, ANSI_CYAN,
@@ -2320,9 +2329,9 @@ int cmd_view(int argc, char **argv) {
         kprintf_color(COLOR_NEON_AMBER, ANSI_AMBER,
                       "[VIEW] Pane 1 -> NXIR SSA MICROCODE (O2)\n");
     } else if (g_ui.left_pane_mode == 2U) {
-        ui_notify("Pane 1: Hex-Lift v6.0 Pseudo-C");
+        ui_notify("Pane 1: Hex-Lift v7.0 Pseudo-C");
         kprintf_color(COLOR_NEON_PURPLE, ANSI_MAGENTA,
-                      "[VIEW] Pane 1 -> PSEUDO-C DECOMPILER (Hex-Lift v6.0)\n");
+                      "[VIEW] Pane 1 -> PSEUDO-C DECOMPILER (Hex-Lift v7.0)\n");
     } else {
         ui_notify("Pane 1: Disassembly");
         kprintf_color(COLOR_NEON_CYAN, ANSI_CYAN,
@@ -4308,6 +4317,102 @@ int cmd_til(int argc, char **argv) {
     return 1;
 }
 
+// ============================================================================
+// v7.0 SINGULARITY Commands: Coverage-Guided Greybox Snapshot Fuzzer,
+// C++ ABI Symbol Demangler, RTTI & VTable Polymorphic Class Hierarchy Recovery
+// ============================================================================
+
+int cmd_fuzz(int argc, char **argv) {
+    if (argc >= 2 &&
+        (kstrcasecmp(argv[1], "corpus") == 0 || kstrcasecmp(argv[1], "list") == 0 ||
+         kstrcasecmp(argv[1], "stats") == 0)) {
+        fuzz_print_corpus();
+        return 0;
+    }
+    if (argc >= 2 &&
+        (kstrcasecmp(argv[1], "reset") == 0 || kstrcasecmp(argv[1], "clear") == 0)) {
+        fuzz_reset();
+        kprintf_color(COLOR_NEON_CYAN, ANSI_CYAN,
+                      "[FUZZ] Greybox fuzzer corpus & campaign telemetry reset.\n");
+        g_ui.dirty = true;
+        return 0;
+    }
+    if (argc >= 2 &&
+        (kstrcasecmp(argv[1], "help") == 0 || kstrcmp(argv[1], "-h") == 0 ||
+         kstrcmp(argv[1], "--help") == 0)) {
+        kprintf_color(COLOR_NEON_AMBER, ANSI_AMBER,
+                      "Usage: fuzz [corpus | reset | [max_iters] [initial_seed]]\n");
+        return 0;
+    }
+    if (!require_loaded_target()) return 1;
+
+    uint32_t    iters = 400U;
+    const char *seed  = "AAAA";
+
+    if (argc >= 2 && argv[1][0] != '\0') {
+        if (is_pure_decimal(argv[1])) {
+            uint64_t val = kstrtoull(argv[1], nullptr, 10);
+            if (val == 0ULL) val = 1ULL;
+            if (val > 50000ULL) val = 50000ULL;
+            iters = (uint32_t)val;
+            if (argc >= 3 && argv[2][0] != '\0') {
+                seed = argv[2];
+            }
+        } else if (argv[1][0] == '0' && (argv[1][1] == 'x' || argv[1][1] == 'X') &&
+                   is_pure_hex(argv[1] + 2)) {
+            uint64_t val = kstrtoull(argv[1] + 2, nullptr, 16);
+            if (val == 0ULL) val = 1ULL;
+            if (val > 50000ULL) val = 50000ULL;
+            iters = (uint32_t)val;
+            if (argc >= 3 && argv[2][0] != '\0') {
+                seed = argv[2];
+            }
+        } else {
+            seed = argv[1];
+        }
+    }
+
+    bool ok = fuzz_run_campaign(iters, seed, nullptr);
+    g_ui.dirty = true;
+    return ok ? 0 : 1;
+}
+
+int cmd_rtti(int argc, char **argv) {
+    if (!require_loaded_target()) return 1;
+    if (argc >= 2 &&
+        (kstrcasecmp(argv[1], "scan") == 0 || kstrcasecmp(argv[1], "analyze") == 0)) {
+        re_cpp_analyze_rtti_vtables(true);
+    }
+    re_cpp_print_classes();
+    ui_notify("C++ RTTI & VTable hierarchy recovered");
+    g_ui.dirty = true;
+    return 0;
+}
+
+int cmd_demangle(int argc, char **argv) {
+    if (argc < 2 || argv[1][0] == '\0') {
+        kprintf_color(COLOR_NEON_AMBER, ANSI_AMBER,
+                      "Usage: demangle <mangled_cpp_symbol>\n");
+        return 1;
+    }
+
+    int rc = 0;
+    for (int i = 1; i < argc; ++i) {
+        char buf[160];
+        buf[0] = '\0';
+        if (re_cpp_demangle(argv[i], buf, sizeof(buf)) && buf[0] != '\0') {
+            kprintf_color(COLOR_NEON_GREEN, ANSI_GREEN,
+                          "[C++ ABI] %s -> %s\n", argv[i], buf);
+        } else {
+            kprintf_color(COLOR_NEON_AMBER, ANSI_AMBER,
+                          "[C++ ABI] '%s' is not a recognized Itanium (_Z...) or MSVC (?...) C++ symbol.\n",
+                          argv[i]);
+            rc = 1;
+        }
+    }
+    return rc;
+}
+
 int execute_single_command(char *subline) {
     char *argv[SHELL_MAX_ARGS];
     int argc = ktokenize(subline, argv, SHELL_MAX_ARGS);
@@ -4337,6 +4442,10 @@ int execute_single_command(char *subline) {
     if (kstrcasecmp(c, "audit") == 0 || kstrcasecmp(c, "vuln") == 0)   return cmd_audit(argc, argv);
     if (kstrcasecmp(c, "sarif") == 0)                            return cmd_sarif(argc, argv);
     if (kstrcasecmp(c, "til") == 0 || kstrcasecmp(c, "typelib") == 0)  return cmd_til(argc, argv);
+    if (kstrcasecmp(c, "fuzz") == 0 || kstrcasecmp(c, "fuzzer") == 0)  return cmd_fuzz(argc, argv);
+    if (kstrcasecmp(c, "rtti") == 0 || kstrcasecmp(c, "vtable") == 0 ||
+        kstrcasecmp(c, "vtables") == 0)                          return cmd_rtti(argc, argv);
+    if (kstrcasecmp(c, "demangle") == 0 || kstrcasecmp(c, "cxxfilt") == 0) return cmd_demangle(argc, argv);
     if (kstrcasecmp(c, "view") == 0)                             return cmd_view(argc, argv);
     if (kstrcasecmp(c, "px") == 0 || kstrcasecmp(c, "hex") == 0)       return cmd_hex(argc, argv);
     if (kstrcasecmp(c, "xref") == 0 || kstrcasecmp(c, "xrefs") == 0)   return cmd_xref(argc, argv);
@@ -4456,8 +4565,8 @@ void shell_init(void) {
     g_history_head  = 0;
 
     kprintf_color(COLOR_NEON_CYAN, ANSI_CYAN,
-                  "[SHELL] NEXUS-RE v6.0 ZENITH online (SMP + Multi-Arch + NXIR SSA + SMT + CWE/SARIF + TIL + .nxproj). Type 'help' or F1..F9.\n");
-    ui_notify("NEXUS-RE v6.0 ZENITH Ready");
+                  "[SHELL] NEXUS-RE v7.0 SINGULARITY online (Fuzzer + C++ RTTI/VTable + OLLVM/MBA + Sync + SSA + SMT + SARIF). Type 'help' or F1..F9.\n");
+    ui_notify("NEXUS-RE v7.0 SINGULARITY Ready");
 }
 
 int shell_execute_line(const char *cmdline) {
@@ -4658,7 +4767,7 @@ void shell_run_loop(void) {
                       ? "Pane 1: Disassembly"
                       : ((g_ui.left_pane_mode == 1U)
                          ? "Pane 1: NXIR SSA Microcode (O2)"
-                         : "Pane 1: Hex-Lift v6.0 Pseudo-C"));
+                         : "Pane 1: Hex-Lift v7.0 Pseudo-C"));
             g_ui.dirty      = true;
             need_hud_redraw = true;
         } else if (key == KEY_F7) {

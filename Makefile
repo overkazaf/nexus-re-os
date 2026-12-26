@@ -47,6 +47,7 @@ KERNEL_CPP_SRCS := \
     kernel/debug/gdb_stub.cpp \
     kernel/debug/timetravel.cpp \
     kernel/debug/coverage.cpp \
+    kernel/debug/fuzzer.cpp \
     kernel/drivers/serial.cpp \
     kernel/drivers/keyboard.cpp \
     kernel/drivers/fb_bga.cpp \
@@ -61,6 +62,7 @@ KERNEL_CPP_SRCS := \
     re_core/ssa_ir.cpp \
     re_core/vuln_audit.cpp \
     re_core/typelib_sig.cpp \
+    re_core/cpp_rtti_vtable.cpp \
     re_core/disasm_x86_64.cpp \
     re_core/cfg_xref.cpp \
     re_core/scanner_patcher.cpp \
@@ -79,6 +81,8 @@ PLUGIN_RPLS := $(patsubst plugin_sys/plugins/%.cpp,$(INITRD)/plugins/%.rpl,$(PLU
 
 TARGET_SRCS := $(wildcard targets/*.c)
 TARGET_ELFS := $(patsubst targets/%.c,$(INITRD)/samples/%,$(TARGET_SRCS))
+
+CPP_TARGET_ELF := $(if $(wildcard targets/cpp/cpp_ollvm_lab.cpp),$(INITRD)/samples/cpp_ollvm_lab,)
 
 WIN64_CC    := x86_64-w64-mingw32-gcc
 WIN64_SRCS  := $(wildcard targets/win64/*.c)
@@ -129,6 +133,13 @@ $(INITRD)/samples/%: targets/%.c targets/target.ld | dirs
 	$(CC) $(TARGET_CFLAGS) -c $< -o $(BUILD)/target_$*.o
 	$(LD) $(TARGET_LDFLAGS) -o $@ $(BUILD)/target_$*.o
 
+# Build freestanding C++20 polymorphic RTTI/VTable + OLLVM benchmark target
+$(INITRD)/samples/cpp_ollvm_lab: targets/cpp/cpp_ollvm_lab.cpp targets/target.ld | dirs
+	$(CXX) -m64 -ffreestanding -fno-stack-protector -fno-pic -fno-pie -mno-red-zone -mno-sse \
+		-fno-exceptions -frtti -fno-use-cxa-atexit -O1 -g -Wall -std=gnu++20 \
+		-c $< -o $(BUILD)/target_cpp_ollvm_lab.o
+	$(LD) $(TARGET_LDFLAGS) -o $@ $(BUILD)/target_cpp_ollvm_lab.o
+
 # Build Windows x64 PE32+ (.exe) reverse-engineering targets via MinGW-w64
 $(INITRD)/samples/%.exe: targets/win64/%.c | dirs
 	$(WIN64_CC) -O1 -mno-sse -fno-stack-protector -nostdlib \
@@ -144,10 +155,10 @@ $(INITRD)/samples/riscv64_boot_auth.elf: targets/cross/riscv64_boot_auth.s | dir
 	riscv64-linux-gnu-as -march=rv64imac $< -o $(BUILD)/riscv64_boot_auth.o
 	riscv64-linux-gnu-ld -nostdlib -z max-page-size=0x1000 -Ttext=0x04001000 $(BUILD)/riscv64_boot_auth.o -o $@
 
-targets: $(TARGET_ELFS) $(WIN64_EXES) $(CROSS_ARM64_ELF) $(CROSS_RV64_ELF)
+targets: $(TARGET_ELFS) $(CPP_TARGET_ELF) $(WIN64_EXES) $(CROSS_ARM64_ELF) $(CROSS_RV64_ELF)
 
 $(INITRD_TAR): plugins targets | dirs
-	@printf "NEXUS-RE OS v4.0 OMEGA // 4-Core SMP Bare-Metal Reverse Engineering OS (x86_64 ELF64 + Win64 PE32+ + ARM64 + RISC-V64 + Ring-3 W^X + Time-Travel + .nxproj ATA Disk)\n" > $(INITRD)/docs/README.txt
+	@printf "NEXUS-RE OS v7.0 SINGULARITY // Commercial Bare-Metal 4-Core SMP Reverse Engineering OS\n" > $(INITRD)/docs/README.txt
 	tar --format=ustar -cf $(INITRD_TAR) -C $(INITRD) plugins samples docs
 
 disk: | dirs
