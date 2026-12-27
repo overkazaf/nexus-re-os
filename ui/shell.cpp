@@ -24,6 +24,9 @@
 #include "exec_trace.h"
 #include "angr_engine.h"
 #include "artifact_bundler.h"
+#include "minidump_loader.h"
+#include "frida_dsl.h"
+#include "vclock_smc.h"
 #include "cross_arch.h"
 #include "tarfs.h"
 #include "memory.h"
@@ -31,7 +34,7 @@
 #include "klibc.h"
 
 // ============================================================================
-// NEXUS-RE OS v8.0 ENTERPRISE // Multi-Arch & SMP Ring-0/Ring-3 Interactive RE Shell
+// NEXUS-RE OS v9.0 HYPERION // Multi-Arch & SMP Ring-0/Ring-3 Interactive RE Shell
 // ============================================================================
 
 extern "C" void ui_console_clear(void);
@@ -563,7 +566,13 @@ int hex_nibble(char c) {
 int cmd_help(int argc, char **argv) {
     (void)argc; (void)argv;
     kprintf_color(COLOR_NEON_CYAN, ANSI_CYAN,
-                  "=== NEXUS-RE OS v8.0 ENTERPRISE // MULTI-ARCH & SMP RING-0/RING-3 RE WORKBENCH ===\n");
+                  "=== NEXUS-RE OS v9.0 HYPERION // MULTI-ARCH & SMP RING-0/RING-3 RE WORKBENCH ===\n");
+
+    kprintf_color(COLOR_NEON_GREEN, ANSI_GREEN, "[v9.0 HYPERION: Live-Dump Snapshot Bridge, Zero-Footprint Frida DSL, VClock & SMC]\n");
+    kprintf("  minidump | coredump <load|status|regions|regs|restore|capture>  Live NXMD / ELF64 ET_CORE bridge\n");
+    kprintf("  frida | hook <load|eval|attach|run|list|log|export|clear>       Zero-byte DR0-DR3 Frida Hook DSL\n");
+    kprintf("  vclock <on|off|status|step <cyc>|base <hex>|reset>              CR4.TSD Ring-0 virtual RDTSC spoofer\n");
+    kprintf("  smc <arm|run|waves|dump <id> <out>|off>                         4-KiB W^X ping-pong SMC wave unpacker\n");
 
     kprintf_color(COLOR_NEON_GREEN, ANSI_GREEN, "[Core VFS, Multi-Core SMP, Persistent Project DB, Playbooks & HUD Views]\n");
     kprintf("  ls                           List initrd & dynamic TarFS files (samples, plugins, disk)\n");
@@ -605,7 +614,7 @@ int cmd_help(int argc, char **argv) {
     kprintf("  bm [list|add <addr> <lbl>|go <idx>]   Manage & jump to active RE bookmarks (Pane 3 F4)\n");
 
     kprintf_color(COLOR_NEON_GREEN, ANSI_GREEN, "[Multi-Arch (x86_64/ARM64/RISC-V/PE32+) Analysis, Rename, Structs & Hex-Lift]\n");
-    kprintf("  open <path>                  Load ELF64 (x86_64/ARM64/RISC-V 64) or Win64 PE32+ (.exe/.dll)\n");
+    kprintf("  open <path>                  Load ELF64, Win64 PE32+ (.exe/.dll) or NXMD/ET_CORE snapshot\n");
     kprintf("  info                         Architecture, format, ImageBase, IAT & security posture\n");
     kprintf("  imports                      List Win64 PE32+ DLL imports, IAT slots & Ring-3 thunks\n");
     kprintf("  sec                          Section table with R/W/X flags & entropy bars\n");
@@ -699,6 +708,13 @@ int cmd_cat(int argc, char **argv) {
     if (!e) {
         kprintf_color(COLOR_NEON_RED, ANSI_RED, "[!] File not found in TarFS: %s\n", argv[1]);
         return 1;
+    }
+    if (e->size >= 4 && e->data[0] == 'N' && e->data[1] == 'X' &&
+        e->data[2] == 'M' && e->data[3] == 'D') {
+        kprintf_color(COLOR_NEON_AMBER, ANSI_AMBER,
+                      "[!] '%s' is a binary NXMD Live Memory Snapshot (%llu bytes). Use 'minidump load %s' or 'open %s'.\n",
+                      e->name, (unsigned long long)e->size, e->name, e->name);
+        return 0;
     }
     if (e->size >= 4 && e->data[0] == 0x7FU && e->data[1] == 'E' &&
         e->data[2] == 'L' && e->data[3] == 'F') {
@@ -4808,6 +4824,33 @@ int cmd_bundle(int argc, char **argv) {
     return 0;
 }
 
+int cmd_minidump(int argc, char **argv) {
+    const int rc = minidump_cli_dispatch(argc, argv);
+    if (rc == 0 && g_target.loaded && g_sandbox.regs.rip != 0ULL) {
+        ui_set_cursor(g_sandbox.regs.rip);
+    }
+    g_ui.dirty = true;
+    return rc;
+}
+
+int cmd_frida(int argc, char **argv) {
+    const int rc = frida_dsl_cli_dispatch(argc, argv);
+    g_ui.dirty = true;
+    return rc;
+}
+
+int cmd_vclock(int argc, char **argv) {
+    const int rc = vclock_cli_dispatch(argc, argv);
+    g_ui.dirty = true;
+    return rc;
+}
+
+int cmd_smc(int argc, char **argv) {
+    const int rc = smc_cli_dispatch(argc, argv);
+    g_ui.dirty = true;
+    return rc;
+}
+
 int execute_single_command(char *subline) {
     char *argv[SHELL_MAX_ARGS];
     int argc = ktokenize(subline, argv, SHELL_MAX_ARGS);
@@ -4821,6 +4864,12 @@ int execute_single_command(char *subline) {
     if (kstrcasecmp(c, "ls") == 0 || kstrcasecmp(c, "dir") == 0) return cmd_ls(argc, argv);
     if (kstrcasecmp(c, "cat") == 0)                              return cmd_cat(argc, argv);
     if (kstrcasecmp(c, "open") == 0 || kstrcasecmp(c, "load") == 0) return cmd_open(argc, argv);
+    if (kstrcasecmp(c, "minidump") == 0 || kstrcasecmp(c, "coredump") == 0 ||
+        kstrcasecmp(c, "livedump") == 0 || kstrcasecmp(c, "nxmd") == 0) return cmd_minidump(argc, argv);
+    if (kstrcasecmp(c, "frida") == 0 || kstrcasecmp(c, "hook") == 0 ||
+        kstrcasecmp(c, "gum") == 0)                              return cmd_frida(argc, argv);
+    if (kstrcasecmp(c, "vclock") == 0 || kstrcasecmp(c, "rdtsc") == 0)  return cmd_vclock(argc, argv);
+    if (kstrcasecmp(c, "smc") == 0)                              return cmd_smc(argc, argv);
     if (kstrcasecmp(c, "info") == 0)                             return cmd_info(argc, argv);
     if (kstrcasecmp(c, "imports") == 0 || kstrcasecmp(c, "iat") == 0 ||
         kstrcasecmp(c, "imp") == 0)                              return cmd_imports(argc, argv);
@@ -4967,8 +5016,8 @@ void shell_init(void) {
     g_history_head  = 0;
 
     kprintf_color(COLOR_NEON_CYAN, ANSI_CYAN,
-                  "[SHELL] NEXUS-RE v8.0 ENTERPRISE online (SoFixer + Zero-Mock JNI + 65K O(1) Scale + Fuzzer + SSA + SMT + SARIF). Type 'help' or F1..F9.\n");
-    ui_notify("NEXUS-RE v8.0 ENTERPRISE Ready");
+                  "[SHELL] NEXUS-RE v9.0 HYPERION online (Live-Dump + Zero-Footprint Frida + VClock/SMC + SoFixer + Zero-Mock JNI + angr + Forge). Type 'help' or F1..F9.\n");
+    ui_notify("NEXUS-RE v9.0 HYPERION Ready");
 }
 
 int shell_execute_line(const char *cmdline) {

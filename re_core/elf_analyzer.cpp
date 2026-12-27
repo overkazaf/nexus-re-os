@@ -2,6 +2,9 @@
 #include "scale_index.h"
 #include "unwind_plt.h"
 #include "so_rebuilder.h"
+#include "minidump_loader.h"
+#include "frida_dsl.h"
+#include "vclock_smc.h"
 #include "cross_arch.h"
 #include "pe_win64.h"
 #include "project_db.h"
@@ -284,6 +287,15 @@ bool re_load_target(const char *tarfs_path) {
     if (!entry || !entry->data || entry->size < sizeof(elf64_ehdr_t)) {
         kprintf("[RE] Failed to locate valid target binary: %s\n", tarfs_path ? tarfs_path : "(null)");
         return false;
+    }
+
+    frida_dsl_clear_all();
+    smc_disarm();
+
+    // Dispatch Live-Dump-to-NEXUS snapshots (NXMD v1 or Linux ELF64 ET_CORE) directly to Minidump Bridge
+    if (minidump_is_dump_buffer(entry->data, entry->size)) {
+        proj_db_clear_for_new_target();
+        return minidump_load_file(entry->name);
     }
 
     // Dispatch Windows x64 PE32+ (.exe / .dll) targets directly to the PE64 Loader

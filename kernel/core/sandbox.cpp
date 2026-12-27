@@ -1,12 +1,14 @@
 #include "sandbox.h"
 #include "coverage.h"
 #include "cross_arch.h"
+#include "frida_dsl.h"
 #include "klibc.h"
 #include "paging_ring3.h"
 #include "pe_win64.h"
 #include "plugin_mgr.h"
 #include "re_core.h"
 #include "timetravel.h"
+#include "vclock_smc.h"
 
 sandbox_t g_sandbox;
 
@@ -148,6 +150,7 @@ void record_trace_entry(uint64_t executed_rip, const cpu_context_t *post_ctx) {
 bool unwind_to_kernel(cpu_context_t *ctx) {
     disarm_sw_bps();
     hw_debug_deactivate_hardware();
+    vclock_sync_hw_cr4_for_kernel_exit();
     g_sandbox.in_target_context = false;
     g_stepping_over_bp          = false;
 
@@ -173,7 +176,7 @@ bool resume_target_from_trap(cpu_context_t *ctx, bool allow_step_over_bp) {
         arm_sw_bps(true, ctx->rip);
     } else {
         g_stepping_over_bp = false;
-        if (g_exec_mode == EXEC_CONTINUE_UNBOUNDED) {
+        if (g_exec_mode == EXEC_CONTINUE_UNBOUNDED && !frida_dsl_needs_tf_multiplex()) {
             ctx->rflags &= ~RFLAGS_TF;
             g_sandbox_forced_tf = false;
         } else {
@@ -188,6 +191,7 @@ bool resume_target_from_trap(cpu_context_t *ctx, bool allow_step_over_bp) {
     }
 
     g_current_insn_rip          = ctx->rip;
+    vclock_sync_hw_cr4_for_target_entry();
     hw_debug_activate_hardware();
     g_sandbox.in_target_context = true;
     return true;
@@ -196,6 +200,21 @@ bool resume_target_from_trap(cpu_context_t *ctx, bool allow_step_over_bp) {
 int invoke_plugin_trap(int event_type, cpu_context_t *ctx, uint64_t fault_or_dr6) {
     if (g_sandbox_forced_tf) {
         ctx->rflags &= ~RFLAGS_TF;
+    }
+    nexus_regs_t *nregs = reinterpret_cast<nexus_regs_t *>(ctx);
+    if (event_type == NEXUS_EVENT_FAULT || event_type == NEXUS_EVENT_SINGLE_STEP) {
+        const int vrc = vclock_smc_handle_trap(event_type, nregs, fault_or_dr6);
+        if (vrc != NEXUS_TRAP_PASS) {
+            sync_regs_from_ctx(ctx);
+            return vrc;
+        }
+    }
+    if (event_type == NEXUS_EVENT_HW_BREAKPOINT || event_type == NEXUS_EVENT_SINGLE_STEP) {
+        const int frc = frida_dsl_handle_trap(event_type, nregs, fault_or_dr6);
+        if (frc != NEXUS_TRAP_PASS) {
+            sync_regs_from_ctx(ctx);
+            return frc;
+        }
     }
     const int rc = plugin_dispatch_trap(event_type, ctx, fault_or_dr6);
     sync_regs_from_ctx(ctx);
@@ -411,7 +430,7 @@ bool launch_target_execution(exec_mode_t mode, uint32_t step_budget, bool record
         arm_sw_bps(true, enter_ctx.rip);
     } else {
         g_stepping_over_bp = false;
-        if (mode == EXEC_CONTINUE_UNBOUNDED) {
+        if (mode == EXEC_CONTINUE_UNBOUNDED && !frida_dsl_needs_tf_multiplex()) {
             g_sandbox_forced_tf = false;
         } else {
             g_sandbox_forced_tf = true;
@@ -425,6 +444,7 @@ bool launch_target_execution(exec_mode_t mode, uint32_t step_budget, bool record
     }
 
     hw_debug_write_dr6(0);
+    vclock_sync_hw_cr4_for_target_entry();
     hw_debug_activate_hardware();
     g_sandbox.in_target_context = true;
 
@@ -433,6 +453,7 @@ bool launch_target_execution(exec_mode_t mode, uint32_t step_budget, bool record
     // Guaranteed clean post-exit state on return from sandbox_exit_trampoline
     g_ttd_record_intermediate   = false;
     g_sandbox.in_target_context = false;
+    vclock_sync_hw_cr4_for_kernel_exit();
     hw_debug_deactivate_hardware();
     disarm_sw_bps();
     return true;

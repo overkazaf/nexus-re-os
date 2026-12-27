@@ -256,7 +256,7 @@ def main() -> int:
     print(
         f"\n{C_CYAN}{C_BOLD}"
         "==============================================================================\n"
-        "  NEXUS-RE OS v8.1 ENTERPRISE // AUTOMATED 32-CHECK QEMU + ARTIFACT SUITE\n"
+        "  NEXUS-RE OS v9.0 HYPERION // AUTOMATED 36-CHECK QEMU + ARTIFACT SUITE\n"
         "=============================================================================="
         f"{C_RESET}"
     )
@@ -1007,18 +1007,192 @@ def main() -> int:
             check_27_artifact_forge_bundle,
         )
 
+        # 28. Live-Dump-to-NEXUS Zero-Injection Snapshot Bridge (NXMD v1 + Linux ELF64 ET_CORE + Heap angr)
+        def check_28_live_minidump_bridge() -> str:
+            # First confirm static binary without live heap context rejects with NO_LIVE_HEAP_CTX
+            static_out = vm1.run_cmd("open samples/live_heap_target; run 0x5150cafe", timeout=25.0)
+            if "NO_LIVE_HEAP_CTX" not in static_out:
+                raise AssertionError(
+                    f"Expected static live_heap_target without minidump heap to print NO_LIVE_HEAP_CTX:\n{static_out}"
+                )
+
+            # Import NXMD v1 live process snapshot (mid-function RIP=verify_session_mac, RDI=0x5150cafe, live heap @ 0x04802000)
+            nxmd_out = vm1.run_cmd(
+                "minidump load samples/live_heap_session.nxmd; "
+                "minidump status; "
+                "cont; "
+                "angr solve compute_heap_mac --ret 0x054ebb8ea8102d1c",
+                timeout=45.0,
+            )
+            if "exit_code=1" not in nxmd_out:
+                raise AssertionError(
+                    f"Expected imported NXMD v1 live heap snapshot verify_session_mac(0x5150cafe) to return exit_code=1:\n{nxmd_out}"
+                )
+            if "5150cafe" not in nxmd_out.lower() or "736573736b657939" not in nxmd_out.lower():
+                raise AssertionError(
+                    f"Expected Claripy BV64 against live heap @ 0x04802000 to recover 0x5150cafe:\n{nxmd_out}"
+                )
+
+            # Also import authentic Linux ELF64 ET_CORE dump & persist captured live snapshot to ATA NXFS
+            core_out = vm1.run_cmd(
+                "minidump load samples/live_heap_session.core; "
+                "minidump capture disk/captured_live.nxmd; "
+                "cont",
+                timeout=35.0,
+            )
+            if ("ET_CORE" not in core_out and "4821" not in core_out) or "exit_code=1" not in core_out:
+                raise AssertionError(
+                    f"Expected ELF64 ET_CORE (PID 4821) cont -> exit_code=1 on 'minidump load samples/live_heap_session.core':\n{core_out}"
+                )
+            if "captured_live.nxmd" not in core_out:
+                raise AssertionError(
+                    f"Expected 'minidump capture disk/captured_live.nxmd' confirmation:\n{core_out}"
+                )
+            return "Imported NXMD v1 & ELF64 ET_CORE (live heap @ 0x04802000), solved 0x5150cafe via angr & saved disk/captured_live.nxmd"
+
+        run_check(
+            results,
+            28,
+            "Live-Dump-to-NEXUS Zero-Injection Bridge (NXMD v1 + ELF64 ET_CORE + Heap angr)",
+            check_28_live_minidump_bridge,
+        )
+
+        # 29. Zero-Footprint Frida GumJS Hook DSL -> Ring-0 DR0-DR3 Hardware Traps & .text CRC32 Invariance
+        def check_29_frida_zero_footprint_dsl() -> str:
+            out = vm1.run_cmd(
+                "open samples/anti_frida_smc_lab; "
+                "vclock on; "
+                "smc arm; "
+                "frida load docs/demo_frida_zero_hook.js; "
+                "frida run; "
+                "frida status; "
+                "frida export disk/frida_zero_hook.cpp; "
+                "frida clear; "
+                "vclock off; "
+                "smc off",
+                timeout=45.0,
+            )
+            if "TAMPER_DETECTED_CRC_FAIL" in out:
+                raise AssertionError(
+                    f"Zero-Footprint Frida DSL mutated .text and triggered CRC32 self-check!\n{out}"
+                )
+            missing = [
+                tok
+                for tok in (
+                    "[GUARD-1] TEXT_CRC_OK",
+                    "[HYPERION] ALL_ANTI_FRIDA_GUARDS_PASSED",
+                    "frida_zero_hook.cpp",
+                )
+                if tok not in out
+            ]
+            if missing:
+                raise AssertionError(
+                    f"Zero-Footprint Frida DSL check missing expected tokens {missing}:\n{out}"
+                )
+            if "52748084" not in out.lower() and "intact" not in out.lower():
+                raise AssertionError(
+                    f"Expected .text CRC32=0x52748084 [INTACT] proof in Frida DSL telemetry:\n{out}"
+                )
+            return "Frida GumJS onEnter/onLeave ran via DR0-DR3 with 0-byte .text patch (CRC32=0x52748084 INTACT) & unlocked ALL_ANTI_FRIDA_GUARDS_PASSED"
+
+        run_check(
+            results,
+            29,
+            "Zero-Footprint Frida GumJS Hook DSL (DR0-DR3 Hardware Trap & .text CRC32 Intact)",
+            check_29_frida_zero_footprint_dsl,
+        )
+
+        # 30. Ring-0 CR4.TSD Deterministic Virtual Clock & 4-KiB W^X Multi-Wave SMC Unpacker
+        def check_30_vclock_and_smc_unpacker() -> str:
+            # First prove that without CR4.TSD vclock, dual-RDTSC anti-DBI timing guard triggers!
+            trap_out = vm1.run_cmd(
+                "open samples/anti_frida_smc_lab; vclock off; smc off; run HYPERION",
+                timeout=30.0,
+            )
+            if "TIMING_TRAP_TRIGGERED" not in trap_out:
+                raise AssertionError(
+                    f"Expected dual-RDTSC timing guard to trigger when vclock is OFF:\n{trap_out}"
+                )
+
+            # Now enable CR4.TSD virtual deterministic clock (step=16) & W^X SMC multi-wave unpacker!
+            smc_out = vm1.run_cmd(
+                "vclock on; "
+                "vclock step 16; "
+                "smc run HYPERION; "
+                "vclock status; "
+                "smc waves; "
+                "pdc smc_wave_2; "
+                "smc dump 2 disk/smc_wave2.bin; "
+                "vclock off; "
+                "smc off",
+                timeout=45.0,
+            )
+            missing = [
+                tok
+                for tok in (
+                    "[GUARD-1] TEXT_CRC_OK",
+                    "[GUARD-2] VCLOCK_STEALTH_OK delta=16",
+                    "[GUARD-3A] SMC_WAVE1_EXEC_OK",
+                    "[GUARD-3B] SMC_WAVE2_EXEC_OK",
+                    "[HYPERION] ALL_ANTI_FRIDA_GUARDS_PASSED",
+                    "smc_wave_1",
+                    "smc_wave_2",
+                    "smc_wave2.bin",
+                )
+                if tok not in smc_out
+            ]
+            if missing:
+                raise AssertionError(
+                    f"CR4.TSD Virtual Clock / W^X SMC Unpacker missing expected tokens {missing}:\n{smc_out}"
+                )
+            if "534d435741564532" not in smc_out.lower() and "1337" not in smc_out.lower():
+                raise AssertionError(
+                    f"Expected Pseudo-C decompilation of dynamically unpacked smc_wave_2 (0x534d435741564532 * 0x1337):\n{smc_out}"
+                )
+            return "CR4.TSD spoofed RDTSC delta=16, W^X ping-pong captured Wave #1 & Wave #2, decompiled smc_wave_2 & dumped disk/smc_wave2.bin"
+
+        run_check(
+            results,
+            30,
+            "Ring-0 CR4.TSD Virtual Deterministic Clock & 4-KiB W^X Multi-Wave SMC Unpacker",
+            check_30_vclock_and_smc_unpacker,
+        )
+
         # Cleanly power off QEMU Cold Boot #1 to prove ATA NXFS persistence across power loss
         print(f"\n{C_MAGENTA}{C_BOLD}[POWEROFF #1]{C_RESET} Halting QEMU Cold Boot #1 cleanly...")
         vm1.shutdown()
 
         # =====================================================================
-        # COLD BOOT #2: Checks 28 .. 31
+        # COLD BOOT #2: Checks 31 .. 35
         # =====================================================================
         print(f"{C_MAGENTA}{C_BOLD}[COLD BOOT #2]{C_RESET} Cold-booting QEMU #2 with persisted ATA disk...")
         vm2.start(boot_timeout=35.0)
 
-        # 28. Cold Reboot #2 Persistence of Repaired .so, Trace Log, angr Model & .tar Bundles
-        def check_28_cold_reboot_v8_artifacts() -> str:
+        # 31. Cold Reboot #2 Persistence of v9.0 Live Minidump (.nxmd), Frida Hook C++ & SMC Wave
+        def check_31_cold_reboot_v9_hyperion() -> str:
+            out = vm2.run_cmd(
+                "disk ls; "
+                "minidump load disk/captured_live.nxmd; "
+                "cont; "
+                "disk cat frida_zero_hook.cpp",
+                timeout=35.0,
+            )
+            for tok in ("captured_live.nxmd", "frida_zero_hook.cpp", "smc_wave2.bin", "exit_code=1", "NEXUS_DECLARE_PLUGIN"):
+                if tok not in out:
+                    raise AssertionError(
+                        f"Cold Reboot #2 v9.0 HYPERION persistence check missing '{tok}':\n{out}"
+                    )
+            return "Cold reboot reloaded disk/captured_live.nxmd -> exit_code=1 & verified frida_zero_hook.cpp + smc_wave2.bin"
+
+        run_check(
+            results,
+            31,
+            "Cold Reboot #2 Live Minidump (.nxmd) + Frida .rpl C++ + SMC Wave Persistence",
+            check_31_cold_reboot_v9_hyperion,
+        )
+
+        # 32. Cold Reboot #2 Persistence of Repaired .so, Trace Log, angr Model & .tar Bundles
+        def check_32_cold_reboot_v8_artifacts() -> str:
             out = vm2.run_cmd(
                 "disk ls; "
                 "open disk/repaired_vault.so; "
@@ -1050,13 +1224,13 @@ def main() -> int:
 
         run_check(
             results,
-            28,
+            32,
             "Cold Reboot #2 Repaired .so + .tar Bundles + Trace/angr Persistence",
-            check_28_cold_reboot_v8_artifacts,
+            check_32_cold_reboot_v8_artifacts,
         )
 
-        # 29. Cold Reboot #2 Persistence Verification (.sarif + .md + .nxproj)
-        def check_29_cold_reboot_persistence() -> str:
+        # 33. Cold Reboot #2 Persistence Verification (.sarif + .md + .nxproj)
+        def check_33_cold_reboot_persistence() -> str:
             sarif_out = vm2.run_cmd("disk cat cwe_audit.sarif", timeout=25.0)
             if (
                 "File not found" in sarif_out
@@ -1098,13 +1272,13 @@ def main() -> int:
 
         run_check(
             results,
-            29,
+            33,
             "Cold Reboot #2 .sarif + .md + .nxproj Persistence Verification",
-            check_29_cold_reboot_persistence,
+            check_33_cold_reboot_persistence,
         )
 
-        # 30. Structural & Instruction-Level Binary Diffing (`bindiff`)
-        def check_30_bindiff_live() -> str:
+        # 34. Structural & Instruction-Level Binary Diffing (`bindiff`)
+        def check_34_bindiff_live() -> str:
             diff_out = vm2.run_cmd("bindiff samples/crackme_01_xor LIVE", timeout=25.0)
             if not re.search(r"MODIFIED[^\n]*\bmain\b", diff_out):
                 raise AssertionError(
@@ -1118,13 +1292,13 @@ def main() -> int:
 
         run_check(
             results,
-            30,
+            34,
             "Structural & Instruction-Level Binary Diffing (bindiff LIVE)",
-            check_30_bindiff_live,
+            check_34_bindiff_live,
         )
 
-        # 31. Live Host GNU gdb Remote RSP Attach
-        def check_31_live_gdb_rsp() -> str:
+        # 35. Live Host GNU gdb Remote RSP Attach
+        def check_35_live_gdb_rsp() -> str:
             vm2.enter_gdbstub_and_wait_banner(timeout=15.0)
 
             deadline = time.monotonic() + 5.0
@@ -1169,18 +1343,18 @@ def main() -> int:
 
         run_check(
             results,
-            31,
+            35,
             "Live Host GNU gdb Remote RSP Attach (COM2)",
-            check_31_live_gdb_rsp,
+            check_35_live_gdb_rsp,
         )
 
         print(f"\n{C_MAGENTA}{C_BOLD}[POWEROFF #2]{C_RESET} Halting QEMU Cold Boot #2 cleanly...")
         vm2.shutdown()
 
         # =====================================================================
-        # HOST DELIVERABLES & MINIMAL MICRO-ISO BOOT: Check 32
+        # HOST DELIVERABLES & MINIMAL MICRO-ISO BOOT: Check 36
         # =====================================================================
-        def check_32_host_deliverables_and_mini_iso() -> str:
+        def check_36_host_deliverables_and_mini_iso() -> str:
             import ctypes
 
             export_dir = REPO_ROOT / "build" / "exported_artifacts"
@@ -1308,9 +1482,9 @@ def main() -> int:
 
         run_check(
             results,
-            32,
+            36,
             "Host Artifact Extraction (dlopen/Python3/gcc C99) & Minimal Micro-ISO Boot",
-            check_32_host_deliverables_and_mini_iso,
+            check_36_host_deliverables_and_mini_iso,
         )
 
     finally:
@@ -1319,7 +1493,7 @@ def main() -> int:
 
     total_dt = time.monotonic() - suite_t0
     passed_n = sum(1 for r in results if r.passed)
-    total_n  = 32
+    total_n  = 36
 
     print(
         f"\n{C_CYAN}{C_BOLD}"
@@ -1328,7 +1502,7 @@ def main() -> int:
     )
     if len(results) == total_n and passed_n == total_n:
         print(
-            f"  {C_GREEN}{C_BOLD}ALL {passed_n}/{total_n} NEXUS-RE v8.1 ENTERPRISE REGRESSION CHECKS PASSED!{C_RESET} "
+            f"  {C_GREEN}{C_BOLD}ALL {passed_n}/{total_n} NEXUS-RE v9.0 HYPERION REGRESSION CHECKS PASSED!{C_RESET} "
             f"{C_DIM}(total {total_dt:.2f}s){C_RESET}"
         )
         print(

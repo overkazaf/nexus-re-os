@@ -19,4 +19,9 @@ bool sandbox_get_ring3_mode(void);
 void sandbox_set_nx_enforce(bool enable);
 bool sandbox_get_nx_enforce(void);
 
+// Fine-grained 4-KiB page permission controls for Ring-0 W^X SMC wave tracking & page guards
+bool paging_set_sandbox_page_perms(uint64_t vaddr, bool writable, bool executable);
+bool paging_get_sandbox_page_perms(uint64_t vaddr, bool *out_writable, bool *out_executable);
+
 EXTERN_C_END
+

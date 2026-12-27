@@ -1,4 +1,4 @@
-name: NEXUS-RE OS v8.1 ENTERPRISE CI
+name: NEXUS-RE OS v9.0 HYPERION CI
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build-and-qemu-regression:
-    name: Build Bootable ISO & Run NEXUS-RE OS v8.1 ENTERPRISE (32-Check QEMU + Host Artifact Suite)
+    name: Build Bootable ISO & Run NEXUS-RE OS v9.0 HYPERION (36-Check QEMU + 4-Case AI Suite)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
 
@@ -36,23 +36,24 @@ jobs:
             binutils-riscv64-linux-gnu \
             python3
 
-      - name: Build NEXUS-RE OS v8.1 ENTERPRISE kernel, plugins, multi-arch DLL/.so targets & ISO
+      - name: Build NEXUS-RE OS v9.0 HYPERION kernel, plugins, multi-arch DLL/.so/Minidump targets & ISO
         run: make -j$(nproc) all
 
-      - name: Verify zero SSE/FPU instructions in Ring-0 kernel ELF
+      - name: Verify zero SSE/FPU instructions in Ring-0 kernel ELF & self-test nxfrida2rpl compiler
         run: |
           ! objdump -d build/nexus-kernel.elf | grep -E '\b(xmm|ymm|zmm|mm[0-7]|movss|movsd|movaps|movups|cvtsi)\b'
+          python3 targets/tools/nxfrida2rpl.py --self-test
 
-      - name: Run NEXUS-RE OS v8.1 ENTERPRISE (32-Check QEMU + Host Artifact Suite)
+      - name: Run NEXUS-RE OS v9.0 HYPERION (36-Check QEMU + Host Artifact Suite)
         run: make test
 
-      - name: Run AI-Driven Autonomous 3-Case DLL/.so Showcase (`make demo`)
+      - name: Run AI-Driven Autonomous 4-Case HYPERION Showcase (`make demo`)
         run: make demo
 
-      - name: Upload Bootable NEXUS-RE OS v8.1 ENTERPRISE ISO & Demo Deliverables
+      - name: Upload Bootable NEXUS-RE OS v9.0 HYPERION ISO & Demo Deliverables
         uses: actions/upload-artifact@v4
         with:
-          name: nexus-re-v8.1-enterprise-deliverables
+          name: nexus-re-v9.0-hyperion-deliverables
           path: |
             build/nexus-re.iso
             build/demo_deliverables/

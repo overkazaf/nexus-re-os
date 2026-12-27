@@ -56,8 +56,35 @@ const HUD_SLIDES = [
 ];
 
 const ENTERPRISE_SIMS = {
+  hyperion: {
+    cmd: 'nexus> minidump load samples/live_heap_session.core ; angr solve 0x04001051 --ret 0x054ebb8ea8102d1c ; open samples/anti_frida_smc_lab ; vclock on ; smc arm ; frida load docs/demo_frida_zero_hook.js ; frida run ; pdc smc_wave_2',
+    metrics: [
+      {
+        title: '1. Live-Dump 零注入真机快照桥接',
+        badge: 'ELF64 ET_CORE + NXMD v1 -> Heap 0x04802000',
+        detail: '无需向真机注入 Frida Agent，直接将系统级 coredump/NXMD 快照原址水合进离线 Ring-0，Claripy 直接读取实时堆密钥秒解 Nonce=0x5150cafe！'
+      },
+      {
+        title: '2. 零字节 DR0-DR3 Frida Hook DSL',
+        badge: 'Interceptor.attach -> .text CRC32 100% Intact',
+        detail: '前端兼容 Frida onEnter/onLeave (retval.replace)，后端编译为 CPU DR0-DR3 硬件执行陷阱 + 返回栈监控，.text 0 字节修改秒过 CRC32 自检！'
+      },
+      {
+        title: '3. CR4.TSD 虚拟时钟 & W⊕X SMC 多波脱壳',
+        badge: 'RDTSC Δ=16 cycles + Wave #1/#2 -> F6 伪 C',
+        detail: 'CR4.TSD 在 Ring-0 拦截所有用户态 RDTSC 返回恒定 16 周期步进，4-KiB W⊕X 页表乒乓自动抓齐两轮原址覆写的自修改代码并直出伪 C！'
+      }
+    ],
+    output: `[MINIDUMP] Loaded ELF64 ET_CORE 'samples/live_heap_session.core' (PID 4821) | HEAP_CTX=0x04802000 | cont -> exit_code=1
+[angr-SMT] Claripy AST: <BV64 ((arg0_rdi ^ 0x736573736b657939) * 0x100000001b3) ^ 0x4e58484541505639> -> SAT arg0 = 0x5150cafe!
+[FRIDA-R0] Attached Hook #1 -> check_auth_pin @ 0x04001030 [HW DR0 EXEC | .text CRC32=0x52748084 ZERO-PATCH]
+[STDOUT  ] [GUARD-1] TEXT_CRC_OK   |   [GUARD-2] VCLOCK_STEALTH_OK delta=16
+[SMC-W^X ] Wave #1 -> smc_wave_1 @ 0x04002000 (16B)  |  Wave #2 -> smc_wave_2 @ 0x04002000 (writer=0x04001354, 23B, H=0.75)
+[FRIDA-R0] onEnter pin=0xdeadbeef [CRC32 INTACT] -> onLeave retval.replace: 0x0 -> 0x1 -> [HYPERION] ALL_ANTI_FRIDA_GUARDS_PASSED!
+[HEX-LIFT] int64_t smc_wave_2(uint64_t arg1_rdi) { rax = (0x534d435741564532 ^ rdi) * 0x1337; return eax; }`
+  },
   aiforge: {
-    cmd: 'host$ make demo   # AI Agent drives Case 1 (Packed .so) + Case 2 (ARM64 JNI .so) + Case 3 (Win64 .dll) -> Host Deliverables',
+    cmd: 'host$ make demo   # AI Agent drives 4 Autonomous Cases (.so + ARM64 JNI + Win64 .dll + Anti-Frida HYPERION) -> Host Deliverables',
     metrics: [
       {
         title: '1. AI 双串口闭环 & 免重启热插件合成',

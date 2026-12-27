@@ -1,9 +1,9 @@
-# NEXUS-RE OS v8.1 ENTERPRISE // AI 驱动 DLL/`.so` 全自动逆向、损坏 `.so` 脱壳修复、免补环境 JNI、全链路 Trace、`angr` 求解与工程产物锻造裸机操作系统
+# NEXUS-RE OS v9.0 HYPERION // 超越用户态 Frida 的 Ring-0 零字节隐身逆向、真机快照桥接、AI 自动驾驶与工程产物锻造裸机操作系统
 
-![NEXUS-RE OS v8.1 Dynamic Light-Theme Hero Banner](docs/images/nexus_hero_banner.svg)
+![NEXUS-RE OS v9.0 Dynamic Light-Theme Hero Banner](docs/images/nexus_hero_banner.svg)
 
-> **官方网站（淡色主题 60fps 动态矢量架构图 + AI 产物锻造五大交互式沙盘）**：**[https://overkazaf.github.io/nexus-re-os/](https://overkazaf.github.io/nexus-re-os/)**  
-> **正式发行版（预编译可启动 `nexus-re.iso` 光盘镜像下载）**：**[GitHub Releases (`v8.1.0`)](https://github.com/overkazaf/nexus-re-os/releases/tag/v8.1.0)**
+> **官方网站（淡色主题 60fps 动态矢量架构图 + 反 Frida 与 AI 产物锻造六大交互式沙盘）**：**[https://overkazaf.github.io/nexus-re-os/](https://overkazaf.github.io/nexus-re-os/)**  
+> **正式发行版（预编译可启动 `nexus-re.iso` 光盘镜像下载）**：**[GitHub Releases (`v9.0.0`)](https://github.com/overkazaf/nexus-re-os/releases/tag/v9.0.0)**
 
 ```text
   _   _ _______  ___   _ ____        ____  _____    ___  ____  
@@ -11,97 +11,91 @@
  |  \| |  _|  \  /| | | \___ \ _____| |_) |  _|   | | | \___ \ 
  | |\  | |___ /  \| |_| |___) |_____|  _ <| |___  | |_| |___) |
  |_| \_|_____/_/\_\\___/|____/      |_| \_\_____|  \___/|____/ 
- :: NEXUS-RE OS v8.1 ENTERPRISE | 4-Core SMP | AI Autonomous Agent · Artifact Forge · SoFixer · Zero-Mock JNI · Trace · angr SMT ::
+ :: NEXUS-RE OS v9.0 HYPERION | 4-Core SMP | Live-Dump · Zero-Footprint Frida DR0-DR3 · CR4.TSD VClock & W^X SMC · SoFixer · Zero-Mock JNI · angr · Forge ::
 ```
 
-### 一句话读懂：什么是 NEXUS-RE OS v8.1 ENTERPRISE？
-大多数逆向工具只停留在“看汇编/看伪代码”，而把分析结果变成**可运行的还原脚本、可 `dlopen` 调用的干净库与头文件、或可一键复现的最小微镜像包**往往要耗费数小时手工搬砖。
+### 一句话读懂：为什么在重度对抗核心库场景下，NEXUS-RE OS v9.0 HYPERION 比 Frida 更合适？
+用户态动态插桩（如 Frida）擅长在线点完整 App 的 UI，但面对**`.text` CRC32 代码自检、内联 `SVC/SYSCALL`、`RDTSC` 指令级测时、多波自修改代码（SMC）或无真机孤立 `.so`/`.dll`** 时极易触发风控闪退或根本无法启动。
 
-**NEXUS-RE OS v8.1 ENTERPRISE** 用纯 `C/C++20` 与四架构汇编从零编写，将整套现代二进制逆向与**工程级产物锻造工厂 (`Artifact Forge`)** 浓缩进一张 **1 秒冷启动的 64 位 4 核裸机操作系统 ISO**，并原生开放 **双串口 AI 智能体自动驾驶控制平面**：
-1. **三类可落地工程产物一键输出（`bundle` + `nxartifact.py`）**：
-   - **还原的可执行脚本**（`scripts/<name>_repro.py` + `src/<name>_reconstructed.c` + `scripts/<name>_replay.nx`）：自动将 `Hex-Lift` 伪 C 提升为 **零依赖可运行 Python 3 算法/契约验证脚本** 与 **可经宿主机 `gcc -O2 -shared -fPIC` 直接编译的 C99 源码**。
-   - **还原的干净动态库与 C/JNI SDK 头文件**（`lib/<name>.so/.dll` + `include/<name>_sdk.h`）：自动脱壳重建标准 `Elf64_Shdr` 节表，导出的 `.so` 可直接被宿主机 Linux `glibc` **`dlopen()` / `ctypes.CDLL()` 零警告原生加载调用**，配套自动生成完整函数原型与类型定义 `.h` 头文件。
-   - **双形态最小复现镜像包**（`disk/<name>_bundle.tar` + `build/nexus-mini.iso`）：既输出包含 `Makefile` 的标准 POSIX `ustar` 独立复现工程包，也支持通过 `nxartifact.py mini-iso`（`make mini-iso`）一键生成仅含内核、必要插件与单目标样本的 **~5.5MB 独立可引导 QEMU 微系统镜像**！
-2. **AI 双串口自动驾驶与免重启热插件合成（`make demo` / `ai_re_agent.py`）**：
-   - 开放标准 `MCP / Function-Calling` 工具协议（`--dump-tools`）：AI 智能体通过 `COM1` 自动体检二进制特征，更能根据反编译发现的算法魔数 **现场生成 C++20 插件源码、编译并经 `COM2` 免重启毫秒级热注入运行中 Ring-0 内核**，自动跑完三大 `.so` / `.dll` 实战案例并完成宿主机编译验真！
-3. **四大硬核商业级逆向引擎闭环**：
-   - **`SoFixer`**（零 Hook 执行 `DT_INIT_ARRAY` 内存脱壳 + `PT_DYNAMIC` 逆推重建 `Elf64_Shdr`）；
-   - **类 `Unidbg` 免补环境 ARM64 JNI 沙箱 + `traceCode/traceMem`**（236 槽 `JNIEnv*` 惰性代理句柄 + `UC-SMT` 自动反解回填 3 道环境校验）；
-   - **跨架构全链路 `Trace` + `angr` (`SimManager` & `Claripy` 64 位双射/DPLL-BV 约束求解器)**；
-   - **320 MiB 大样本扩容架构**（`.eh_frame/.pdata` 恢复 `1,067` 个 100% Strip `-O2` 函数 + 4 核 SMP `131K` 槽位 $O(1)$ FNV-1a 哈希表）。
+**NEXUS-RE OS v9.0 HYPERION** 用纯 `C/C++20` 与四架构汇编从零构建（`6.9 MiB` ISO，1 秒冷启动），以 **Ring-0 微内核硬件特权级** 彻底打通用户态插桩无法企及的三大破局能力与工程级产物锻造闭环：
+
+1. **超越用户态 Frida 的三大 Ring-0 破局架构（v9.0 HYPERION 新增）**：
+   - **① `Live-Dump-to-NEXUS` 零注入真机快照桥接（`minidump` + `nxminidump.py`）**：原生解析标准 Linux **`ELF64 ET_CORE` (`NT_PRSTATUS`)** 与 **`NXMD v1`** 进程快照，无需向真机注入任何 Agent 即可将运行态动态堆（如 `0x04802000` 会话密钥结构体）、栈与寄存器原址水合进离线 Ring-0，直接用 `Time-Travel rstep` 与 `angr Claripy` 读取实时堆密钥反解未知输入！
+   - **② 兼容 Frida 语法的 `Zero-Footprint Hook DSL`（`frida` + `nxfrida2rpl.py`）**：前端直接编写熟悉的 `Interceptor.attach(target, { onEnter(args), onLeave(retval) })`，后端自动编译为 **CPU `DR0-DR3` 硬件执行陷阱 + 返回栈监控**（或编译为独立 Ring-0 `.rpl` 插件），**`.text` 代码段 0 字节修改**，运行时 CRC32 自校验 100% 原样通过！
+   - **③ `CR4.TSD` 确定性虚拟时钟 + 4-KiB `W⊕X` 自修改代码（SMC）多波脱壳（`vclock` + `smc`）**：开启 `CR4.TSD` 在 Ring-0 `#GP` 中透明虚拟化所有 Ring-3 `RDTSC`/`RDTSCP`（恒定步进 `Δ=16 cycles`，无视后台符号求解耗时，秒过时间差探针）；同时利用 4-KiB 页表 `RW+NX <-> RO+EXEC` 硬件乒乓自动抓齐每一轮原址覆写的 SMC 动态代码层并直出 `F6` 伪 C！
+2. **五大可落地工程产物一键锻造（`bundle` + `nxartifact.py`）**：
+   - 一键输出 **零依赖 Python 3 还原验真脚本（`*_repro.py`）**、**宿主机 `gcc -O2 -shared -fPIC` 可编译的标准 C99 源码与 `.h` SDK（支持将 Win64 `.dll` 算法直接重编译为原生 Linux `.so`！）**、**宿主机 `dlopen()` 直调的干净修复 `.so`**、**标准 POSIX `.tar` 工程包** 以及 **`6.2 MB` 单样本最小可引导微镜像（`nexus-mini.iso`）**。
+3. **AI 双串口自动驾驶与四大底层商业引擎**：
+   - 开放 **11 项标准 `MCP / Function-Calling` 工具 Schema**（`ai_re_agent.py --dump-tools`），支持 `COM2` 零重启现场合成注入 C++20 `.rpl` 热插件；内置 **`SoFixer` 无节表脱壳重建**、**类 `Unidbg` 236 槽免补环境 ARM64 JNI + `UC-SMT`**、**跨架构 `Trace` + `angr Claripy` 64 位模逆求解** 与 **128 MiB `65K` $O(1)$ 并发哈希索引**。
 
 ---
 
-## 一、AI 驱动全自动 DLL / `.so` 逆向案例与三类工程产物锻造流水线
+## 一、v9.0 HYPERION：超越用户态 Frida 的三大 Ring-0 破局架构
+
+![NEXUS-RE OS v9.0 HYPERION 超越用户态 Frida 的三大 Ring-0 破局架构](docs/images/nexus_hyperion_antifrida.svg)
+
+---
+
+## 二、AI 驱动四大全自动逆向案例与工程产物锻造流水线（`make demo`）
 
 ![AI 驱动全自动 DLL / .so 逆向编排与三类工程产物锻造流水线](docs/images/nexus_ai_artifact_pipeline.svg)
 
-### 一行命令跑通三大全自动演示案例（`make demo`）
-运行 `make demo`（或 `python3 targets/tools/ai_re_agent.py`），AI 智能体将在 QEMU 裸机内核与宿主机之间全自动闭环执行以下 **3 个典型商业库演示案例**，并将所有产物输出至 `build/demo_deliverables/`：
+运行 `make demo`（或 `python3 targets/tools/ai_re_agent.py`），AI 智能体在 QEMU 裸机内核与宿主机之间全自动闭环执行 **4 大演示案例**，并将产物输出至 `build/demo_deliverables/`：
 
-1. **Case 01 · 损坏且加壳的 Linux/Android `.so` 全自动修复与重编译验证**（`samples/corrupted_packed_demo.so`）：
-   - AI 检出 `e_shoff = 0xDEAD0000DEAD0000` 节表全毁 → 自动调用 `sofix dump` 零 Hook 跑完 `.init_array` 重建 13 项标准节表 → **AI 现场编写 C++20 插件 `ai_const_tagger.rpl` 经 `COM2` 免重启热注入内核** 标注 64 位常数 → `trace` 捕获真值 + `angr` `Claripy` 64 位求逆还原种子 `0x1337c0de` → 导出 `vault_bundle.tar` → **宿主机实机用 `dlopen()` 直接调用修复后的 `.so`、并用 `gcc -O2 -shared` 重编译还原的 `vault_reconstructed.c` 交叉比对输出 100% 一致**！
-2. **Case 02 · Android ARM64 JNI `.so` 免补环境执行与契约脚本导出**（`samples/arm64_jni_sign_demo.so`）：
-   - AI 识别 `EM_AARCH64` + `JNI_OnLoad` → 调度 `jnitrace` 捕获 `RegisterNatives` 隐藏函数，`UC-SMT` 自动反解回填 `ro.build.tags`、包名与 `SDK_INT >= 31` 三道校验，零手工补桩直接算出 `"NXSIGN-A64-5EAB6F17592C0E6C"` → 导出含完整环境契约与 Python3 验证器的 `jni_sign_bundle.tar`。
-3. **Case 03 · Windows x64 `PE32+` 商业 `.dll` 自动化分析与 SDK 生成**（`samples/win64_crypto_sdk.dll`）：
-   - AI 装载 `0x180000000` 基址 `.dll` → 提取导出表（`ComputeLicenseMac` 等）、`UTF-16LE` 宽字符水印与异或序列号 → 以 Microsoft x64 `RCX` 调用约定执行 `trace` 与 `angr` 64 位求逆（还原 `0xcafebabe`）→ 导出 `win64_dll_bundle.tar` 与单样本最小可引导微镜像 `nexus-mini.iso`！
+1. **Case 01 · 损坏节表 + 自解密 ELF64 `.so` 修复与重编译**（`samples/corrupted_packed_demo.so`）：`sofix` 零 Hook 脱壳重建 13 项节表 → **AI 现场合成 C++20 `.rpl` 插件经 `COM2` 零重启热注入** → `trace` + `angr` 反解 `0x1337c0de` → 宿主 `dlopen()` 与 `gcc` 重编译 C99 100% 吻合。
+2. **Case 02 · Android ARM64 JNI `.so` 免补环境签名还原**（`samples/arm64_jni_sign_demo.so`）：`jnitrace` + `UC-SMT` 自动反解 3 道 Android 属性/包名/SDK 校验 → 算出 `"NXSIGN-A64-5EAB6F17592C0E6C"` 并导出 `jni_sign_bundle.tar`。
+3. **Case 03 · Windows x64 `PE32+` 商业 `.dll` 跨系统 C99 重编译**（`samples/win64_crypto_sdk.dll`）：提取导出表、`UTF-16LE` 水印与异或序列号 → MS-x64 `RCX` `trace` + `angr` 反解 `0xcafebabe` → 宿主将还原出的 C99 直接编译为原生 Linux `.so` 并经 `dlopen()` 验证一致！
+4. **Case 04 · v9.0 HYPERION 反 Frida 三重防线全自动突围**（`samples/live_heap_session.core` + `samples/anti_frida_smc_lab`）：导入零注入 Linux `ELF64 ET_CORE` 进程转储并由 `angr` 读取 `0x04802000` 实时堆密钥反解 `0x5150cafe` → 开启 `CR4.TSD` `vclock` (`Δ=16 cycles`) 与 `W^X` `smc` → 以 `DR0-DR3` 零字节执行 Frida `Interceptor.attach` 脚本（`.text` `CRC32=0x52748084` 零篡改通过 + `retval.replace(1)`），自动捕获 `smc_wave_1` / `smc_wave_2` 直出 `F6` 伪 C，并由 `nxfrida2rpl.py` 编译生成原生 `.rpl` 插件！
 
-> 也可以在交互式终端内直接运行内置自动化剧本：`script docs/demo_sofix.nx`、`script docs/demo_unidbg_jni.nx`、`script docs/demo_win64_dll.nx`。
+> 交互式终端内亦可一键执行内置剧本：`script docs/demo_hyperion_antifrida.nx`、`script docs/demo_sofix.nx`、`script docs/demo_unidbg_jni.nx`、`script docs/demo_win64_dll.nx`。
 
 ---
 
-## 二、`SoFixer` 损坏 `.so` 脱壳修复、免补环境 JNI + Trace、`angr` 求解与商业扩容架构
+## 三、`SoFixer` 脱壳修复、免补环境 JNI、`angr` 求解、三阶入门与平台对比
 
 ![SoFixer 损坏 .so 脱壳重建与类 Unidbg 免补环境 JNI + Trace + angr 流水线](docs/images/nexus_sofix_unidbg_pipeline.svg)
 
 ![商业级大型无符号应用六大扩容架构图](docs/images/nexus_enterprise_scaling.svg)
 
----
-
-## 三、零门槛分层次快速入门 & 主流逆向平台全景对比
-
 ![零门槛三阶快速上手动态路线图](docs/images/nexus_tiered_onboarding.svg)
 
 ![主流逆向工程平台全景对比矩阵](docs/images/nexus_competitor_matrix.svg)
 
-| 对比维度 | **NEXUS-RE OS v8.1** | **IDA Pro 9 + Hex-Rays** | **Ghidra 11** | **Frida + Unidbg** | **angr / REMnux** |
+| 对比维度 | **NEXUS-RE OS v9.0 HYPERION** | **IDA Pro 9 + Hex-Rays** | **Ghidra 11** | **Frida + Unidbg** | **angr / REMnux** |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **工程产物一键锻造** | **原生输出可编译 C99/Py 脚本 + 可 `dlopen` 修复库+`.h` + 最小微镜像** | 可导出 `.c`，无法自动修复脱壳库或打最小运行包 | 可导出 `.c`，无脱壳修复与运行包合成 | 需手工整理 dump 与手写复现工程 | 无开箱 C SDK / 微镜像打包 |
-| **AI 自动驾驶与热插件扩展** | **双串口 `MCP` 工具总线 + `COM2` 免重启现场编译热注入 C++20 插件** | 依赖桌面 GUI Python MCP 插件 | 依赖外部 PyGhidra 桥接 | 需手工编写 JS / Java 代码 | Python API 可编程，环境较重 |
-| **损坏 `.so` 脱壳与节表修复** | **内核零 Hook 跑 `.init_array` + `PT_DYNAMIC` SoFixer (`dlopen` 就绪)** | 节表抹除报错，需外部修复 | 无脱壳能力，需外部 dump+修复 | Frida Hook 易触发自校验 | 无开箱 `.so` 脱壳修复闭环 |
-| **Android JNI 免补环境执行** | **236 槽 `JNIEnv` 惰性代理 + `UC-SMT` 自动过校验 + `traceCode/Mem`** | 无跨架构 JNI 模拟执行 | 无 JNI 运行时模拟 | 遇未知 JNI 即抛异常，需手写大量 Java 桩 | 无现成 236 槽 JNI/Bionic 人格 |
-| **全链路 Trace & `angr` 求解** | **内置跨 `.so/.dll/ARM64` `trace` + `angr` `SimManager` & `Claripy`** | 需第三方插件桥接外部 Z3 | 需自写脚本桥接 Z3 | Unidbg 强于 Trace，无内置 SMT | **`angr` 核心强项**（Python/Z3 较重） |
+| **反插桩隐身与反测时/SMC** | **`DR0-DR3` 零字节 Frida DSL (`.text` 0 修改) + `CR4.TSD` 虚拟 `RDTSC` + `W⊕X` 多波 SMC 脱壳** | 静态为主，动态依赖外部调试器 | 无硬件级反测时与多波 SMC 沙箱 | Inline Hook 改 `.text` 易崩，用户态拦不住 `RDTSC` | 纯符号模拟多波 SMC 易状态爆炸 |
+| **真机状态桥接 & 免补环境** | **`ET_CORE`/`NXMD` 零注入真机堆快照导入 + 236 槽 `JNIEnv` `UC-SMT` 自求解** | 可看 dump，无法原生联动 Claripy 求逆 | 无开箱 JNI `UC-SMT` 自求解 | 真机注入易被风控检出，Unidbg 需手写环境桩 | 需大量手写 SimProcedures |
+| **工程产物一键锻造** | **原生输出可编译 C99/Py 脚本 + 可 `dlopen` 修复库+`.h` + `6.2MB` 最小微镜像** | 可导出 `.c`，无自动脱壳修复与运行包合成 | 可导出 `.c`，无脱壳修复与运行包合成 | 仅留控制台日志与绑定目标的 JS 脚本 | 无开箱 C SDK / 微镜像打包 |
+| **全链路 Trace & `angr` 求解** | **内置跨 `.so/.dll/ARM64/实时堆` `trace` + `angr` `SimManager` & `Claripy`** | 需第三方插件桥接外部 Z3 | 需自写脚本桥接 Z3 | 无内置位向量 SMT 求逆器 | **`angr` 核心强项**（Python/Z3 较重） |
 
 ---
 
 ## 四、全栈六层微内核架构与实机 `1280×800×32bpp` 工作台画廊
 
-![NEXUS-RE OS v8.1 全栈六层系统架构与 320MB 线性地址空间拓扑图](docs/images/nexus_architecture_blueprint.svg)
+![NEXUS-RE OS v9.0 全栈六层系统架构与 320MB 线性地址空间拓扑图](docs/images/nexus_architecture_blueprint.svg)
 
 ![商业级二进制智能分析流水线](docs/images/nexus_commercial_pipeline.svg)
 
-| v8.1 `SoFixer` `.so` 脱壳修复 · 左窗 `[F6]` 伪 C · `Trace` · `angr` 64位求逆 | v7.0 覆盖率灰盒快照 Fuzzer (`"FUZ!"`) & C++ RTTI 虚表 / OLLVM 反平坦化 |
+| `SoFixer` `.so` 脱壳修复 · 左窗 `[F6]` 伪 C · `Trace` · `angr` 64位求逆 | 覆盖率灰盒快照 Fuzzer (`"FUZ!"`) & C++ RTTI 虚表 / OLLVM 反平坦化 |
 | :---: | :---: |
-| ![v8.1 Enterprise SoFixer, Trace & angr](docs/screenshots/nexus_v8_hud_enterprise_scale.png) | ![Greybox Snapshot Fuzzer & C++ RTTI OLLVM](docs/screenshots/nexus_v7_hud_fuzzer_rtti_ollvm.png) |
-| **v6.0 `NXIR SSA O2` 微码 (`PHI` + 死存储消除) & 符号执行 SMT 求解** | **CWE 污点源汇漏洞审计 (`CWE-121` / `CWE-190`) & SARIF v2.1.0 导出** |
+| ![Enterprise SoFixer, Trace & angr](docs/screenshots/nexus_v8_hud_enterprise_scale.png) | ![Greybox Snapshot Fuzzer & C++ RTTI OLLVM](docs/screenshots/nexus_v7_hud_fuzzer_rtti_ollvm.png) |
+| **`NXIR SSA O2` 微码 (`PHI` + 死存储消除) & 符号执行 SMT 求解** | **CWE 污点源汇漏洞审计 (`CWE-121` / `CWE-190`) & SARIF v2.1.0 导出** |
 | ![NXIR SSA Microcode & Symbolic Execution SMT](docs/screenshots/nexus_v6_hud_ssa_symexec_smt.png) | ![CWE Vulnerability Audit & OASIS SARIF v2.1.0](docs/screenshots/nexus_v6_hud_cwe_audit_sarif.png) |
 
 ---
 
-## 五、快速构建、AI 自动化演示、产物提取与 `32 / 32` 全自动回归验证
+## 五、快速构建、AI 4 案例演示、GumJS 转 `.rpl` 编译与 `36 / 36` 回归验证
 
 ```bash
-# 1. 编译裸机微内核、产物锻造引擎、16 款 .rpl 插件、13 个四架构靶机 (.so/.dll/.elf/.exe) 与 ISO
+# 1. 编译裸机微内核、v9.0 反 Frida 三大引擎、16 款 .rpl 插件、15 个靶机/快照与 ISO
 make -j$(nproc) all
 
-# 2. 一键运行 AI 驱动三大 DLL / .so 全自动逆向与宿主机产物编译/dlopen 验真演示！
+# 2. 一键运行 AI 驱动 4 大案例（加壳 .so / ARM64 JNI / Win64 .dll / 反 Frida HYPERION）全自动演示！
 make demo
-# -> 输出目录: build/demo_deliverables/ (含 3 套解包工程、gcc 重编译库、nexus-mini.iso 与完整报告)
 
-# 3. 随时从持久盘提取产物包或构建单样本最小可引导微系统镜像
-make artifacts
-make mini-iso
+# 3. 将标准 Frida GumJS 脚本一键编译为 0 字节代码修改的 Ring-0 .rpl 硬件断点插件
+python3 targets/tools/nxfrida2rpl.py build/initrd_root/docs/demo_frida_zero_hook.js -o build/frida_zero.rpl
 
-# 4. 运行双次冷重启 4 核 SMP + 宿主机 gcc/dlopen/微镜像全自动 32/32 回归验证套件
+# 4. 运行双次冷重启 4 核 SMP + 宿主机 gcc/dlopen/微镜像全自动 36/36 回归验证套件
 make test
 ```

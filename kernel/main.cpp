@@ -7,9 +7,11 @@
 #include "cpp_rtti_vtable.h"
 #include "drivers.h"
 #include "exec_trace.h"
+#include "frida_dsl.h"
 #include "fuzzer.h"
 #include "klibc.h"
 #include "memory.h"
+#include "minidump_loader.h"
 #include "paging_ring3.h"
 #include "plugin_mgr.h"
 #include "project_db.h"
@@ -21,6 +23,7 @@
 #include "timetravel.h"
 #include "typelib_sig.h"
 #include "ui_shell.h"
+#include "vclock_smc.h"
 
 extern "C" {
 typedef void (*init_ctor_fn)(void);
@@ -65,19 +68,19 @@ void print_boot_banner() {
                   " | |\\  | |___ /  \\| |_| |___) |_____|  _ <| |___  | |_| |___) |\n"
                   " |_| \\_|_____/_/\\_\\\\___/|____/      |_| \\_\\_____|  \\___/|____/ \n");
     kprintf_color(COLOR_NEON_MAGENTA, "\x1b[95m",
-                  " :: NEXUS-RE OS v8.1 ENTERPRISE | 4-Core SMP APIC | x86_64 + Win64 PE32+ + ARM64 + RISC-V64 | 16 .rpl Plugins ::\n");
+                  " :: NEXUS-RE OS v9.0 HYPERION | 4-Core SMP APIC | Live-Dump + Zero-Footprint Frida + VClock/SMC | 16 .rpl Plugins ::\n");
 
     if (g_fb.available) {
         kprintf_color(COLOR_NEON_GREEN, "\x1b[92m",
-                      "[BOOT] NEXUS-RE OS v8.1 ENTERPRISE | 4-Core SMP APIC | SoFixer + Zero-Mock JNI + Trace + angr + Artifact Forge | Display: %ux%ux32bpp @ 0x%llx\n",
+                      "[BOOT] NEXUS-RE OS v9.0 HYPERION | 4-Core SMP APIC | Live-Dump + Frida-R0 + VClock/SMC + SoFixer + Zero-Mock JNI + angr + Forge | Display: %ux%ux32bpp @ 0x%llx\n",
                       g_fb.width, g_fb.height, (unsigned long long)(uintptr_t)g_fb.hw_fb);
     } else {
         kprintf_color(COLOR_NEON_AMBER, "\x1b[93m",
-                      "[BOOT] NEXUS-RE OS v8.1 ENTERPRISE | 4-Core SMP APIC | SoFixer + Zero-Mock JNI + Trace + angr + Artifact Forge | Display: Headless ANSI Serial COM1\n");
+                      "[BOOT] NEXUS-RE OS v9.0 HYPERION | 4-Core SMP APIC | Live-Dump + Frida-R0 + VClock/SMC + SoFixer + Zero-Mock JNI + angr + Forge | Display: Headless ANSI Serial COM1\n");
     }
 
     kprintf_color(COLOR_NEON_GREEN, "\x1b[92m",
-                  "[BOOT] SMP APIC Pool: %u / %u x86_64 vCPU cores active | Ring-3 CPL=3 W^X | SoFixer + Unidbg + Trace + angr + Bundle Forge\n",
+                  "[BOOT] SMP APIC Pool: %u / %u x86_64 vCPU cores active | Ring-3 CPL=3 W^X | CR4.TSD VClock + DR0-DR3 Frida + Live-Dump + SoFixer + Unidbg + angr\n",
                   (unsigned)smp_online_count(),
                   (unsigned)smp_cpu_count());
 
@@ -136,6 +139,9 @@ extern "C" void kmain(uint32_t magic, uint64_t mb2_addr) {
     trace_engine_init();
     angr_engine_init();
     bundler_init();
+    minidump_init();
+    frida_dsl_init();
+    vclock_smc_init();
     proj_db_init();
     til_init();
     sandbox_init();

@@ -277,3 +277,48 @@ extern "C" void sandbox_set_nx_enforce(bool enable) {
 extern "C" bool sandbox_get_nx_enforce(void) {
     return g_nx_enforce;
 }
+
+extern "C" bool paging_set_sandbox_page_perms(uint64_t vaddr, bool writable, bool executable) {
+    if (!g_paging_ready || vaddr < NEXUS_SANDBOX_BASE || vaddr >= NEXUS_SANDBOX_EXT_LIMIT) {
+        return false;
+    }
+    const uint64_t page_va = vaddr & ~0xFFFULL;
+    const uint32_t vpn     = (uint32_t)(page_va >> 12);
+    uint64_t       pte     = v2_pt_low192m[vpn >> 9][vpn & 0x1FFU];
+    if ((pte & PTE_PRESENT) == 0ULL) {
+        const uint64_t user_bit = g_ring3_mode ? PTE_USER : 0ULL;
+        pte = page_va | PTE_PRESENT | user_bit;
+    }
+    if (writable) {
+        pte |= PTE_WRITABLE;
+    } else {
+        pte &= ~PTE_WRITABLE;
+    }
+    if (!executable && g_hw_nx_avail) {
+        pte |= PTE_NX;
+    } else {
+        pte &= ~PTE_NX;
+    }
+    v2_pt_low192m[vpn >> 9][vpn & 0x1FFU] = pte;
+    __asm__ volatile("invlpg (%0)" : : "r"(page_va) : "memory");
+    return true;
+}
+
+extern "C" bool paging_get_sandbox_page_perms(uint64_t vaddr, bool *out_writable, bool *out_executable) {
+    if (!g_paging_ready || vaddr < NEXUS_SANDBOX_BASE || vaddr >= NEXUS_SANDBOX_EXT_LIMIT) {
+        return false;
+    }
+    const uint32_t vpn = (uint32_t)((vaddr & ~0xFFFULL) >> 12);
+    const uint64_t pte = v2_pt_low192m[vpn >> 9][vpn & 0x1FFU];
+    if ((pte & PTE_PRESENT) == 0ULL) {
+        return false;
+    }
+    if (out_writable) {
+        *out_writable = (pte & PTE_WRITABLE) != 0ULL;
+    }
+    if (out_executable) {
+        *out_executable = (!g_hw_nx_avail) || ((pte & PTE_NX) == 0ULL);
+    }
+    return true;
+}
+

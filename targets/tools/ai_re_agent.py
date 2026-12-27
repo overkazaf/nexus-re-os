@@ -163,6 +163,36 @@ REOS_AI_TOOLS_SCHEMA: List[Dict[str, Any]] = [
             "required": ["bundle_nxfs_path"],
         },
     },
+    {
+        "name": "reos_minidump_load_bridge",
+        "description": "Import a zero-injection live process memory snapshot (NXMD v1 or Linux ELF64 ET_CORE) with hydrated heap/stack/registers for offline Time-Travel & angr solving.",
+        "parameters": {
+            "type": "object",
+            "properties": {"snapshot_path": {"type": "string"}},
+            "required": ["snapshot_path"],
+        },
+    },
+    {
+        "name": "reos_frida_zero_footprint_hook",
+        "description": "Execute Frida GumJS Interceptor.attach({ onEnter, onLeave }) hooks compiled to Ring-0 DR0-DR3 hardware execution traps with 0-byte .text modification (preserving CRC32 self-checks).",
+        "parameters": {
+            "type": "object",
+            "properties": {"gumjs_path_or_script": {"type": "string"}},
+            "required": ["gumjs_path_or_script"],
+        },
+    },
+    {
+        "name": "reos_vclock_smc_unpack",
+        "description": "Enable CR4.TSD deterministic virtual RDTSC spoofing and 4-KiB W^X page-table ping-pong unpacking to capture and decompile multi-wave Self-Modifying Code (SMC).",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "step_cycles": {"type": "integer"},
+                "run_arg": {"type": "string"},
+            },
+            "required": [],
+        },
+    },
 ]
 
 
@@ -397,7 +427,7 @@ def run_showcase(selected_case: str) -> int:
     print(
         f"\n{C_CYAN}{C_BOLD}"
         "====================================================================================\n"
-        "  NEXUS-RE OS v8.1 // AI-DRIVEN AUTONOMOUS DLL & .SO ANALYSIS + ARTIFACT PIPELINE\n"
+        "  NEXUS-RE OS v9.0 HYPERION // AI-DRIVEN 4-CASE ANTI-FRIDA & ARTIFACT PIPELINE\n"
         "===================================================================================="
         f"{C_RESET}"
     )
@@ -405,7 +435,7 @@ def run_showcase(selected_case: str) -> int:
     t0 = time.monotonic()
     bridge = ReOsAiBridge(ISO_PATH, DEMO_DISK, COM2_SOCK)
     report_sections: List[str] = [
-        "# NEXUS-RE OS v8.1 — AI-Driven Autonomous DLL & `.so` Reverse-Engineering Report\n",
+        "# NEXUS-RE OS v9.0 HYPERION — AI-Driven Autonomous 4-Case Reverse-Engineering Report\n",
         "Generated automatically by `targets/tools/ai_re_agent.py` driving bare-metal `NEXUS-RE OS` inside QEMU (`-smp 4 -m 512M`).\n",
     ]
 
@@ -511,6 +541,51 @@ def run_showcase(selected_case: str) -> int:
                 "- **Deliverable Package**: `win64_dll_bundle.tar` (`.dll`, SDK `.h`, reconstructed C99 `.c`, runnable Python3 script).\n"
             )
 
+        # ----------------------------------------------------------------------
+        # CASE 04: v9.0 HYPERION Anti-Frida Trilogy (Live ET_CORE + DR0-DR3 Frida DSL + CR4.TSD/SMC)
+        # ----------------------------------------------------------------------
+        if selected_case in ("all", "hyperion"):
+            print(f"\n{C_MAG}{C_BOLD}>>> CASE 04: v9.0 HYPERION Anti-Frida Trilogy (`live_heap_session.core` + `anti_frida_smc_lab`){C_RESET}")
+            log_ai("AI-TOOL-CALL", C_BLUE, "reos_minidump_load_bridge('samples/live_heap_session.core') -> cont + angr heap-key inversion")
+            md_out = bridge.exec_cmd(
+                "minidump load samples/live_heap_session.core; "
+                "cont; "
+                "angr solve 0x04001051 --ret 0x054ebb8ea8102d1c"
+            )
+            assert "exit_code=1" in md_out and "5150cafe" in md_out.lower()
+            log_ai("AI-SOLVED", C_GREEN, "Zero-Injection ELF64 ET_CORE (PID 4821) hydrated live heap @ 0x04802000 -> verify=1 & Claripy solved Nonce = 0x5150cafe!")
+
+            log_ai("AI-TOOL-CALL", C_BLUE, "reos_vclock_smc_unpack + reos_frida_zero_footprint_hook('docs/demo_frida_zero_hook.js')")
+            hyp_out = bridge.exec_cmd(
+                "open samples/anti_frida_smc_lab; "
+                "vclock on; "
+                "vclock step 16; "
+                "smc arm; "
+                "frida load docs/demo_frida_zero_hook.js; "
+                "frida run; "
+                "smc waves; "
+                "pdc smc_wave_2; "
+                "smc dump 2 disk/smc_wave2.bin; "
+                "frida clear; "
+                "vclock off; "
+                "smc off"
+            )
+            assert "[GUARD-1] TEXT_CRC_OK" in hyp_out
+            assert "[GUARD-2] VCLOCK_STEALTH_OK delta=16" in hyp_out
+            assert "[HYPERION] ALL_ANTI_FRIDA_GUARDS_PASSED" in hyp_out
+            assert "smc_wave_2" in hyp_out
+            log_ai(
+                "AI-SOLVED",
+                C_GREEN,
+                "DR0-DR3 Frida DSL passed .text CRC32 (0x52748084 INTACT) + CR4.TSD spoofed RDTSC delta=16 + W^X unpacked Wave #1/#2 -> Pseudo-C!",
+            )
+            report_sections.append(
+                "## Case 04 — v9.0 HYPERION Anti-Frida Trilogy (`live_heap_session.core` + `anti_frida_smc_lab`)\n"
+                "- **Live-Dump-to-NEXUS Bridge**: Imported zero-injection Linux `ELF64 ET_CORE` dump (`PID 4821`, live heap `@ 0x04802000`) and inverted dynamic heap-keyed MAC nonce `0x5150cafe` via `angr` Claripy.\n"
+                "- **Zero-Footprint Frida GumJS DSL**: Executed `Interceptor.attach` (`onEnter` + `onLeave` `retval.replace(1)`) via Ring-0 `DR0-DR3` with `0` bytes modified in `.text` (`CRC32=0x52748084 [INTACT]`).\n"
+                "- **CR4.TSD Virtual Clock & W^X SMC Unpacker**: Spoofed dual-`RDTSC` anti-DBI timing check (`delta=16 <= 128`), captured both self-modifying code waves (`smc_wave_1` + `smc_wave_2`), and decompiled `smc_wave_2` to Pseudo-C.\n"
+            )
+
         bridge.shutdown()
 
         # ----------------------------------------------------------------------
@@ -556,6 +631,18 @@ def run_showcase(selected_case: str) -> int:
             assert v_dll == 0xAABE4D5519F72229, f"Unexpected ComputeLicenseMac: 0x{v_dll:016x}"
             log_ai("HOST-GCC-WIN64->SO", C_GREEN, f"Cross-recompiled Win64 DLL C99 -> {out_so.name}: dlopen().ComputeLicenseMac(0xcafebabe) == 0x{v_dll:016x}!")
 
+        frida2rpl = REPO_ROOT / "targets" / "tools" / "nxfrida2rpl.py"
+        js_demo   = REPO_ROOT / "build" / "initrd_root" / "docs" / "demo_frida_zero_hook.js"
+        out_rpl   = DEMO_OUT / "compiled_frida_zero_hook.rpl"
+        if frida2rpl.is_file() and js_demo.is_file():
+            subprocess.run(
+                [sys.executable, str(frida2rpl), str(js_demo), "-o", str(out_rpl)],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            log_ai("HOST-FRIDA->RPL", C_GREEN, f"Compiled GumJS -> Ring-0 Zero-Footprint Plugin: {out_rpl.name} ({out_rpl.stat().st_size} B)")
+
         mini_iso = DEMO_OUT / "nexus-mini.iso"
         mini_cmd = [sys.executable, str(NXTOOL_PATH), "mini-iso", "--from-nxfs", str(DEMO_DISK), "-o", str(mini_iso)]
         if (DEMO_OUT / "repaired_vault.so").is_file():
@@ -567,7 +654,7 @@ def run_showcase(selected_case: str) -> int:
         report_path.write_text("\n".join(report_sections), encoding="utf-8")
         dt = time.monotonic() - t0
         print(
-            f"\n{C_GREEN}{C_BOLD}[SUCCESS] AI Autonomous Showcase completed in {dt:.2f}s! "
+            f"\n{C_GREEN}{C_BOLD}[SUCCESS] AI Autonomous 4-Case HYPERION Showcase completed in {dt:.2f}s! "
             f"Deliverables ready in: {DEMO_OUT}{C_RESET}\n"
         )
         return 0
@@ -576,8 +663,8 @@ def run_showcase(selected_case: str) -> int:
 
 
 def main() -> int:
-    p = argparse.ArgumentParser(description="NEXUS-RE OS AI-Driven Autonomous RE Agent & Demo Runner")
-    p.add_argument("--case", choices=["all", "sofix", "jni", "dll"], default="all")
+    p = argparse.ArgumentParser(description="NEXUS-RE OS v9.0 HYPERION AI-Driven Autonomous RE Agent & Demo Runner")
+    p.add_argument("--case", choices=["all", "sofix", "jni", "dll", "hyperion"], default="all")
     p.add_argument("--dump-tools", action="store_true", help="Print MCP / LLM Function-Calling JSON Tool Schema")
     args = p.parse_args()
 
@@ -589,3 +676,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+

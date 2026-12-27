@@ -48,6 +48,7 @@ KERNEL_CPP_SRCS := \
     kernel/debug/timetravel.cpp \
     kernel/debug/coverage.cpp \
     kernel/debug/fuzzer.cpp \
+    kernel/debug/vclock_smc.cpp \
     kernel/drivers/serial.cpp \
     kernel/drivers/keyboard.cpp \
     kernel/drivers/fb_bga.cpp \
@@ -69,6 +70,8 @@ KERNEL_CPP_SRCS := \
     re_core/exec_trace.cpp \
     re_core/angr_engine.cpp \
     re_core/artifact_bundler.cpp \
+    re_core/minidump_loader.cpp \
+    re_core/frida_dsl.cpp \
     re_core/disasm_x86_64.cpp \
     re_core/cfg_xref.cpp \
     re_core/scanner_patcher.cpp \
@@ -97,11 +100,15 @@ WIN64_EXES  := $(patsubst targets/win64/%.c,$(INITRD)/samples/%.exe,$(WIN64_SRCS
 CROSS_ARM64_ELF := $(if $(wildcard targets/cross/arm64_iot_vault.s),$(INITRD)/samples/arm64_iot_vault.elf,)
 CROSS_RV64_ELF  := $(if $(wildcard targets/cross/riscv64_boot_auth.s),$(INITRD)/samples/riscv64_boot_auth.elf,)
 
-# v8.1 ENTERPRISE & ZERO-MOCK Synthetic Commercial / Corrupted-SO / ARM64-JNI / Win64-DLL Targets
+# v8.x & v9.0 HYPERION Enterprise / Zero-Mock / Anti-Frida / Live-Minidump Targets
 ENT_COMMERCIAL_ELF := $(INITRD)/samples/commercial_stripped_app.elf
 ENT_CORRUPTED_SO   := $(INITRD)/samples/corrupted_packed_demo.so
 ENT_ARM64_JNI_SO   := $(INITRD)/samples/arm64_jni_sign_demo.so
 ENT_WIN64_DLL      := $(INITRD)/samples/win64_crypto_sdk.dll
+ENT_ANTIFRIDA_ELF  := $(INITRD)/samples/anti_frida_smc_lab
+ENT_LIVEHEAP_ELF   := $(INITRD)/samples/live_heap_target
+ENT_LIVEHEAP_NXMD  := $(INITRD)/samples/live_heap_session.nxmd
+ENT_LIVEHEAP_CORE  := $(INITRD)/samples/live_heap_session.core
 
 KERNEL_ELF  := $(BUILD)/nexus-kernel.elf
 INITRD_TAR  := $(BUILD)/initrd.tar
@@ -199,14 +206,33 @@ $(ENT_WIN64_DLL): targets/enterprise/win64_crypto_sdk.c | dirs
 		-Wl,--entry,DllMain -Wl,--image-base,0x180000000 \
 		$< -lkernel32 -o $@
 
+# v9.0 Target 5: Anti-Frida (.text CRC32 + Dual-RDTSC + 2-Wave W^X SMC) Benchmark ELF64
+$(ENT_ANTIFRIDA_ELF): targets/enterprise/anti_frida_smc_lab.c targets/target.ld | dirs
+	$(CC) $(TARGET_CFLAGS) -c $< -o $(BUILD)/anti_frida_smc_lab.o
+	$(LD) $(TARGET_LDFLAGS) -o $@ $(BUILD)/anti_frida_smc_lab.o
+
+# v9.0 Target 6: Live-Heap Session Target + Zero-Injection NXMD & Linux ELF64 ET_CORE Snapshots
+$(ENT_LIVEHEAP_ELF): targets/enterprise/live_heap_target.c targets/target.ld | dirs
+	$(CC) $(TARGET_CFLAGS) -c $< -o $(BUILD)/live_heap_target.o
+	$(LD) $(TARGET_LDFLAGS) -o $@ $(BUILD)/live_heap_target.o
+
+$(ENT_LIVEHEAP_NXMD) $(ENT_LIVEHEAP_CORE) &: $(ENT_LIVEHEAP_ELF) targets/tools/nxminidump.py | dirs
+	python3 targets/tools/nxminidump.py --demo-fixture \
+		--elf $(ENT_LIVEHEAP_ELF) \
+		--nxmd-out $(ENT_LIVEHEAP_NXMD) \
+		--core-out $(ENT_LIVEHEAP_CORE)
+
 targets: $(TARGET_ELFS) $(CPP_TARGET_ELF) $(WIN64_EXES) $(CROSS_ARM64_ELF) $(CROSS_RV64_ELF) \
-         $(ENT_COMMERCIAL_ELF) $(ENT_CORRUPTED_SO) $(ENT_ARM64_JNI_SO) $(ENT_WIN64_DLL)
+         $(ENT_COMMERCIAL_ELF) $(ENT_CORRUPTED_SO) $(ENT_ARM64_JNI_SO) $(ENT_WIN64_DLL) \
+         $(ENT_ANTIFRIDA_ELF) $(ENT_LIVEHEAP_ELF) $(ENT_LIVEHEAP_NXMD) $(ENT_LIVEHEAP_CORE)
 
 $(INITRD_TAR): plugins targets | dirs
-	@printf "NEXUS-RE OS v8.1 ENTERPRISE // Commercial Bare-Metal 4-Core SMP, Zero-Mock JNI & Artifact Forge OS\n" > $(INITRD)/docs/README.txt
+	@printf "NEXUS-RE OS v9.0 HYPERION // Bare-Metal 4-Core SMP, Live-Dump, Zero-Footprint Frida, VClock/SMC & Artifact Forge OS\n" > $(INITRD)/docs/README.txt
 	@printf "open samples/corrupted_packed_demo.so\nsofix status\nsofix dump disk/repaired_vault.so\npdc compute_vault_token\ntrace func compute_vault_token 0x1337c0de\nangr solve compute_vault_token --ret 0x1df8cfc551541af9\nbundle pack disk/vault_bundle.tar compute_vault_token\n" > $(INITRD)/docs/demo_sofix.nx
 	@printf "open samples/arm64_jni_sign_demo.so\nexports\nmodgraph\njnitrace signRequest \"order_id=9527&amt=100\"\nbundle pack disk/jni_sign_bundle.tar\n" > $(INITRD)/docs/demo_unidbg_jni.nx
 	@printf "open samples/win64_crypto_sdk.dll\nexports\nwstrings\nmodgraph\ndeobf\npdc ComputeLicenseMac\ntrace func ComputeLicenseMac 0xcafebabe\nbundle pack disk/win64_dll_bundle.tar ComputeLicenseMac\n" > $(INITRD)/docs/demo_win64_dll.nx
+	@printf "Interceptor.attach(Module.findExportByName(null, \"check_auth_pin\"), {\n  onEnter(args) {\n    console.log(\"[Frida-R0] enter check_auth_pin pin=\" + args[0]);\n  },\n  onLeave(retval) {\n    console.log(\"[Frida-R0] leave check_auth_pin orig=\" + retval);\n    retval.replace(1);\n  }\n});\n" > $(INITRD)/docs/demo_frida_zero_hook.js
+	@printf "minidump load samples/live_heap_session.nxmd\nminidump status\npdc compute_heap_mac\nangr solve compute_heap_mac --ret 0x054ebb8ea8102d1c\nopen samples/anti_frida_smc_lab\nvclock on\nsmc arm\nfrida load docs/demo_frida_zero_hook.js\nfrida run\nsmc waves\npdc smc_wave_2\n" > $(INITRD)/docs/demo_hyperion_antifrida.nx
 	tar --format=ustar -cf $(INITRD_TAR) -C $(INITRD) plugins samples docs
 
 disk: | dirs
