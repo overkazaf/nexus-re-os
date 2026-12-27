@@ -125,15 +125,15 @@
       <circle cx="54" cy="56" r="5.5" fill="#059669" opacity="0.28" class="pulse-ring"/>
       <circle cx="54" cy="56" r="3.5" fill="#059669"/>
     </g>
-<text x="68" y="61" class="mono" font-size="11.2" font-weight="700" letter-spacing="0.3" fill="#059669">AI AUTONOMOUS RE · SOFIXER · ZERO-MOCK JNI · TRACE · ANGR · ARTIFACT FORGE · v8.1</text>
+<text x="68" y="61" class="mono" font-size="11.2" font-weight="700" letter-spacing="0.3" fill="#059669">ANTI-FRIDA RING-0 · ANTI-UNIDBG 4D · SOFIXER · ANGR · C99 ARTIFACT FORGE · v10.1</text>
 <text x="46" y="114" class="sans" font-size="40" font-weight="800" letter-spacing="-0.8" fill="#0F172A">NEXUS-RE OS</text>
 
     <g>
-      <rect x="334" y="84" width="154" height="30" rx="15" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
-      <text x="411.0" y="103.5" text-anchor="middle" class="mono" font-size="12.5" font-weight="600" fill="#2563EB">v8.1 ENTERPRISE</text>
+      <rect x="334" y="84" width="142" height="30" rx="15" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
+      <text x="405.0" y="103.5" text-anchor="middle" class="mono" font-size="12.5" font-weight="700" fill="#2563EB">v10.1 APEX</text>
     </g>
-<text x="46" y="156" class="sans" font-size="17.2" font-weight="600" fill="#334155">AI 驱动全自动逆向 · .so/DLL 脱壳修复 · 免补环境 JNI · 产物锻造裸机 OS</text>
-<text x="46" y="188" class="sans" font-size="13" fill="#64748B">一键输出可 dlopen 修复库 (.so/.dll) · 可编译还原 C99/Python 脚本 · 最小可引导镜像包</text>
+<text x="46" y="156" class="sans" font-size="17.2" font-weight="600" fill="#334155">反 Frida 零字节隐身 · 反 Unidbg 蜜罐求逆 · .so/DLL 脱壳 · C99 锻造裸机 OS</text>
+<text x="46" y="188" class="sans" font-size="13" fill="#64748B">突破 CRC32/RDTSC/SMC 与内联 SVC#0/蜜罐假签名 · 一键输出无 JVM 原生 C99 SDK 与微镜像</text>
 
     <g>
       <rect x="46" y="214" width="186" height="30" rx="15" fill="#F0F9FF" stroke="#BAE6FD" stroke-width="1"/>
@@ -142,7 +142,7 @@
 
     <g>
       <rect x="242" y="214" width="182" height="30" rx="15" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1"/>
-      <text x="333.0" y="233.5" text-anchor="middle" class="sans" font-size="12.5" font-weight="600" fill="#059669">免补环境 JNI + Trace</text>
+      <text x="333.0" y="233.5" text-anchor="middle" class="sans" font-size="12.5" font-weight="600" fill="#059669">反 Unidbg 4D + jnisolve</text>
     </g>
 
     <g>
@@ -152,12 +152,12 @@
 
     <g>
       <rect x="46" y="254" width="186" height="30" rx="15" fill="#F0FDFA" stroke="#99F6E4" stroke-width="1"/>
-      <text x="139.0" y="273.5" text-anchor="middle" class="sans" font-size="12.5" font-weight="600" fill="#0D9488">产物锻造: 脚本/库/微镜像</text>
+      <text x="139.0" y="273.5" text-anchor="middle" class="sans" font-size="12.5" font-weight="600" fill="#0D9488">无 JVM 锻造: C99/Py/微镜像</text>
     </g>
 
     <g>
       <rect x="242" y="254" width="182" height="30" rx="15" fill="#FFF1F2" stroke="#FECDD3" stroke-width="1"/>
-      <text x="333.0" y="273.5" text-anchor="middle" class="sans" font-size="12.5" font-weight="600" fill="#E11D48">AI 动态合成热加载插件</text>
+      <text x="333.0" y="273.5" text-anchor="middle" class="sans" font-size="12.5" font-weight="600" fill="#E11D48">反 Frida 0字节 DR0 Hook</text>
     </g>
 
     <g>
@@ -166,7 +166,7 @@
     </g>
 <g filter="url(#chip-shadow)">
   <rect x="46" y="308" width="570" height="72" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2"/>
-  <text x="64" y="332" class="mono" font-size="11.5" font-weight="700" fill="#64748B">ONE-LINE QEMU / AI AUTONOMOUS DEMO (`make run` OR `make demo`)</text>
+  <text x="64" y="332" class="mono" font-size="11.5" font-weight="700" fill="#64748B">ONE-LINE QEMU / 5-CASE AI AUTONOMOUS DEMO (`make run` OR `make demo`)</text>
   <text x="64" y="359" class="mono" font-size="13" font-weight="600" fill="#0F172A">$ qemu-system-x86_64 -smp 4 -cdrom nexus-re.iso -m 512M -vga std</text>
 </g>
 <path id="hero-bus-1" d="M 820 124 C 820 152, 820 160, 820 184" fill="none" stroke="#93C5FD" stroke-width="2" class="flow-line"/>
@@ -176,8 +176,8 @@
 <g class="float-slow" filter="url(#card-shadow)">
   <rect x="668" y="44" width="564" height="82" rx="14" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.5"/>
   <rect x="668" y="44" width="8" height="82" rx="4" fill="#2563EB"/>
-  <text x="692" y="72" class="sans" font-size="15" font-weight="700" fill="#0F172A">1280×800 工作台 · AI 双串口自动驾驶 · 产物锻造总线</text>
-  <text x="692" y="96" class="mono" font-size="11.5" fill="#475569">sofix · jnitrace · trace · angr · bundle pack (.py/.c/.so/.tar)</text>
+  <text x="692" y="72" class="sans" font-size="15" font-weight="700" fill="#0F172A">1280×800 工作台 · 12 项 MCP 自动驾驶 · 产物锻造总线</text>
+  <text x="692" y="96" class="mono" font-size="11.5" fill="#475569">jnisolve · frida · vclock · smc · sofix · angr · bundle pack</text>
 
     <g>
       <rect x="1126" y="56" width="88" height="24" rx="12" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
@@ -187,22 +187,22 @@
 <g class="float-mid" filter="url(#card-shadow)">
   <rect x="668" y="176" width="272" height="90" rx="14" fill="#FFFFFF" stroke="#A7F3D0" stroke-width="1.5"/>
   <rect x="668" y="176" width="8" height="90" rx="4" fill="#059669"/>
-  <text x="690" y="204" class="sans" font-size="14.5" font-weight="700" fill="#0F172A">Zero-Mock JNI + 全链路 Trace</text>
-  <text x="690" y="226" class="mono" font-size="11.5" fill="#059669">traceCode · traceMem · UC-SMT</text>
-  <text x="690" y="246" class="sans" font-size="12" fill="#64748B">236 槽 JNIEnv + 寄存器差分/内存切片</text>
+  <text x="690" y="204" class="sans" font-size="14.5" font-weight="700" fill="#0F172A">反 Unidbg 4D &amp; 蜜罐求逆</text>
+  <text x="690" y="226" class="mono" font-size="11.5" fill="#059669">Raw SVC#0 · ProcFS · jnisolve</text>
+  <text x="690" y="246" class="sans" font-size="12" fill="#64748B">236 槽 JNIEnv + 破除假签名欺骗分支</text>
 </g>
 <g class="float-mid" filter="url(#card-shadow)">
   <rect x="960" y="176" width="272" height="90" rx="14" fill="#FFFFFF" stroke="#FECDD3" stroke-width="1.5"/>
   <rect x="960" y="176" width="8" height="90" rx="4" fill="#E11D48"/>
-  <text x="982" y="204" class="sans" font-size="14.5" font-weight="700" fill="#0F172A">产物锻造 &amp; angr 符号求解</text>
-  <text x="982" y="226" class="mono" font-size="11.5" fill="#E11D48">bundle pack · nexus-mini.iso</text>
-  <text x="982" y="246" class="sans" font-size="12" fill="#64748B">输出可 dlopen 库 + C99/Py + 微镜像</text>
+  <text x="982" y="204" class="sans" font-size="14.5" font-weight="700" fill="#0F172A">反 Frida Ring-0 &amp; C99 锻造</text>
+  <text x="982" y="226" class="mono" font-size="11.5" fill="#E11D48">DR0-DR3 · CR4.TSD · W⊕X SMC</text>
+  <text x="982" y="246" class="sans" font-size="12" fill="#64748B">.text 0 修改过 CRC + 无 JVM C99 SDK</text>
 </g>
 <g class="float-fast" filter="url(#card-shadow)">
   <rect x="668" y="308" width="564" height="76" rx="14" fill="#FFFFFF" stroke="#FDE68A" stroke-width="1.5"/>
   <rect x="668" y="308" width="8" height="76" rx="4" fill="#D97706"/>
-  <text x="692" y="335" class="sans" font-size="14.5" font-weight="700" fill="#0F172A">Ring-0 四核 SMP 并行微内核 &amp; 128MB 企业堆</text>
-  <text x="692" y="359" class="mono" font-size="11.5" fill="#64748B">32/32 QEMU+HOST PASS · DLL + .SO + JNI</text>
+  <text x="692" y="335" class="sans" font-size="14.5" font-weight="700" fill="#0F172A">Ring-0 四核 SMP 并行微内核 &amp; 320MB 零跳板地址空间</text>
+  <text x="692" y="359" class="mono" font-size="11.5" fill="#64748B">38/38 QEMU+HOST PASS · ET_CORE + .SO + .DLL + ARM64 + RV64</text>
   <g transform="translate(1072, 322)">
     <text x="0" y="10" class="mono" font-size="10.5" font-weight="700" fill="#D97706">SMP 4-CORE LIVE</text>
     <rect x="0" y="18" width="138" height="6" rx="3" fill="#FEF3C7"/>
