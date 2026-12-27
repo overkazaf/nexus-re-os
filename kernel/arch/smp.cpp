@@ -204,6 +204,8 @@ const uint8_t                *g_job_data           = nullptr;
 size_t                        g_job_len            = 0;
 uint32_t                      g_total_chunks       = 0;
 uint32_t                      g_job_arch_hint      = SMP_ARCH_X86_64;
+smp_chunk_worker_fn           g_custom_worker_fn   = nullptr;
+void                         *g_custom_worker_ctx  = nullptr;
 
 // Lock-free atomic reduction accumulators for current epoch
 ALIGNED(64) volatile uint32_t g_acc_high_entropy   = 0;
@@ -670,10 +672,12 @@ void execute_epoch_chunks(uint32_t logical_id) {
         __builtin_ia32_pause();
     }
 
-    const uint8_t *full_buf     = g_job_data;
-    const size_t   full_len     = g_job_len;
-    const uint32_t total_chunks = g_total_chunks;
-    const uint32_t arch_hint    = g_job_arch_hint;
+    const uint8_t      *full_buf     = g_job_data;
+    const size_t        full_len     = g_job_len;
+    const uint32_t      total_chunks = g_total_chunks;
+    const uint32_t      arch_hint    = g_job_arch_hint;
+    smp_chunk_worker_fn custom_fn    = g_custom_worker_fn;
+    void               *custom_ctx   = g_custom_worker_ctx;
 
     uint32_t local_high_entropy = 0;
     uint32_t local_branch_ops   = 0;
@@ -690,41 +694,47 @@ void execute_epoch_chunks(uint32_t logical_id) {
         }
 
         const uint64_t t0 = read_rdtsc();
+        size_t chunk_len = 0;
 
-        const size_t start_off = (size_t)(((uint64_t)chunk_idx * (uint64_t)full_len) / (uint64_t)total_chunks);
-        const size_t end_off   = (size_t)(((uint64_t)(chunk_idx + 1U) * (uint64_t)full_len) / (uint64_t)total_chunks);
-        const size_t chunk_len = (end_off > start_off) ? (end_off - start_off) : 0;
+        if (custom_fn != nullptr) {
+            custom_fn(chunk_idx, total_chunks, logical_id, custom_ctx);
+            chunk_len = 4096U;
+        } else {
+            const size_t start_off = (size_t)(((uint64_t)chunk_idx * (uint64_t)full_len) / (uint64_t)total_chunks);
+            const size_t end_off   = (size_t)(((uint64_t)(chunk_idx + 1U) * (uint64_t)full_len) / (uint64_t)total_chunks);
+            chunk_len = (end_off > start_off) ? (end_off - start_off) : 0;
 
-        if (chunk_len > 0 && full_buf != nullptr) {
-            const uint8_t *ptr = full_buf + start_off;
+            if (chunk_len > 0 && full_buf != nullptr) {
+                const uint8_t *ptr = full_buf + start_off;
 
-            // 1. 256-bin Pure-Integer Shannon Entropy (per 4-KiB page when >= 4 KiB, else per chunk)
-            if (chunk_len >= 4096U) {
-                for (size_t p_off = 0; p_off < chunk_len; p_off += 4096U) {
-                    const size_t win = (chunk_len - p_off >= 4096U) ? 4096U : (chunk_len - p_off);
-                    if (calc_window_entropy_hundredths(ptr + p_off, win) >= kHighEntropyThresh) {
+                // 1. 256-bin Pure-Integer Shannon Entropy (per 4-KiB page when >= 4 KiB, else per chunk)
+                if (chunk_len >= 4096U) {
+                    for (size_t p_off = 0; p_off < chunk_len; p_off += 4096U) {
+                        const size_t win = (chunk_len - p_off >= 4096U) ? 4096U : (chunk_len - p_off);
+                        if (calc_window_entropy_hundredths(ptr + p_off, win) >= kHighEntropyThresh) {
+                            ++local_high_entropy;
+                        }
+                    }
+                } else if (chunk_len >= 16U) {
+                    if (calc_window_entropy_hundredths(ptr, chunk_len) >= kHighEntropyThresh) {
                         ++local_high_entropy;
                     }
                 }
-            } else if (chunk_len >= 16U) {
-                if (calc_window_entropy_hundredths(ptr, chunk_len) >= kHighEntropyThresh) {
-                    ++local_high_entropy;
+
+                // 2. 64-bit FNV-1a Hash folded to 32-bit commutative XOR digest
+                uint64_t fnv = 14695981039346656037ULL ^ ((uint64_t)chunk_idx * 0x9E3779B97F4A7C15ULL);
+                for (size_t i = 0; i < chunk_len; ++i) {
+                    fnv ^= (uint64_t)ptr[i];
+                    fnv *= 1099511628211ULL;
                 }
+                local_fnv_xor ^= (uint32_t)(fnv ^ (fnv >> 32));
+
+                // 3. Multi-Arch Control-Flow / Branch / Call Opcode Density
+                local_branch_ops += count_chunk_branch_ops(ptr, chunk_len, arch_hint);
+
+                // 4. Executable / Packer / Crypto / Syscall Signature Hits
+                local_sig_hits += count_chunk_signatures(full_buf, full_len, start_off, chunk_len);
             }
-
-            // 2. 64-bit FNV-1a Hash folded to 32-bit commutative XOR digest
-            uint64_t fnv = 14695981039346656037ULL ^ ((uint64_t)chunk_idx * 0x9E3779B97F4A7C15ULL);
-            for (size_t i = 0; i < chunk_len; ++i) {
-                fnv ^= (uint64_t)ptr[i];
-                fnv *= 1099511628211ULL;
-            }
-            local_fnv_xor ^= (uint32_t)(fnv ^ (fnv >> 32));
-
-            // 3. Multi-Arch Control-Flow / Branch / Call Opcode Density
-            local_branch_ops += count_chunk_branch_ops(ptr, chunk_len, arch_hint);
-
-            // 4. Executable / Packer / Crypto / Syscall Signature Hits
-            local_sig_hits += count_chunk_signatures(full_buf, full_len, start_off, chunk_len);
         }
 
         const uint64_t dt = read_rdtsc() - t0;
@@ -769,10 +779,12 @@ bool smp_dispatch_parallel_job(const uint8_t     *data,
         __atomic_store_n(&g_cpus[i].last_cycles, 0ULL, __ATOMIC_RELAXED);
     }
 
-    g_job_data        = data;
-    g_job_len         = len;
-    g_total_chunks    = num_chunks;
-    g_job_arch_hint   = arch_hint;
+    g_job_data          = data;
+    g_job_len           = len;
+    g_total_chunks      = num_chunks;
+    g_job_arch_hint     = arch_hint;
+    g_custom_worker_fn  = nullptr;
+    g_custom_worker_ctx = nullptr;
 
     __atomic_store_n(&g_acc_high_entropy, 0U,   __ATOMIC_RELAXED);
     __atomic_store_n(&g_acc_branch_ops,   0U,   __ATOMIC_RELAXED);
@@ -1107,6 +1119,69 @@ bool smp_run_parallel_bench(smp_sweep_report_t *out_report) {
                                      kBenchChunks,
                                      SMP_ARCH_X86_64,
                                      out_report);
+}
+
+bool smp_run_custom_parallel(smp_chunk_worker_fn fn,
+                             void               *ctx,
+                             uint32_t            num_chunks,
+                             uint64_t           *out_wall_cycles,
+                             uint64_t           *out_agg_core_cycles) {
+    if (!fn || num_chunks == 0U) {
+        return false;
+    }
+    if (!g_smp_initialized) {
+        smp_init();
+    }
+
+    while (__atomic_load_n(&g_active_workers, __ATOMIC_ACQUIRE) != 0U) {
+        __builtin_ia32_pause();
+    }
+
+    for (uint32_t i = 0; i < g_cpu_count; ++i) {
+        __atomic_store_n(&g_cpus[i].last_cycles, 0ULL, __ATOMIC_RELAXED);
+    }
+
+    g_job_data          = nullptr;
+    g_job_len           = 0;
+    g_total_chunks      = num_chunks;
+    g_job_arch_hint     = SMP_ARCH_X86_64;
+    g_custom_worker_fn  = fn;
+    g_custom_worker_ctx = ctx;
+
+    __atomic_store_n(&g_acc_core_cycles, 0ULL, __ATOMIC_RELAXED);
+    __atomic_store_n(&g_epoch_entered,   0U,   __ATOMIC_RELAXED);
+    __atomic_store_n(&g_next_chunk,      0U,   __ATOMIC_RELAXED);
+    __atomic_store_n(&g_chunks_done,     0U,   __ATOMIC_RELAXED);
+
+    __atomic_thread_fence(__ATOMIC_SEQ_CST);
+    const uint64_t wall_t0 = read_rdtsc();
+
+    __atomic_add_fetch(&g_job_epoch, 1U, __ATOMIC_SEQ_CST);
+    execute_epoch_chunks(0U);
+
+    while (__atomic_load_n(&g_chunks_done, __ATOMIC_ACQUIRE) < num_chunks) {
+        __builtin_ia32_pause();
+    }
+
+    __atomic_add_fetch(&g_job_epoch, 1U, __ATOMIC_SEQ_CST);
+    while (__atomic_load_n(&g_active_workers, __ATOMIC_ACQUIRE) != 0U) {
+        __builtin_ia32_pause();
+    }
+
+    g_custom_worker_fn  = nullptr;
+    g_custom_worker_ctx = nullptr;
+
+    uint64_t wall_cycles = read_rdtsc() - wall_t0;
+    if (wall_cycles == 0ULL) {
+        wall_cycles = 1ULL;
+    }
+    if (out_wall_cycles) {
+        *out_wall_cycles = wall_cycles;
+    }
+    if (out_agg_core_cycles) {
+        *out_agg_core_cycles = __atomic_load_n(&g_acc_core_cycles, __ATOMIC_ACQUIRE);
+    }
+    return true;
 }
 
 EXTERN_C_END

@@ -18,6 +18,11 @@
 #include "coverage.h"
 #include "fuzzer.h"
 #include "cpp_rtti_vtable.h"
+#include "scale_index.h"
+#include "unwind_plt.h"
+#include "so_rebuilder.h"
+#include "exec_trace.h"
+#include "angr_engine.h"
 #include "cross_arch.h"
 #include "tarfs.h"
 #include "memory.h"
@@ -25,7 +30,7 @@
 #include "klibc.h"
 
 // ============================================================================
-// NEXUS-RE OS v7.0 SINGULARITY // Multi-Arch & SMP Ring-0/Ring-3 Interactive RE Shell
+// NEXUS-RE OS v8.0 ENTERPRISE // Multi-Arch & SMP Ring-0/Ring-3 Interactive RE Shell
 // ============================================================================
 
 extern "C" void ui_console_clear(void);
@@ -557,7 +562,7 @@ int hex_nibble(char c) {
 int cmd_help(int argc, char **argv) {
     (void)argc; (void)argv;
     kprintf_color(COLOR_NEON_CYAN, ANSI_CYAN,
-                  "=== NEXUS-RE OS v7.0 SINGULARITY // MULTI-ARCH & SMP RING-0/RING-3 RE WORKBENCH ===\n");
+                  "=== NEXUS-RE OS v8.0 ENTERPRISE // MULTI-ARCH & SMP RING-0/RING-3 RE WORKBENCH ===\n");
 
     kprintf_color(COLOR_NEON_GREEN, ANSI_GREEN, "[Core VFS, Multi-Core SMP, Persistent Project DB, Playbooks & HUD Views]\n");
     kprintf("  ls                           List initrd & dynamic TarFS files (samples, plugins, disk)\n");
@@ -569,6 +574,15 @@ int cmd_help(int argc, char **argv) {
     kprintf("  view <disasm|ssa|decomp|stack|bookmarks|cov|hex|toggle>  Cycle Pane 1 (F6), Gutter (F3) or Pane 3 (F4)\n");
     kprintf("  clear                        Clear terminal & HUD console buffer\n");
     kprintf("  poweroff | quit | exit       Clean ACPI shutdown of QEMU VM\n");
+
+    kprintf_color(COLOR_NEON_GREEN, ANSI_GREEN, "[v8.0 ENTERPRISE: SoFixer, Zero-Mock JNI, Multi-Arch Trace, angr SMT & 65K Scale]\n");
+    kprintf("  sofix [status|dump [out.so]] Zero-hook DT_INIT_ARRAY unpack & PT_DYNAMIC -> Elf64_Shdr rebuilder\n");
+    kprintf("  jnirun | jnitrace [m] [arg]  Unidbg Zero-Mock ARM64 JNIEnv + traceCode/traceMem + UC-SMT solver\n");
+    kprintf("  trace [func|filter|save|...] Multi-arch (x86_64/ARM64) instruction, reg-delta & memory R/W tracer\n");
+    kprintf("  angr [explore|solve|save|..] angr SimManager (--find/--avoid) & Claripy BV64/BV8 SMT solver\n");
+    kprintf("  unwind                       Recover stripped -O2 functions (.eh_frame/.pdata) & dynamic @plt stubs\n");
+    kprintf("  scale [status|index|bench|find <sym>|funcs [page]]  128MB 65K O(1) hash & 4-Core SMP indexer\n");
+    kprintf("  wstrings | exports | modgraph  UTF-16LE wide strings + XREFs, PE/ELF exports & .so/.dll tree\n");
 
     kprintf_color(COLOR_NEON_GREEN, ANSI_GREEN, "[v7.0 SINGULARITY: Coverage-Guided Snapshot Fuzzer, C++ RTTI/VTable & Demangler]\n");
     kprintf("  fuzz [corpus|iters [seed]]   In-kernel coverage-guided greybox snapshot fuzzer (default 400 AAAA)\n");
@@ -1723,6 +1737,102 @@ int cmd_step(int argc, char **argv) {
 
 int cmd_trace(int argc, char **argv) {
     if (!require_loaded_target()) return 1;
+
+    // v8.0 Multi-Arch Execution & Memory Dataflow Tracer subcommands:
+    //   trace status | summary
+    //   trace filter <token> [max_rows]
+    //   trace mem [max_rows]
+    //   trace save [disk/exec_trace.log]
+    //   trace func|run|code <sym_or_addr> [arg_or_hex] [max_steps]
+    //   trace <non_decimal_sym_or_addr> [arg_or_hex] [max_steps]
+    const bool is_non_native_exec = (g_target.elf_machine != NEXUS_EM_X86_64) ||
+                                    g_target.is_pie || g_target.is_pe64;
+
+    if (argc >= 2) {
+        const char *sub = argv[1];
+        if (kstrcasecmp(sub, "status") == 0 || kstrcasecmp(sub, "summary") == 0 ||
+            kstrcasecmp(sub, "info") == 0) {
+            trace_print_summary();
+            return 0;
+        }
+        if (kstrcasecmp(sub, "filter") == 0 || kstrcasecmp(sub, "slice") == 0) {
+            const char *tok  = (argc >= 3) ? argv[2] : nullptr;
+            uint32_t    rows = 32U;
+            if (argc >= 4 && is_pure_decimal(argv[3])) {
+                rows = (uint32_t)kstrtoull(argv[3], nullptr, 10);
+            }
+            trace_print_records(rows, tok);
+            return 0;
+        }
+        if (kstrcasecmp(sub, "mem") == 0) {
+            uint32_t rows = 32U;
+            if (argc >= 3 && is_pure_decimal(argv[2])) {
+                rows = (uint32_t)kstrtoull(argv[2], nullptr, 10);
+            }
+            trace_print_records(rows, "mem");
+            return 0;
+        }
+        if (kstrcasecmp(sub, "save") == 0 || kstrcasecmp(sub, "export") == 0 ||
+            kstrcasecmp(sub, "dump") == 0) {
+            const char *out_p = (argc >= 3 && argv[2][0] != '\0') ? argv[2] : "disk/exec_trace.log";
+            if (!trace_save_log(out_p)) {
+                kprintf_color(COLOR_NEON_RED, ANSI_RED,
+                              "[TRACE] Failed to export trace log to '%s'.\n", out_p);
+                return 1;
+            }
+            ui_notify("Execution trace exported to NXFS!");
+            return 0;
+        }
+        if (kstrcasecmp(sub, "func") == 0 || kstrcasecmp(sub, "run") == 0 ||
+            kstrcasecmp(sub, "code") == 0) {
+            const char *fn_tok  = (argc >= 3) ? argv[2] : nullptr;
+            const char *arg_tok = (argc >= 4) ? argv[3] : nullptr;
+            uint32_t    steps   = 256U;
+            if (argc >= 5 && is_pure_decimal(argv[4])) {
+                steps = (uint32_t)kstrtoull(argv[4], nullptr, 10);
+            }
+            exec_trace_stats_t st;
+            if (!trace_run_target(fn_tok, arg_tok, steps, TRACE_FLG_ALL, &st)) {
+                return 1;
+            }
+            trace_print_records(32U, nullptr);
+            ui_notify("Multi-Arch Code + Mem Trace captured");
+            g_ui.dirty = true;
+            return 0;
+        }
+        if (!is_pure_decimal(sub)) {
+            const char *arg_tok = (argc >= 3) ? argv[2] : nullptr;
+            uint32_t    steps   = 256U;
+            if (argc >= 4 && is_pure_decimal(argv[3])) {
+                steps = (uint32_t)kstrtoull(argv[3], nullptr, 10);
+            }
+            exec_trace_stats_t st;
+            if (!trace_run_target(sub, arg_tok, steps, TRACE_FLG_ALL, &st)) {
+                return 1;
+            }
+            trace_print_records(32U, nullptr);
+            ui_notify("Multi-Arch Code + Mem Trace captured");
+            g_ui.dirty = true;
+            return 0;
+        }
+    }
+
+    if (is_non_native_exec) {
+        uint32_t steps = 128U;
+        if (argc >= 2 && is_pure_decimal(argv[1])) {
+            steps = (uint32_t)kstrtoull(argv[1], nullptr, 10);
+        }
+        exec_trace_stats_t st;
+        if (!trace_run_target(nullptr, nullptr, steps, TRACE_FLG_ALL, &st)) {
+            return 1;
+        }
+        trace_print_records(32U, nullptr);
+        ui_notify("Multi-Arch Code + Mem Trace captured");
+        g_ui.dirty = true;
+        return 0;
+    }
+
+    // Legacy Ring-3 hardware single-step trace `trace [N]` for ET_EXEC x86_64 targets
     uint32_t count = 25;
     if (argc >= 2) {
         uint64_t v = kstrtoull(argv[1], nullptr, 10);
@@ -4413,6 +4523,215 @@ int cmd_demangle(int argc, char **argv) {
     return rc;
 }
 
+int cmd_scale(int argc, char **argv) {
+    if (!require_loaded_target()) return 1;
+
+    if (argc < 2 || kstrcasecmp(argv[1], "status") == 0 || kstrcasecmp(argv[1], "info") == 0) {
+        scale_print_status();
+        return 0;
+    }
+    if (kstrcasecmp(argv[1], "index") == 0 || kstrcasecmp(argv[1], "rebuild") == 0) {
+        scale_index_stats_t st;
+        if (!scale_build_smp_index(&st)) {
+            kprintf_color(COLOR_NEON_RED, ANSI_RED, "[SCALE] Parallel SMP index build failed.\n");
+            return 1;
+        }
+        scale_print_status();
+        ui_notify("4-Core SMP Scale Index rebuilt");
+        g_ui.dirty = true;
+        return 0;
+    }
+    if (kstrcasecmp(argv[1], "bench") == 0 || kstrcasecmp(argv[1], "benchmark") == 0) {
+        scale_run_benchmark();
+        ui_notify("O(1) Hash vs O(log N) vs O(N) bench done");
+        return 0;
+    }
+    if (kstrcasecmp(argv[1], "find") == 0) {
+        if (argc < 3 || argv[2][0] == '\0') {
+            kprintf_color(COLOR_NEON_AMBER, ANSI_AMBER, "Usage: scale find <symbol_name>\n");
+            return 1;
+        }
+        uint64_t vaddr  = 0;
+        uint32_t probes = 0;
+        if (scale_find_symbol_o1(argv[2], &vaddr, &probes)) {
+            kprintf_color(COLOR_NEON_GREEN, ANSI_GREEN,
+                          "[SCALE O(1) HIT] '%s' -> 0x%08llx (%u FNV-1a probe%s)\n",
+                          argv[2], (unsigned long long)vaddr, probes, (probes == 1U) ? "" : "s");
+            return 0;
+        }
+        kprintf_color(COLOR_NEON_AMBER, ANSI_AMBER,
+                      "[SCALE O(1) MISS] Symbol '%s' not found (%u probe%s).\n",
+                      argv[2], probes, (probes == 1U) ? "" : "s");
+        return 1;
+    }
+    if (kstrcasecmp(argv[1], "funcs") == 0 || kstrcasecmp(argv[1], "functions") == 0) {
+        int page = 0;
+        if (argc >= 3 && is_pure_decimal(argv[2])) {
+            page = (int)kstrtoull(argv[2], nullptr, 10);
+        }
+        scale_list_functions_page(page, 20);
+        return 0;
+    }
+
+    kprintf_color(COLOR_NEON_AMBER, ANSI_AMBER,
+                  "Usage: scale [status | index | bench | find <sym> | funcs [page]]\n");
+    return 1;
+}
+
+int cmd_unwind(int argc, char **argv) {
+    if (!require_loaded_target()) return 1;
+    if (argc >= 2 && (kstrcasecmp(argv[1], "scan") == 0 || kstrcasecmp(argv[1], "rebuild") == 0)) {
+        unwind_recover_all(nullptr);
+    }
+    unwind_print_report();
+    ui_notify("DWARF CFI / .pdata & @plt recovery report");
+    g_ui.dirty = true;
+    return 0;
+}
+
+int cmd_sofix(int argc, char **argv) {
+    if (!require_loaded_target()) return 1;
+
+    if (argc < 2 || kstrcasecmp(argv[1], "status") == 0 || kstrcasecmp(argv[1], "inspect") == 0) {
+        sofix_print_status();
+        return 0;
+    }
+    if (kstrcasecmp(argv[1], "dump") == 0 || kstrcasecmp(argv[1], "rebuild") == 0 ||
+        kstrcasecmp(argv[1], "fix") == 0) {
+        const char *out_path    = (argc >= 3 && argv[2][0] != '\0') ? argv[2] : "disk/repaired_sofix.so";
+        bool        auto_reload = true;
+        if (argc >= 4 && (kstrcasecmp(argv[3], "noreload") == 0 || kstrcmp(argv[3], "0") == 0)) {
+            auto_reload = false;
+        }
+        sofix_report_t rep;
+        if (!sofix_unpack_and_rebuild(out_path, auto_reload, &rep)) {
+            kprintf_color(COLOR_NEON_RED, ANSI_RED,
+                          "[SOFIX] Failed to unpack/rebuild target into '%s'.\n", out_path);
+            return 1;
+        }
+        if (auto_reload) {
+            til_apply_auto(false);
+            re_cpp_analyze_rtti_vtables(true);
+        }
+        ui_notify("SoFixer rebuilt ELF64 Section Headers!");
+        g_ui.dirty = true;
+        return 0;
+    }
+
+    kprintf_color(COLOR_NEON_AMBER, ANSI_AMBER,
+                  "Usage: sofix [status | dump [out_path.so] [noreload]]\n");
+    return 1;
+}
+
+int cmd_angr(int argc, char **argv) {
+    if (!require_loaded_target()) return 1;
+
+    if (argc < 2) {
+        angr_report_t rep;
+        if (!angr_explore(nullptr, nullptr, nullptr, &rep)) {
+            return 1;
+        }
+        ui_notify(rep.sat ? "angr SimManager: SAT witness found!" : "angr SimManager finished");
+        g_ui.dirty = true;
+        return rep.sat ? 0 : 1;
+    }
+
+    const char *sub = argv[1];
+    if (kstrcasecmp(sub, "status") == 0 || kstrcasecmp(sub, "state") == 0 ||
+        kstrcasecmp(sub, "info") == 0) {
+        angr_print_status();
+        return 0;
+    }
+
+    if (kstrcasecmp(sub, "save") == 0 || kstrcasecmp(sub, "export") == 0) {
+        const char *out_p = (argc >= 3 && argv[2][0] != '\0') ? argv[2] : "disk/angr_model.json";
+        if (!angr_save_model(out_p)) {
+            kprintf_color(COLOR_NEON_RED, ANSI_RED,
+                          "[angr] Failed to export solver model to '%s'.\n", out_p);
+            return 1;
+        }
+        ui_notify("angr Claripy SMT model saved to NXFS!");
+        return 0;
+    }
+
+    if (kstrcasecmp(sub, "explore") == 0) {
+        const char *start_tok = nullptr;
+        const char *find_tok  = nullptr;
+        const char *avoid_tok = nullptr;
+        for (int i = 2; i < argc; ++i) {
+            if ((kstrcasecmp(argv[i], "--find") == 0 || kstrcasecmp(argv[i], "-f") == 0 ||
+                 kstrcasecmp(argv[i], "find") == 0) && (i + 1) < argc) {
+                find_tok = argv[++i];
+            } else if ((kstrcasecmp(argv[i], "--avoid") == 0 || kstrcasecmp(argv[i], "-a") == 0 ||
+                        kstrcasecmp(argv[i], "avoid") == 0) && (i + 1) < argc) {
+                avoid_tok = argv[++i];
+            } else if (!start_tok) {
+                start_tok = argv[i];
+            } else if (!find_tok) {
+                find_tok = argv[i];
+            } else if (!avoid_tok) {
+                avoid_tok = argv[i];
+            }
+        }
+        angr_report_t rep;
+        if (!angr_explore(start_tok, find_tok, avoid_tok, &rep)) {
+            return 1;
+        }
+        ui_notify(rep.sat ? "angr SimManager: SAT witness solved!" : "angr explore finished");
+        g_ui.dirty = true;
+        return rep.sat ? 0 : 1;
+    }
+
+    if (kstrcasecmp(sub, "solve") == 0 || kstrcasecmp(sub, "invert") == 0) {
+        const char *fn_tok   = nullptr;
+        bool        has_ret  = false;
+        uint64_t    goal_ret = 0;
+        for (int i = 2; i < argc; ++i) {
+            if ((kstrcasecmp(argv[i], "--ret") == 0 || kstrcasecmp(argv[i], "--target") == 0 ||
+                 kstrcasecmp(argv[i], "ret") == 0) && (i + 1) < argc) {
+                const char *val_s = argv[++i];
+                int base = (val_s[0] == '0' && (val_s[1] == 'x' || val_s[1] == 'X')) ? 16 : 0;
+                goal_ret = kstrtoull(val_s, nullptr, base);
+                has_ret  = true;
+            } else if (!fn_tok) {
+                fn_tok = argv[i];
+            } else if (!has_ret) {
+                const char *val_s = argv[i];
+                int base = (val_s[0] == '0' && (val_s[1] == 'x' || val_s[1] == 'X')) ? 16 : 0;
+                goal_ret = kstrtoull(val_s, nullptr, base);
+                has_ret  = true;
+            }
+        }
+        angr_report_t rep;
+        if (!angr_solve_function(fn_tok, has_ret, goal_ret, &rep)) {
+            return 1;
+        }
+        ui_notify(rep.sat ? "angr Claripy BV64 SMT: SAT [VERIFIED]!" : "angr solve finished");
+        g_ui.dirty = true;
+        return rep.sat ? 0 : 1;
+    }
+
+    // Shorthand: `angr <func_or_sym> [--ret <hex> | <hex>]`
+    bool     has_ret  = false;
+    uint64_t goal_ret = 0;
+    if (argc >= 3) {
+        const char *val_s = argv[2];
+        if ((kstrcasecmp(val_s, "--ret") == 0 || kstrcasecmp(val_s, "--target") == 0) && argc >= 4) {
+            val_s = argv[3];
+        }
+        int base = (val_s[0] == '0' && (val_s[1] == 'x' || val_s[1] == 'X')) ? 16 : 0;
+        goal_ret = kstrtoull(val_s, nullptr, base);
+        has_ret  = true;
+    }
+    angr_report_t rep;
+    if (!angr_solve_function(sub, has_ret, goal_ret, &rep)) {
+        return 1;
+    }
+    ui_notify(rep.sat ? "angr Claripy BV64 SMT: SAT [VERIFIED]!" : "angr solve finished");
+    g_ui.dirty = true;
+    return rep.sat ? 0 : 1;
+}
+
 int execute_single_command(char *subline) {
     char *argv[SHELL_MAX_ARGS];
     int argc = ktokenize(subline, argv, SHELL_MAX_ARGS);
@@ -4425,7 +4744,7 @@ int execute_single_command(char *subline) {
     if (kstrcasecmp(c, "help") == 0 || kstrcmp(c, "?") == 0)     return cmd_help(argc, argv);
     if (kstrcasecmp(c, "ls") == 0 || kstrcasecmp(c, "dir") == 0) return cmd_ls(argc, argv);
     if (kstrcasecmp(c, "cat") == 0)                              return cmd_cat(argc, argv);
-    if (kstrcasecmp(c, "open") == 0)                             return cmd_open(argc, argv);
+    if (kstrcasecmp(c, "open") == 0 || kstrcasecmp(c, "load") == 0) return cmd_open(argc, argv);
     if (kstrcasecmp(c, "info") == 0)                             return cmd_info(argc, argv);
     if (kstrcasecmp(c, "imports") == 0 || kstrcasecmp(c, "iat") == 0 ||
         kstrcasecmp(c, "imp") == 0)                              return cmd_imports(argc, argv);
@@ -4446,6 +4765,11 @@ int execute_single_command(char *subline) {
     if (kstrcasecmp(c, "rtti") == 0 || kstrcasecmp(c, "vtable") == 0 ||
         kstrcasecmp(c, "vtables") == 0)                          return cmd_rtti(argc, argv);
     if (kstrcasecmp(c, "demangle") == 0 || kstrcasecmp(c, "cxxfilt") == 0) return cmd_demangle(argc, argv);
+    if (kstrcasecmp(c, "scale") == 0)                            return cmd_scale(argc, argv);
+    if (kstrcasecmp(c, "unwind") == 0 || kstrcasecmp(c, "ehframe") == 0) return cmd_unwind(argc, argv);
+    if (kstrcasecmp(c, "sofix") == 0 || kstrcasecmp(c, "sodump") == 0)   return cmd_sofix(argc, argv);
+    if (kstrcasecmp(c, "angr") == 0 || kstrcasecmp(c, "claripy") == 0)   return cmd_angr(argc, argv);
+    if (kstrcasecmp(c, "utrace") == 0 || kstrcasecmp(c, "mtrace") == 0)  return cmd_trace(argc, argv);
     if (kstrcasecmp(c, "view") == 0)                             return cmd_view(argc, argv);
     if (kstrcasecmp(c, "px") == 0 || kstrcasecmp(c, "hex") == 0)       return cmd_hex(argc, argv);
     if (kstrcasecmp(c, "xref") == 0 || kstrcasecmp(c, "xrefs") == 0)   return cmd_xref(argc, argv);
@@ -4565,8 +4889,8 @@ void shell_init(void) {
     g_history_head  = 0;
 
     kprintf_color(COLOR_NEON_CYAN, ANSI_CYAN,
-                  "[SHELL] NEXUS-RE v7.0 SINGULARITY online (Fuzzer + C++ RTTI/VTable + OLLVM/MBA + Sync + SSA + SMT + SARIF). Type 'help' or F1..F9.\n");
-    ui_notify("NEXUS-RE v7.0 SINGULARITY Ready");
+                  "[SHELL] NEXUS-RE v8.0 ENTERPRISE online (SoFixer + Zero-Mock JNI + 65K O(1) Scale + Fuzzer + SSA + SMT + SARIF). Type 'help' or F1..F9.\n");
+    ui_notify("NEXUS-RE v8.0 ENTERPRISE Ready");
 }
 
 int shell_execute_line(const char *cmdline) {

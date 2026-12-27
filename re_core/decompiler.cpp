@@ -1,4 +1,5 @@
 #include "re_core.h"
+#include "scale_index.h"
 #include "project_db.h"
 #include "cross_arch.h"
 #include "klibc.h"
@@ -2826,6 +2827,26 @@ int re_decompile_function(uint64_t func_or_cursor_addr,
         }
     }
 
+    // v8.0 Enterprise: O(log N) interval lookup across up to 32,768 stripped .eh_frame/.pdata functions!
+    if (func_start == 0) {
+        scale_func_entry_t sfn;
+        if (scale_function_at_ologn(query_addr, &sfn)) {
+            func_start = sfn.start_addr;
+            func_end   = sfn.end_addr;
+            copy_trunc(func_name, sizeof(func_name), sfn.name);
+        }
+    }
+
+    // Check 16-slot LRU Pseudo-C cache when function has no live binary patches
+    if (func_start != 0 && g_target.patch_count == 0 && max_lines >= DECOMP_MAX_LINES) {
+        int cached_cnt = 0;
+        if (scale_decomp_cache_lookup(func_start, out_lines, max_lines,
+                                      &cached_cnt, out_signature, sig_size) &&
+            cached_cnt > 0) {
+            return cached_cnt;
+        }
+    }
+
     // Nearest preceding symbol in same executable section if not in g_target.functions
     if (func_start == 0) {
         const re_section_t *qsec = re_section_for_vaddr(query_addr);
@@ -4063,6 +4084,11 @@ int re_decompile_function(uint64_t func_or_cursor_addr,
         end_ln->addr  = 0;
         end_ln->color = COLOR_FG_PRIMARY;
         copy_trunc(end_ln->text, sizeof(end_ln->text), "}");
+    }
+
+    if (func_start != 0 && g_target.patch_count == 0 && em.count > 0) {
+        scale_decomp_cache_store(func_start, out_lines, em.count,
+                                 out_signature ? out_signature : "");
     }
 
     return em.count;

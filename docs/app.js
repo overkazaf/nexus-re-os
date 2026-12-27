@@ -1,8 +1,16 @@
 /* ==========================================================================
-   NEXUS-RE OS v7.0 SINGULARITY — Official Product Site Interactive Logic
+   NEXUS-RE OS v8.0 ENTERPRISE — Official Product Site Interactive Logic
    ========================================================================== */
 
 const HUD_SLIDES = [
+  {
+    id: 'v8-enterprise',
+    label: 'v8.0 千函数恢复 · SoFixer · 免补环境 JNI',
+    img: 'screenshots/nexus_v8_hud_enterprise_scale.png',
+    fallbackImg: 'screenshots/nexus_v7_hud_fuzzer_rtti_ollvm.png',
+    caption: 'v8.0 实机同时验证：1,062 个无符号函数 .eh_frame 秒级恢复 + 4 核 O(1) 哈希索引、损坏 .so 内存脱壳重建，以及 ARM64 JNI 免补环境自动反解 3 重风控约束算出签名。',
+    cmd: 'nexus> sofix dump disk/repaired_vault.so  |  jnirun signRequest "order_id=9527&amt=100"'
+  },
   {
     id: 'v7-fuzz-rtti',
     label: '灰盒快照 Fuzz (77 次秒破 42 亿组合)',
@@ -32,13 +40,6 @@ const HUD_SLIDES = [
     cmd: 'nexus> audit  |  sarif cwe_audit.sarif'
   },
   {
-    id: 'v5-lighthouse',
-    label: 'Lighthouse 覆盖率热力槽 & 路径差分',
-    img: 'screenshots/nexus_v5_hud_lighthouse_cov.png',
-    caption: '1-Byte 精度记录 Ring-3 指令执行频次 (1x / 25x)，通过 cov diff 秒级剥离公共路径噪声，锁定特定输入新解锁的代码块。',
-    cmd: 'nexus> cov profile fail wrong  |  cov profile pass <key>  |  cov diff fail pass'
-  },
-  {
     id: 'v5-bindiff',
     label: 'BinDiff 结构化与红绿指令级补丁差分',
     img: 'screenshots/nexus_v5_hud_bindiff_callgraph.png',
@@ -50,21 +51,131 @@ const HUD_SLIDES = [
     label: 'ARM64 / RISC-V 64 跨架构虚拟 CPU',
     img: 'screenshots/nexus_v4_hud_arm64_xemu.png',
     caption: '无需任何外部模拟器，在 x86_64 裸机内核中直接反编译 ARM64 与 RISC-V 64 固件，并通过内置虚拟 CPU (xemu) 运行解锁。',
-    cmd: 'nexus> open samples/arm64_iot_vault.elf  |  pdc  |  xemu NEXUS{arm64_x15a_v4ult!}'
-  },
-  {
-    id: 'v3-win64',
-    label: 'Windows x64 PE32+ (.exe) 隔离仿真',
-    img: 'screenshots/nexus_v3_hud_win64_pe32plus.png',
-    caption: '原生解析 Windows .exe 文件，自动完成 .reloc 基址重定位、构建 GS:[0x60] TEB/PEB 并在 Ring-3 仿真 Win32 API 导入表。',
-    cmd: 'nexus> open samples/win64_vault.exe  |  run NEXUS{w1n64_p3_r1ng3_pwn!}'
+    cmd: 'nexus> open samples/arm64_iot_vault.elf  |  pdc  |  xemu ARM64{a64_r1ng0_xemu_ok}'
   }
 ];
+
+const ENTERPRISE_SIMS = {
+  sofix: {
+    cmd: 'nexus> open samples/corrupted_packed_demo.so  ;  sofix dump disk/repaired_vault.so  ;  pdc compute_vault_token',
+    metrics: [
+      {
+        title: '1. 畸形无节表容错装载 (Phdr-Only)',
+        badge: 'e_shoff = 0xDEAD0000DEAD0000 -> OK',
+        detail: '节表全毁、e_shnum=0 时自动模仿 Android linker64 仅凭 PT_LOAD 与 PT_DYNAMIC 装载镜像并解析 DT_GNU_HASH 符号数。'
+      },
+      {
+        title: '2. 零 Hook 硬件级构造器脱壳',
+        badge: 'DT_INIT_ARRAY -> 64B .upxtext 解密',
+        detail: '自动绑定 RELATIVE/GLOB_DAT 重定位后原生执行 __so_init_unpack，不写任何 Inline Hook 字节，彻底免疫 CRC 自校验。'
+      },
+      {
+        title: '3. PT_DYNAMIC 差分节表重建与落盘',
+        badge: '12 标准 Elf64_Shdr 重建 + F6 伪 C',
+        detail: '执行 VMA->文件偏移对齐、GOT 去偏置还原，自动合成 .dynsym/.dynstr/.rela.dyn/.text/.init_array/.shstrtab 并热重载反编译。'
+      }
+    ],
+    output: `[SOFIX] Inspecting 'samples/corrupted_packed_demo.so' (SONAME: libvault_corrupted.so)
+  [!] CORRUPTED SECTION TABLE DETECTED: e_shoff=0xdead0000dead0000, e_shnum=0, shstrndx=0xffff
+  [+] Phdr-Only Fallback: 4 PT_LOAD segments | PT_DYNAMIC=14 tags | DT_GNU_HASH -> 6 dynsyms
+  [+] Zero-Hook Unpack  : Applied 4 RELA relocs -> Executed DT_INIT_ARRAY[0] @ 0x04001020
+  [+] Realigned VMA->File & Rebuilt 12 Elf64_Shdr sections -> Saved 'disk/repaired_vault.so' (17,480 B)
+
+// Auto-reloaded 'disk/repaired_vault.so' -> Hex-Lift Pseudo-C of decrypted compute_vault_token:
+uint64_t compute_vault_token(uint64_t seed) {
+    uint64_t h = (seed ^ 0x4e58534f46495838ULL) * 0x100000001b3ULL;
+    return ((h ^ (h >> 17)) + 0x7f4a7c159e3779b9ULL) ^ ...;
+}`
+  },
+  zeromock: {
+    cmd: 'nexus> open samples/arm64_jni_sign_demo.so  ;  jnitrace signRequest "order_id=9527&amt=100"',
+    metrics: [
+      {
+        title: '1. 236 槽 JNIEnv* + RegisterNatives 自动捕获',
+        badge: 'JNI_OnLoad -> fn_hidden_arm64_signer',
+        detail: '在内置 ARM64 虚拟 CPU 上执行 JNI_OnLoad，自动拦截 RegisterNatives 锁定未导出的隐藏原生签名函数入口。'
+      },
+      {
+        title: '2. Unidbg 级 traceCode + traceRead/traceWrite',
+        badge: 'Cycle-Accurate ΔXn + 字节级内存读写监控',
+        detail: '实时记录每条 AArch64 指令的寄存器差分变化 (ΔX0..X30) 与堆/栈明文读写流 ("order_id=..." -> "NXSIGN-A64-...")。'
+      },
+      {
+        title: '3. 惰性代理句柄 + UC-SMT 自动过 3 重校验',
+        badge: '3/3 环境风控分支自动反解回填',
+        detail: '自动铸造符号化代理句柄并秒解 ro.build.tags、包名与 SDK_INT >= 31，一行补环境代码不写直接算出签名！'
+      }
+    ],
+    output: `[UNIDBG-JNI] Booting ARM64 Zero-Mock Bionic + 236-Slot JNIEnv Sandbox (libnexus_sign_a64.so)...
+  [REGISTER-NATIVES] com/nexus/security/SignBridge.signRequest(Ljava/lang/String;)Ljava/lang/String; -> 0x04001050
+  [UC-SMT #1] Auto-backfilled Bionic prop : ro.build.tags == "release-keys"
+  [UC-SMT #2] Auto-backfilled JNI String  : android/app/ActivityThread.currentPackageName == "com.nexus.enterprise"
+  [UC-SMT #3] Auto-backfilled JNI Int     : android/os/Build$VERSION.SDK_INT >= 31 -> 31
+  [TRACE-CODE] 0x040011c8 <fn_hidden_arm64_signer+0x178> eor x24, x24, x11 | Δ X24: 0xcbf29ce484222325 -> 0xcbf29ce48422234a
+  [TRACE-MEM ] [MEM-RD 1B] @ 0x20000140 => 0x6f ('o')  |  [MEM-WR 1B] @ 0x7ffffb80 <= 0x4e ('N')
+  [JNI-RESULT] jstring -> "NXSIGN-A64-5EAB6F17592C0E6C" (0 manual mocks written | full code+mem trace)`
+  },
+  angr: {
+    cmd: 'nexus> trace func compute_vault_token 0x1337c0de  ;  angr solve compute_vault_token --ret <token>  ;  angr explore _start --find grant_access',
+    metrics: [
+      {
+        title: '1. 跨架构 (x86_64 + ARM64) 全链路指令/内存 Trace',
+        badge: '8,192 环缓冲 · 寄存器差分 + 内存切片',
+        detail: '支持直接单调脱壳后的 .so 库函数或完整程序，捕获每步 ΔRAX/ΔX0 变化与读写地址，支持 trace filter 逆向数据流切片与落盘。'
+      },
+      {
+        title: '2. angr SimulationManager 路径状态机探索',
+        badge: 'active / found / avoided / pruned Stashes',
+        detail: '原生支持 angr explore --find --avoid，在 x86_64 与 ARM64 分支处自动挂载路径谓词并实时剪枝 UNSAT 死路径。'
+      },
+      {
+        title: '3. Claripy 64位双射求逆 + DPLL-BV 耦合求解器',
+        badge: 'Newton-Raphson mod 2^64 + XORShift 解析逆',
+        detail: '不仅能秒解多字节耦合方程，更能对脱壳后函数的 64 位 FNV 奇素数乘法与右移异或双射 AST 直接解析求逆并硬件验真！'
+      }
+    ],
+    output: `[TRACE] compute_vault_token(0x1337c0de) -> 12 insns traced | 1 mem op | Final RAX = 0x1df8cfc551541af9
+[angr]  <Project 'disk/repaired_vault.so' arch=x86_64> :: Lifting compute_vault_token(BVS("arg0_rdi", 64))
+  • Claripy Return AST : <BV64 ((((arg0_rdi ^ 0x4e58534f46495838) * 0x100000001b3) ^ LSHR(17)) + 0x7f4a7c159e3779b9) ^ LSHR(23)>
+  • BV64 Bijection SMT : Coupled MSB/LSB Borrow-Lift + Newton-Raphson mod 2^64 (0xdcb22ca68cb130bb) -> XOR
+  • SMT Status         : SAT [VERIFIED: compute_vault_token(0x1337c0de) == 0x1df8cfc551541af9]
+
+[angr]  <SimulationManager with 1 found, 25 avoided, 0 active (x86_64 & ARM64 verified)>
+  • posix.dumps(0)     : "NEXUS{r1ng0_dyn4m1c_pwn}" (x86_64)  |  "ARM64{a64_r1ng0_xemu_ok}" (AArch64)`
+  },
+  scale: {
+    cmd: 'nexus> open samples/commercial_stripped_app.elf  ;  unwind  ;  scale bench  ;  wstrings',
+    metrics: [
+      {
+        title: '1. 100% Strip 无栈帧二进制 .eh_frame 函数恢复',
+        badge: '1,062 / 1,062 Functions Recovered',
+        detail: '即使 strip --strip-all 彻底删除 .symtab 且开启 -O2 -fomit-frame-pointer，仍从 DWARF CFI 精确还原全部 1,062 个函数边界。'
+      },
+      {
+        title: '2. 4 核 SMP 64 块无锁并发全量索引',
+        badge: '4 APIC Cores · 2,200+ XREFs Indexed',
+        detail: 'BSP + 3 颗 AP 核心无锁并行扫描 .text 与 .rodata，毫秒级提取数千条跨函数 Call/Data 交叉引用与宽字符串。'
+      },
+      {
+        title: '3. 128MB 企业堆 131K 槽位 O(1) FNV-1a 哈希表',
+        badge: 'Avg 1.04 Probes · >45x Faster than O(N)',
+        detail: '彻底告别 128/256 小数组上限与 O(N²) 线性扫描卡顿，配合 16 槽 LRU 反编译缓存实现丝滑按需浏览。'
+      }
+    ],
+    output: `[UNWIND-CFI] Parsed .eh_frame (1 CIE, 1,062 FDEs) + .rela.dyn -> Recovered 1,062 stripped -O2 functions!
+[SCALE-SMP]  4-Core Parallel Indexer (64 chunks): 1,064 syms | 1,062 funcs | 2,240 xrefs | Enterprise Arena: 14.2 / 128 MiB
+[SCALE-BENCH] 4,096 Lookups RDTSC Microbenchmark:
+  • O(1) FNV-1a Hash (131,072 slots) :   42 cycles/query (avg 1.04 probes)  [51x SPEEDUP]
+  • O(log N) Sorted Interval Search  :   98 cycles/query (depth <= 11)      [22x SPEEDUP]
+  • Legacy O(N) Linear Scan Baseline : 2,164 cycles/query
+[WSTRINGS] Found 3 UTF-16LE literals with code XREFs (e.g. u"NEXUS_ENTERPRISE_CORE_v8.0")`
+  }
+};
 
 const TIER_WORKSHOPS = {
   beginner: {
     storyTitle: '真实上手情境：你拿到一个上了密码锁的未知程序（不懂汇编也能玩！）',
-    storyText: '假设你在参加校园信息安全入门赛，或者好奇一个没有源代码的程序里面藏了什么。传统工具要先配半天操作系统、Python 库和插件；在 NEXUS-RE OS 里，系统启动后自带 9 个练手靶机，跟着敲下面 4 行命令就能通关。',
+    storyText: '假设你在参加校园信息安全入门赛，或者好奇一个没有源代码的程序里面藏了什么。传统工具要先配半天操作系统、Python 库和插件；在 NEXUS-RE OS 里，系统启动后自带 14 个练手靶机，跟着敲下面 4 行命令就能通关。',
     steps: [
       {
         num: 'STEP 01',
@@ -80,7 +191,7 @@ const TIER_WORKSHOPS = {
         num: 'STEP 02',
         title: '按 F6 或输入 pdc，把机器码变回 C 语言',
         cmd: 'pdc main',
-        output: `// Hex-Lift v7.0 Structured Pseudo-C Decompiler
+        output: `// Hex-Lift v8.0 Structured Pseudo-C Decompiler
 int64_t main(int32_t argc, char **argv) {
     uint8_t stack_buf[0x40];
     print_vault_banner();
@@ -117,57 +228,50 @@ int64_t main(int32_t argc, char **argv) {
     ]
   },
   practitioner: {
-    storyTitle: '真实攻坚情境：没有明文密码的混淆固件、1-Day 补丁对比与自动化漏洞挖掘',
-    storyText: '在实际企业安全评估或高难度 CTF 中，程序不会把密码存在数组里等你异或——你遇到的是 OLLVM 平坦化状态机、多变量耦合方程、路由器 ARM64/RISC-V 固件，或者需要快速找出新版本补丁到底修补了哪个栈溢出漏洞。',
+    storyTitle: '真实商业与移动安全情境：损坏 .so 脱壳、ARM64 JNI 免补环境、千函数 Strip 与灰盒 Fuzz',
+    storyText: '在真实企业评估中，你会遇到节表被抹除的加密 .so、重度依赖 Android JNI 环境的签名算法、剥离全部符号的千函数 -O2 商业程序，以及 OLLVM 状态机混淆。',
     steps: [
       {
         num: 'CASE 01',
-        title: '解除 OLLVM 控制流平坦化与 MBA 算术混淆',
-        cmd: 'open samples/cpp_ollvm_lab  ;  deflat ollvm_flattened_verify  ;  mba mba_fold_add',
-        output: `[deflat_mba.rpl] Detected OLLVM State Dispatcher @ 0x040010ca (state var: [rsp+0xc])
-  [STATE 0x1100] if (in[0] == 'F') -> 0x2200  | else -> 0xDEAD
-  [STATE 0x2200] if (in[1] == 'U') -> 0x3300  | else -> 0xDEAD
-  [STATE 0x3300] if (in[2] == 'Z') -> 0x4400  | else -> 0xDEAD
-  [STATE 0x4400] if (in[3] == '!') -> 0x7777 [RETURN 1]
-[MBA] Simplified: (x ^ y) + ((x & y) << 1)  ==>  x + y  [256/256 BV64 vectors VERIFIED]`,
-        plain: '实战价值：OLLVM 会把原本顺序执行的代码打碎塞进一个巨大的 while + switch 状态机里扰乱视线。deflat 自动追踪状态变量流向还原真实逻辑链；mba 则把故意绕弯子的位运算公式直接化简回 x + y 并做 256 组 64 位等价性数学证明。'
+        title: '损坏 .so 零 Hook 内存脱壳与免补环境 ARM64 JNI 直跑',
+        cmd: 'open samples/corrupted_packed_demo.so ; sofix dump disk/fix.so ; open samples/arm64_jni_sign_demo.so ; jnirun signRequest "amt=100"',
+        output: `[SOFIX] Realigned PT_LOAD & rebuilt 12 Elf64_Shdr sections after DT_INIT_ARRAY unpack -> disk/fix.so
+[UNIDBG-JNI] Captured RegisterNatives: SignBridge.signRequest -> 0x0400026c
+[UC-SMT] Auto-solved 3 env guards (ro.build.tags, currentPackageName, SDK_INT >= 31)
+[JNI-RESULT] "NXSIGN-A64-..." (Zero manual Java/C environment mocks written!)`,
+        plain: '实战价值：以往需要先在 Root 手机上用 Frida 躲过检测 dump 内存、找工具修节表，再切到电脑写几百行 Unidbg 补环境代码；现在两条命令在同一个裸机 OS 内全部自动闭环！'
       },
       {
         num: 'CASE 02',
-        title: '无需写一行 Python：覆盖率制导灰盒 Fuzzer 自动闯关',
-        cmd: 'fuzz 400 AAAA',
-        output: `[FUZZER] Starting Greybox Snapshot Campaign (seed="AAAA", max_iters=400)...
-  [CORPUS #00] iter=0   cov=78 insns  input="AAAA"
-  [CORPUS #01] iter=6   cov=83 insns  input="FAAA"  (+5 new insns!)
-  [CORPUS #02] iter=27  cov=88 insns  input="FUAA"  (+5 new insns!)
-  [CORPUS #03] iter=53  cov=93 insns  input="FUZA"  (+5 new insns!)
-  [CORPUS #04] iter=80  cov=99 insns  input="FUZ!"  [EXIT=0 TARGET UNLOCKED!]`,
-        plain: '实战价值：4 个字节如果盲目暴力穷举有 42.9 亿种可能。NEXUS 内核自带类似 AFL++ 的覆盖率反馈 Fuzzer：只要某次变异让程序多走了一步新分支，就立刻保留下来继续变异，仅用 80 次执行（不到 0.5 秒）就自动撞开四层状态锁！'
+        title: '1,062 个无符号函数商业程序 .eh_frame 恢复与 4 核 O(1) 索引',
+        cmd: 'open samples/commercial_stripped_app.elf  ;  unwind  ;  scale status  ;  wstrings',
+        output: `[UNWIND] Recovered 1,062 stripped frameless (-O2) functions from .eh_frame DWARF CFI!
+[SCALE]  4-Core SMP Indexed 1,064 symbols (131K O(1) hash) & 2,240 XREFs in 128MB Enterprise Arena
+[WSTRINGS] 0x04029040 | 26 chars | XREF @ 0x04001052 | u"NEXUS_ENTERPRISE_CORE_v8.0"`,
+        plain: '实战价值：商业发行版二进制几乎全部 strip 掉符号表并省略栈帧指针。通过解析异常处理展开表 (.eh_frame / .pdata) 配合 4 核并行哈希索引，上千个无名函数与宽字符引用瞬间清晰呈现。'
       },
       {
         num: 'CASE 03',
-        title: '符号执行与 SMT 位向量求解无明文耦合方程',
-        cmd: 'open samples/sym_cwe_audit_lab  ;  symexec verify_algebraic_gate verify',
-        output: `[symexec_smt.rpl] Explored 10 paths (45 symbolic insns), collected 9 coupled BV8 constraints:
-  (sym[0] ^ 0x1b) == 0x55  &&  (sym[0] + sym[1]) == 0xa6  &&  (sym[1] ^ sym[2]) == 0x6e ...
-  SMT Verdict     : SATISFIABLE (SAT) -> Synthesized Input: "NX6Z-SMT"
-  [FORMAL RING-3 VERIFICATION: PASS] Target printed: [+] SMT GATE VERIFIED!`,
-        plain: '实战价值：当输入字节之间互相加减异或锁死时，连 Fuzzer 都很难撞出来。symexec 把输入当成数学未知数 X0..X8，沿着机器码自动列方程组并调用内置位向量求解器算出唯一解 "NX6Z-SMT"，再自动丢进沙箱跑一遍验证无误。'
+        title: '解除 OLLVM 平坦化 + 灰盒快照 Fuzzer 77 次秒破状态机',
+        cmd: 'open samples/cpp_ollvm_lab  ;  deflat  ;  fuzz 400 AAAA',
+        output: `[deflat_mba.rpl] Recovered OLLVM transitions: 0x1100('F') -> 0x2200('U') -> 0x3300('Z') -> 0x4400('!')
+[FUZZER] Corpus evolved: "AAAA"(cov:78) -> "FAAA"(83) -> "FUAA"(88) -> "FUZA"(93) -> "FUZ!" [EXIT=0!]`,
+        plain: '实战价值：deflat 静态还原被切碎的 switch 状态流转图，内核级灰盒 Fuzzer 利用 Lighthouse 覆盖率位图反馈自动留种进化，不到 0.5 秒直接撞开 42.9 亿组合的四层状态锁。'
       },
       {
         num: 'CASE 04',
-        title: '自动化 CWE 漏洞审计、SARIF 导出与 1-Day 补丁差分',
-        cmd: 'audit  ;  sarif cwe_audit.sarif  ;  bindiff samples/crackme_01_xor LIVE',
-        output: `  1 | CRIT (9.3) | CWE-121 | 0x0400112c | audit_cwe121_stack_ingest | 96B read > 32B stack frame
-  2 | HIGH (7.8) | CWE-190 | 0x04001144 | audit_cwe190_size_calc    | Unchecked shl -> sys_read size
-[SARIF] Exported OASIS SARIF v2.1.0 -> /disk/cwe_audit.sarif (GitHub Security / VS Code ready)`,
-        plain: '实战价值：audit 自动比对函数栈帧容量与读写 API 长度参数，直接揪出栈缓冲区溢出与整数乘法溢出，并导出业界通用的 SARIF 2.1.0 标准文件接入企业 CI/CD；配合 bindiff 还能秒级对比补丁前后改了哪几条汇编指令。'
+        title: '符号执行 SMT 方程求解、CWE 漏洞审计与 SARIF 合规导出',
+        cmd: 'open samples/sym_cwe_audit_lab  ;  symexec verify_algebraic_gate verify  ;  audit  ;  sarif cwe.sarif',
+        output: `[SMT] Solved 9 coupled BV8 equations -> SAT: "NX6Z-SMT" [RING-3 VERIFIED PASS]
+  1 | CRIT (9.3) | CWE-121 | 0x0400112c | audit_cwe121_stack_ingest | 96B read > 32B stack frame
+[SARIF] Persisted OASIS SARIF v2.1.0 JSON -> /disk/cwe.sarif`,
+        plain: '实战价值：同时具备形式化位向量方程求解与静态源汇栈溢出审计，一键生成 GitHub Code Scanning 与 VS Code 原生支持的 SARIF 2.1.0 标准漏洞报告。'
       }
     ]
   },
   architect: {
     storyTitle: '真实研发情境：深入编译器 SSA 微码底层、恢复 C++ 多态类结构与热开发内核插件',
-    storyText: '如果你是安全工具链开发者、操作系统内核研究者或团队技术负责人，NEXUS-RE OS 是一个零黑盒的 64 位多核实验场：从 ACPI SMP 四核启动、4K W^X 页表到 SSA 优化器与 ELF64 动态链接器全部由干净的现代 C++20 编写。',
+    storyText: '如果你是安全工具链开发者、操作系统内核研究者或团队技术负责人，NEXUS-RE OS 是一个零黑盒的 64 位多核实验场：从 ACPI SMP 四核启动、128MB W^X 页表到 SSA 优化器与 ELF64 动态链接器全部由干净的现代 C++20 编写。',
     steps: [
       {
         num: 'ARCH 01',
@@ -192,9 +296,9 @@ int64_t main(int32_t argc, char **argv) {
         title: '20 行 C++20 编写自定义 .rpl 插件，免重启热注入 Ring-0 内核',
         cmd: 'python3 targets/tools/hotload_plugin.py targets/tools/sample_hot_plugin.cpp',
         output: `[HOST] Compiled sample_hot_plugin.cpp -> sample_hot_plugin.rpl (ELF64 ET_REL, 0 FPU/SSE)
-[COM2] Streaming NEXP frame (4,816 bytes, CRC32=0x94a1c02e) -> In-Kernel Dynamic Linker @ 0x03084000
+[COM2] Streaming NEXP frame (4,816 bytes, CRC32=0x94a1c02e) -> In-Kernel Dynamic Linker @ 0x03094000
 [PLUGIN] Linked R_X86_64_PC32 relocations (zero trampoline) & registered command 'vulnhunt'!`,
-        plain: '架构透视：得益于低 2GiB (<96MB) 紧凑地址空间设计，内核自研的 ELF64 动态重定位加载器无需 PLT 跳板即可将外部编译的 .rpl 插件直接链入 0x03000000 插件竞技场，不重启系统即刻生效。'
+        plain: '架构透视：得益于低 2GiB (<320MB) 线性地址空间设计，内核自研的 ELF64 动态重定位加载器无需 PLT 跳板即可将外部编译的 .rpl 插件直接链入 0x03000000 插件竞技场，不重启系统即刻生效。'
       },
       {
         num: 'ARCH 04',
@@ -203,15 +307,17 @@ int64_t main(int32_t argc, char **argv) {
         output: `[SMP] 4/4 APIC Cores ONLINE | Lock-free parallel sweep: C0:41j, C1:43j, C2:41j, C3:41j
 [COLLAB] Committed revision 'lead_rev1' (bookmarks + comments + patches fingerprint verified)
 [NXFS] Persisted 'release_audit.nxproj' to 28-bit LBA ATA PIO disk (/disk/release_audit.nxproj)`,
-        plain: '架构透视：ACPI MADT 多核唤醒充分榨干多核算力；collab_sync 支持多人增量批注合并；ATA 硬盘驱动配合自研 NXFS v3.0 文件系统确保所有工程库、SARIF 与报告在彻底断电冷重启后依旧完整如初。'
+        plain: '架构透视：ACPI MADT 多核唤醒充分榨干多核算力；collab_sync 支持多人增量批注合并；ATA 硬盘驱动配合自研 NXFS 文件系统确保所有修复后的 .so、工程库与 SARIF 跨冷重启完整保留。'
       }
     ]
   }
 };
 
 const PLUGINS = [
-  { name: 'deflat_mba.rpl', ver: 'v7.0 NEW', cmd: 'deflat [func] | mba [func|expr]', desc: '自动识别并解除 OLLVM switch 控制流平坦化状态机，化简混合布尔算术 (MBA) 并执行 256 向量 64 位等价证明。' },
-  { name: 'collab_sync.rpl', ver: 'v7.0 NEW', cmd: 'sync commit <tag> | sync pull <tag>', desc: 'Lumina / BinSync 风格团队逆向协同插件，支持跨会话增量提交、对比与合并书签、注释和热补丁。' },
+  { name: 'unidbg_jni.rpl', ver: 'v8.0 NEW', cmd: 'jnirun [method] [arg] | jnitrace | jnisnap', desc: '类 Unidbg 跨架构 ARM64 Bionic 与 236 槽 JNIEnv 免补环境沙箱，支持 RegisterNatives 自动捕获、惰性代理句柄铸造与 UC-SymExec 自动过环境校验。' },
+  { name: 'enterprise_loader.rpl', ver: 'v8.0 NEW', cmd: 'wstrings [min] | exports | modgraph', desc: '商业级软件扩展插件：提取 UTF-16LE 宽字符串并映射代码 XREF，审计 ELF PT_DYNAMIC / PE 导出表及多模块 (.so/.dll) 依赖树。' },
+  { name: 'deflat_mba.rpl', ver: 'v7.0', cmd: 'deflat [func] | mba [func|expr]', desc: '自动识别并解除 OLLVM switch 控制流平坦化状态机，化简混合布尔算术 (MBA) 并执行 256 向量 64 位等价证明。' },
+  { name: 'collab_sync.rpl', ver: 'v7.0', cmd: 'sync commit <tag> | sync pull <tag>', desc: 'Lumina / BinSync 风格团队逆向协同插件，支持跨会话增量提交、对比与合并书签、注释和热补丁。' },
   { name: 'symexec_smt.rpl', ver: 'v6.0', cmd: 'symexec [func] [verify] | smt demo', desc: '符号执行与耦合位向量 SMT 约束求解引擎，无需明文字典直接求解多变量代数路径并回灌 Ring-3 验证。' },
   { name: 'trace_profiler.rpl', ver: 'v6.0', cmd: 'itrace [N] [arg] | imix [func]', desc: '逐指令寄存器增量轨迹录制器（仅高亮发生变化的寄存器）与五维指令微架构分布直方图。' },
   { name: 'mem_forensics.rpl', ver: 'v5.0', cmd: 'strxref [filter] | memmap | memscan', desc: '四架构通用 IDA Shift+F12 字符串到代码交叉引用表、Ring-3 W^X 页权限审计与内存通配符搜寻。' },
@@ -236,6 +342,11 @@ document.addEventListener('DOMContentLoaded', () => {
   function selectHudSlide(idx) {
     const slide = HUD_SLIDES[idx];
     if (!slide) return;
+    hudImgEl.onerror = () => {
+      if (slide.fallbackImg && hudImgEl.src.indexOf(slide.fallbackImg) === -1) {
+        hudImgEl.src = slide.fallbackImg;
+      }
+    };
     hudImgEl.src = slide.img;
     hudImgEl.alt = slide.label;
     hudCapTextEl.textContent = slide.caption;
@@ -256,10 +367,37 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   selectHudSlide(0);
 
-  /* 2. Interactive 3-Tier Onboarding Workshop */
-  let currentTier = 'beginner';
-  let currentStepIdx = 0;
+  /* 2. Interactive v8.0 Enterprise & Zero-Mock Simulator */
+  const simMetricListEl = document.getElementById('sim-metric-list');
+  const simTermCmdEl = document.getElementById('sim-term-cmd');
+  const simTermOutEl = document.getElementById('sim-term-output');
 
+  function renderEnterpriseSim(simKey) {
+    const sim = ENTERPRISE_SIMS[simKey];
+    if (!sim) return;
+    document.querySelectorAll('.sim-tab-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.sim === simKey);
+    });
+    simTermCmdEl.textContent = sim.cmd;
+    simTermOutEl.textContent = sim.output;
+    simMetricListEl.innerHTML = sim.metrics.map((m) => `
+      <div class="sim-metric-row">
+        <div class="sim-metric-head">
+          <span>${m.title}</span>
+          <span class="sim-metric-badge">${m.badge}</span>
+        </div>
+        <div class="sim-metric-detail">${m.detail}</div>
+      </div>
+    `).join('');
+  }
+
+  document.querySelectorAll('.sim-tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => renderEnterpriseSim(btn.dataset.sim));
+  });
+  renderEnterpriseSim('sofix');
+
+  /* 3. Interactive 3-Tier Onboarding Workshop */
+  let currentTier = 'beginner';
   const storyTitleEl = document.getElementById('tier-story-title');
   const storyTextEl = document.getElementById('tier-story-text');
   const stepListEl = document.getElementById('tier-step-list');
@@ -268,7 +406,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const plainTextEl = document.getElementById('plain-explain-text');
 
   function renderTierStep(stepIdx) {
-    currentStepIdx = stepIdx;
     const tier = TIER_WORKSHOPS[currentTier];
     const step = tier.steps[stepIdx];
     document.querySelectorAll('.step-card').forEach((el, i) => {
@@ -310,7 +447,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   renderTier('beginner');
 
-  /* 3. Competitor Comparison Category Filter */
+  /* 4. Competitor Comparison Category Filter */
   document.querySelectorAll('.filter-pill').forEach((pill) => {
     pill.addEventListener('click', () => {
       const cat = pill.dataset.cat;
@@ -321,7 +458,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  /* 4. Plugin & Command Search */
+  /* 5. Plugin & Command Search */
   const pluginGridEl = document.getElementById('plugin-grid');
   const searchInputEl = document.getElementById('plugin-search-input');
 
@@ -353,7 +490,7 @@ document.addEventListener('DOMContentLoaded', () => {
   searchInputEl.addEventListener('input', (e) => renderPlugins(e.target.value));
   renderPlugins();
 
-  /* 5. Copy-to-Clipboard Buttons */
+  /* 6. Copy-to-Clipboard Buttons */
   document.querySelectorAll('[data-copy]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const targetText = btn.getAttribute('data-copy');
@@ -366,7 +503,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  /* 6. High-Resolution Image Lightbox */
+  /* 7. High-Resolution Image Lightbox */
   const lightboxEl = document.getElementById('image-lightbox');
   const lightboxImgEl = document.getElementById('lightbox-img');
   document.querySelectorAll('.zoomable-img').forEach((img) => {

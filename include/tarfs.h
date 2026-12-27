@@ -4,7 +4,7 @@
 
 EXTERN_C_BEGIN
 
-#define TARFS_MAX_FILES 64
+#define TARFS_MAX_FILES 128
 
 typedef struct {
     char           name[96];     // normalized path without leading "./", e.g. "plugins/crypto_find.rpl" or "samples/crackme_01_xor"

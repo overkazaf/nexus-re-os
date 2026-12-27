@@ -26,6 +26,7 @@ struct arena_state_t {
 
 arena_state_t g_kernel_heap;
 arena_state_t g_plugin_arena;
+arena_state_t g_enterprise_arena;
 
 size_t align_up(size_t val, size_t align) {
     return (val + align - 1) & ~(align - 1);
@@ -178,14 +179,19 @@ void arena_free(arena_state_t *arena, void *ptr) {
 extern "C" void memory_init(void) {
     arena_init(&g_kernel_heap, (uintptr_t)NEXUS_HEAP_BASE, (size_t)NEXUS_HEAP_SIZE);
     arena_init(&g_plugin_arena, (uintptr_t)NEXUS_PLUGIN_BASE, (size_t)NEXUS_PLUGIN_SIZE);
+    arena_init(&g_enterprise_arena, (uintptr_t)NEXUS_ENTERPRISE_HEAP_BASE, (size_t)NEXUS_ENTERPRISE_HEAP_SIZE);
 }
 
 extern "C" void *kmalloc(size_t size) {
-    return arena_alloc(&g_kernel_heap, size, 16);
+    void *p = arena_alloc(&g_kernel_heap, size, 16);
+    if (!p) {
+        p = arena_alloc(&g_enterprise_arena, size, 16);
+    }
+    return p;
 }
 
 extern "C" void *kzalloc(size_t size) {
-    void *p = arena_alloc(&g_kernel_heap, size, 16);
+    void *p = kmalloc(size);
     if (p) {
         kmemset(p, 0, size ? size : 16);
     }
@@ -193,11 +199,43 @@ extern "C" void *kzalloc(size_t size) {
 }
 
 extern "C" void *kmalloc_aligned(size_t size, size_t align) {
-    return arena_alloc(&g_kernel_heap, size, align);
+    void *p = arena_alloc(&g_kernel_heap, size, align);
+    if (!p) {
+        p = arena_alloc(&g_enterprise_arena, size, align);
+    }
+    return p;
 }
 
 extern "C" void kfree(void *ptr) {
+    if (!ptr) {
+        return;
+    }
+    const uintptr_t addr = (uintptr_t)ptr;
+    if (addr >= g_enterprise_arena.base && addr < g_enterprise_arena.base + g_enterprise_arena.total_size) {
+        arena_free(&g_enterprise_arena, ptr);
+        return;
+    }
     arena_free(&g_kernel_heap, ptr);
+}
+
+extern "C" void *enterprise_alloc(size_t size) {
+    void *p = arena_alloc(&g_enterprise_arena, size, 16);
+    if (!p) {
+        p = arena_alloc(&g_kernel_heap, size, 16);
+    }
+    return p;
+}
+
+extern "C" void *enterprise_zalloc(size_t size) {
+    void *p = enterprise_alloc(size);
+    if (p) {
+        kmemset(p, 0, size ? size : 16);
+    }
+    return p;
+}
+
+extern "C" void enterprise_free(void *ptr) {
+    kfree(ptr);
 }
 
 extern "C" void *plugin_arena_alloc(size_t size, size_t align) {
@@ -223,4 +261,12 @@ extern "C" size_t memory_heap_total(void) {
 
 extern "C" size_t memory_plugin_used(void) {
     return g_plugin_arena.used_bytes;
+}
+
+extern "C" size_t memory_enterprise_used(void) {
+    return g_enterprise_arena.used_bytes;
+}
+
+extern "C" size_t memory_enterprise_total(void) {
+    return g_enterprise_arena.total_size;
 }

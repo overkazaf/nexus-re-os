@@ -28,9 +28,13 @@
 #define NEXUS_HEAP_SIZE         0x02000000ULL   // 32 MiB (16..48 MiB)
 #define NEXUS_PLUGIN_BASE       0x03000000ULL   // 48 MiB
 #define NEXUS_PLUGIN_SIZE       0x01000000ULL   // 16 MiB (48..64 MiB)
-#define NEXUS_SANDBOX_BASE      0x04000000ULL   // 64 MiB
-#define NEXUS_SANDBOX_SIZE      0x02000000ULL   // 32 MiB (64..96 MiB)
-#define NEXUS_SANDBOX_STACK_TOP 0x05FF0000ULL   // Top of target sandbox stack (16-byte aligned)
+#define NEXUS_SANDBOX_BASE         0x04000000ULL   // 64 MiB
+#define NEXUS_SANDBOX_SIZE         0x02000000ULL   // 32 MiB primary window (64..96 MiB)
+#define NEXUS_SANDBOX_STACK_TOP    0x05FF0000ULL   // Top of target sandbox stack (16-byte aligned)
+#define NEXUS_SANDBOX_EXT_BASE     0x06000000ULL   // 96 MiB large-image extension start
+#define NEXUS_SANDBOX_EXT_LIMIT    0x0C000000ULL   // 192 MiB (128 MiB total Ring-3 target arena: 64..192 MiB)
+#define NEXUS_ENTERPRISE_HEAP_BASE 0x0C000000ULL   // 192 MiB
+#define NEXUS_ENTERPRISE_HEAP_SIZE 0x08000000ULL   // 128 MiB Enterprise Scale Index & Unpack Arena (192..320 MiB)
 
 // RGB / ARGB 32-bit Cyberpunk Color Palette
 #define COLOR_BG_DARK           0xFF070B12U

@@ -63,6 +63,11 @@ KERNEL_CPP_SRCS := \
     re_core/vuln_audit.cpp \
     re_core/typelib_sig.cpp \
     re_core/cpp_rtti_vtable.cpp \
+    re_core/scale_index.cpp \
+    re_core/unwind_plt.cpp \
+    re_core/so_rebuilder.cpp \
+    re_core/exec_trace.cpp \
+    re_core/angr_engine.cpp \
     re_core/disasm_x86_64.cpp \
     re_core/cfg_xref.cpp \
     re_core/scanner_patcher.cpp \
@@ -90,6 +95,11 @@ WIN64_EXES  := $(patsubst targets/win64/%.c,$(INITRD)/samples/%.exe,$(WIN64_SRCS
 
 CROSS_ARM64_ELF := $(if $(wildcard targets/cross/arm64_iot_vault.s),$(INITRD)/samples/arm64_iot_vault.elf,)
 CROSS_RV64_ELF  := $(if $(wildcard targets/cross/riscv64_boot_auth.s),$(INITRD)/samples/riscv64_boot_auth.elf,)
+
+# v8.0 ENTERPRISE & ZERO-MOCK Synthetic Commercial / Corrupted-SO / ARM64-JNI Targets
+ENT_COMMERCIAL_ELF := $(INITRD)/samples/commercial_stripped_app.elf
+ENT_CORRUPTED_SO   := $(INITRD)/samples/corrupted_packed_demo.so
+ENT_ARM64_JNI_SO   := $(INITRD)/samples/arm64_jni_sign_demo.so
 
 KERNEL_ELF  := $(BUILD)/nexus-kernel.elf
 INITRD_TAR  := $(BUILD)/initrd.tar
@@ -155,10 +165,36 @@ $(INITRD)/samples/riscv64_boot_auth.elf: targets/cross/riscv64_boot_auth.s | dir
 	riscv64-linux-gnu-as -march=rv64imac $< -o $(BUILD)/riscv64_boot_auth.o
 	riscv64-linux-gnu-ld -nostdlib -z max-page-size=0x1000 -Ttext=0x04001000 $(BUILD)/riscv64_boot_auth.o -o $@
 
-targets: $(TARGET_ELFS) $(CPP_TARGET_ELF) $(WIN64_EXES) $(CROSS_ARM64_ELF) $(CROSS_RV64_ELF)
+# v8.0 Target 1: 1,062-function stripped frameless (-O2 -fomit-frame-pointer) Commercial ELF64
+$(ENT_COMMERCIAL_ELF): targets/enterprise/gen_commercial_app.py | dirs
+	python3 targets/enterprise/gen_commercial_app.py $(BUILD)/commercial_stripped_app.c
+	$(CC) -m64 -ffreestanding -fno-stack-protector -fPIE -mno-red-zone -mno-sse \
+		-O2 -fomit-frame-pointer -fasynchronous-unwind-tables -std=gnu11 \
+		-c $(BUILD)/commercial_stripped_app.c -o $(BUILD)/commercial_stripped_app.o
+	$(CC) -m64 -nostdlib -pie -Wl,-z,max-page-size=0x1000 -Wl,-z,lazy -Wl,--unresolved-symbols=ignore-in-object-files \
+		-Wl,-e,_start $(BUILD)/commercial_stripped_app.o -o $(BUILD)/commercial_unstripped.elf
+	strip --strip-all $(BUILD)/commercial_unstripped.elf -o $@
+
+# v8.0 Target 2: Corrupted Section-Header + DT_INIT_ARRAY Self-Unpacking ELF64 .so
+$(ENT_CORRUPTED_SO): targets/enterprise/corrupted_packed_demo.c targets/enterprise/pack_corrupt_so.py | dirs
+	$(CC) -m64 -ffreestanding -fno-stack-protector -fPIC -mno-red-zone -mno-sse \
+		-O1 -fasynchronous-unwind-tables -std=gnu11 \
+		-c targets/enterprise/corrupted_packed_demo.c -o $(BUILD)/corrupted_packed_demo.o
+	$(CC) -m64 -nostdlib -shared -Wl,-z,max-page-size=0x1000 -Wl,-soname,libvault_corrupted.so \
+		$(BUILD)/corrupted_packed_demo.o -o $(BUILD)/corrupted_clean.so
+	python3 targets/enterprise/pack_corrupt_so.py $(BUILD)/corrupted_clean.so $@
+
+# v8.0 Target 3: ARM64 Android JNI Shared Object (.so) with RegisterNatives + 3 Env Guards
+$(ENT_ARM64_JNI_SO): targets/cross/arm64_jni_sign_demo.s | dirs
+	aarch64-linux-gnu-as $< -o $(BUILD)/arm64_jni_sign_demo.o
+	aarch64-linux-gnu-ld -shared -nostdlib -z max-page-size=0x1000 -soname libnexus_sign_a64.so \
+		--unresolved-symbols=ignore-all $(BUILD)/arm64_jni_sign_demo.o -o $@
+
+targets: $(TARGET_ELFS) $(CPP_TARGET_ELF) $(WIN64_EXES) $(CROSS_ARM64_ELF) $(CROSS_RV64_ELF) \
+         $(ENT_COMMERCIAL_ELF) $(ENT_CORRUPTED_SO) $(ENT_ARM64_JNI_SO)
 
 $(INITRD_TAR): plugins targets | dirs
-	@printf "NEXUS-RE OS v7.0 SINGULARITY // Commercial Bare-Metal 4-Core SMP Reverse Engineering OS\n" > $(INITRD)/docs/README.txt
+	@printf "NEXUS-RE OS v8.0 ENTERPRISE // Commercial Bare-Metal 4-Core SMP & Zero-Mock JNI Reverse Engineering OS\n" > $(INITRD)/docs/README.txt
 	tar --format=ustar -cf $(INITRD_TAR) -C $(INITRD) plugins samples docs
 
 disk: | dirs
@@ -173,12 +209,12 @@ iso: $(KERNEL_ELF) $(INITRD_TAR) grub/grub.cfg disk
 
 run: iso disk
 	qemu-system-x86_64 -smp 4 -cdrom $(ISO_IMG) -drive file=$(PERSIST_IMG),format=raw,if=ide,index=0 \
-		-m 256M -vga std -serial stdio \
+		-m 512M -vga std -serial stdio \
 		-serial unix:/tmp/nexus_com2.sock,server,nowait -no-reboot
 
 run-headless: iso disk
 	qemu-system-x86_64 -smp 4 -cdrom $(ISO_IMG) -drive file=$(PERSIST_IMG),format=raw,if=ide,index=0 \
-		-m 256M -display none -serial stdio \
+		-m 512M -display none -serial stdio \
 		-serial unix:/tmp/nexus_com2.sock,server,nowait -no-reboot
 
 test: iso disk

@@ -25,15 +25,17 @@ constexpr uint64_t ELF_SHF_WRITE     = 0x1ULL;
 constexpr uint64_t ELF_SHF_ALLOC     = 0x2ULL;
 constexpr uint64_t ELF_SHF_EXECINSTR = 0x4ULL;
 
-constexpr uint32_t kSandboxPageCount = (uint32_t)(NEXUS_SANDBOX_SIZE >> 12); // 8192 x 4-KiB pages
+constexpr uint64_t kSandboxTotalSize    = (NEXUS_SANDBOX_EXT_LIMIT - NEXUS_SANDBOX_BASE); // 128 MiB
+constexpr uint32_t kSandboxPrimaryPages = (uint32_t)(NEXUS_SANDBOX_SIZE >> 12);           // 8192 pages (32 MiB)
+constexpr uint32_t kSandboxPageCount    = (uint32_t)(kSandboxTotalSize >> 12);            // 32768 pages (128 MiB)
 
 // 4-Level Page-Table Hierarchy in 4-KiB-aligned BSS:
-// - 0..128 MiB: 64 x 4-KiB fine-grained page tables (v2_pt_low128m)
-// - 128 MiB..4 GiB: 2-MiB huge pages (0x83, Supervisor-only) for high RAM & VBE MMIO LFB
+// - 0..192 MiB: 96 x 4-KiB fine-grained page tables (v2_pt_low192m) covering 128 MiB Ring-3 Sandbox
+// - 192 MiB..4 GiB: 2-MiB huge pages (0x83, Supervisor-only) for Enterprise Index Heap & VBE MMIO LFB
 ALIGNED(4096) uint64_t v2_pml4[512];
 ALIGNED(4096) uint64_t v2_pdpt[512];
 ALIGNED(4096) uint64_t v2_pd[4][512];
-ALIGNED(4096) uint64_t v2_pt_low128m[64][512];
+ALIGNED(4096) uint64_t v2_pt_low192m[96][512];
 
 // Per-page ELF segment permission union scratchpad (bit 7 = touched, bits 0..2 = PF_X|PF_W|PF_R)
 uint8_t g_sandbox_page_pf[kSandboxPageCount];
@@ -82,7 +84,7 @@ void mark_sandbox_range_perms(uint64_t range_start, uint64_t range_len, uint8_t 
     }
 
     const uint64_t arena_start = NEXUS_SANDBOX_BASE;
-    const uint64_t arena_end   = NEXUS_SANDBOX_BASE + NEXUS_SANDBOX_SIZE;
+    const uint64_t arena_end   = NEXUS_SANDBOX_EXT_LIMIT;
     if (range_end <= arena_start || range_start >= arena_end) {
         return;
     }
@@ -110,22 +112,31 @@ extern "C" void paging_sync_sandbox_perms(void) {
     const uint64_t user_bit = g_ring3_mode ? PTE_USER : 0ULL;
     const uint64_t nx_bit   = (g_nx_enforce && g_hw_nx_avail) ? PTE_NX : 0ULL;
 
-    // Default all 8192 sandbox 4-KiB pages [0x04000000, 0x06000000) to RW + (NX if enforced).
-    // Covers Ring-3 stack [0x05FB0000..0x05FF1000) and SYS_brk heap [0x04800000..0x05800000),
-    // making the stack strictly non-executable when W^X / NX enforcement is enabled!
+    uint32_t active_pages = kSandboxPrimaryPages;
+    if (g_target.loaded && g_target.end_vaddr > (NEXUS_SANDBOX_BASE + NEXUS_SANDBOX_SIZE)) {
+        uint64_t capped_end = g_target.end_vaddr;
+        if (capped_end > NEXUS_SANDBOX_EXT_LIMIT) {
+            capped_end = NEXUS_SANDBOX_EXT_LIMIT;
+        }
+        const uint32_t needed = (uint32_t)(((capped_end - NEXUS_SANDBOX_BASE) + 0xFFFULL) >> 12);
+        if (needed > active_pages && needed <= kSandboxPageCount) {
+            active_pages = needed;
+        }
+    }
+
+    // Default active sandbox 4-KiB pages [0x04000000, 0x04000000 + active_pages*4K) to RW + (NX if enforced).
     const uint64_t default_flags = PTE_PRESENT | user_bit | PTE_WRITABLE | nx_bit;
-    for (uint32_t p = 0; p < kSandboxPageCount; ++p) {
+    for (uint32_t p = 0; p < active_pages; ++p) {
         const uint64_t phys = NEXUS_SANDBOX_BASE + ((uint64_t)p << 12);
         const uint32_t vpn  = (uint32_t)(phys >> 12);
-        v2_pt_low128m[vpn >> 9][vpn & 0x1FFU] = phys | default_flags;
+        v2_pt_low192m[vpn >> 9][vpn & 0x1FFU] = phys | default_flags;
     }
 
     if (g_target.loaded) {
-        kmemset(g_sandbox_page_pf, 0, sizeof(g_sandbox_page_pf));
+        kmemset(g_sandbox_page_pf, 0, active_pages);
         bool any_mapped = false;
 
-        // Union permissions across all PT_LOAD segments per 4-KiB page so compact targets
-        // sharing a page between .text and .data keep both permissions without false faults.
+        // Union permissions across all PT_LOAD segments per 4-KiB page
         for (int i = 0; i < g_target.segment_count; ++i) {
             const re_segment_t &seg = g_target.segments[i];
             if (seg.p_type != ELF_PT_LOAD || seg.memsz == 0) {
@@ -158,7 +169,7 @@ extern "C" void paging_sync_sandbox_perms(void) {
             }
         }
 
-        for (uint32_t p = 0; p < kSandboxPageCount; ++p) {
+        for (uint32_t p = 0; p < active_pages; ++p) {
             const uint8_t pf = g_sandbox_page_pf[p];
             if ((pf & 0x80U) == 0) {
                 continue;
@@ -172,7 +183,7 @@ extern "C" void paging_sync_sandbox_perms(void) {
                 flags |= PTE_NX;
             }
             const uint32_t vpn = (uint32_t)(phys >> 12);
-            v2_pt_low128m[vpn >> 9][vpn & 0x1FFU] = phys | flags;
+            v2_pt_low192m[vpn >> 9][vpn & 0x1FFU] = phys | flags;
         }
     }
 
@@ -181,7 +192,6 @@ extern "C" void paging_sync_sandbox_perms(void) {
 
 extern "C" void paging_ring3_init(void) {
     // 1. Enable IA32_EFER.NXE (bit 11) if supported by CPU while keeping EFER.SCE = 0
-    //    so `syscall` (0F 05) continues trapping cleanly to our Ring-0 #UD emulator.
     uint32_t eax = 0, ebx = 0, ecx = 0, edx = 0;
     cpuid_query(0x80000000U, &eax, &ebx, &ecx, &edx);
     if (eax >= 0x80000001U) {
@@ -194,8 +204,7 @@ extern "C" void paging_ring3_init(void) {
         }
     }
 
-    // 2. Keep CR0.WP = 0 so Ring-0 live binary patcher (re_write_vmem) and 0xCC SW BP
-    //    arming can transparently modify Read-Only user pages while CPL=3 writes fault.
+    // 2. Keep CR0.WP = 0 so Ring-0 live binary patcher and 0xCC SW BP arming work on RO user pages
     uint64_t cr0 = 0;
     __asm__ volatile("mov %%cr0, %0" : "=r"(cr0));
     cr0 &= ~(1ULL << 16);
@@ -205,18 +214,18 @@ extern "C" void paging_ring3_init(void) {
     kmemset(v2_pml4, 0, sizeof(v2_pml4));
     kmemset(v2_pdpt, 0, sizeof(v2_pdpt));
     kmemset(v2_pd, 0, sizeof(v2_pd));
-    kmemset(v2_pt_low128m, 0, sizeof(v2_pt_low128m));
+    kmemset(v2_pt_low192m, 0, sizeof(v2_pt_low192m));
 
     v2_pml4[0] = ((uint64_t)(uintptr_t)&v2_pdpt[0]) | PTE_PRESENT | PTE_WRITABLE | PTE_USER;
 
-    // 0..1 GiB PDPT entry carries PTE_USER so leaf PDEs/PTEs in [64 MiB, 96 MiB) can grant CPL=3 access;
+    // 0..1 GiB PDPT entry carries PTE_USER so leaf PDEs/PTEs in [64 MiB, 192 MiB) can grant CPL=3 access;
     // 1..4 GiB PDPT entries are strictly Supervisor-only.
     v2_pdpt[0] = ((uint64_t)(uintptr_t)&v2_pd[0][0]) | PTE_PRESENT | PTE_WRITABLE | PTE_USER;
     for (uint64_t g = 1; g < 4; ++g) {
         v2_pdpt[g] = ((uint64_t)(uintptr_t)&v2_pd[g][0]) | PTE_PRESENT | PTE_WRITABLE;
     }
 
-    // Populate all 4 GiB with 2-MiB Supervisor-only huge pages (0x83) first (covers 128 MiB..4 GiB & VBE LFB)
+    // Populate all 4 GiB with 2-MiB Supervisor-only huge pages (0x83) first (covers 192 MiB..4 GiB & VBE LFB)
     for (uint64_t g = 0; g < 4; ++g) {
         for (uint64_t i = 0; i < 512; ++i) {
             const uint64_t phys_2m = ((g * 512ULL) + i) << 21;
@@ -224,18 +233,17 @@ extern "C" void paging_ring3_init(void) {
         }
     }
 
-    // Replace low 128 MiB (v2_pd[0][0..63]) with 64 fine-grained 4-KiB Page Tables.
-    // Only PDEs 32..47 ([64 MiB, 96 MiB) sandbox arena) set PTE_USER at the directory level!
-    for (uint64_t pt = 0; pt < 64; ++pt) {
-        const uint64_t pt_phys  = (uint64_t)(uintptr_t)&v2_pt_low128m[pt][0];
-        const uint64_t pde_user = (pt >= 32 && pt < 48) ? PTE_USER : 0ULL;
+    // Replace low 192 MiB (v2_pd[0][0..95]) with 96 fine-grained 4-KiB Page Tables.
+    // PDEs 32..95 ([64 MiB, 192 MiB) 128 MiB Ring-3 sandbox arena) set PTE_USER at directory level!
+    for (uint64_t pt = 0; pt < 96; ++pt) {
+        const uint64_t pt_phys  = (uint64_t)(uintptr_t)&v2_pt_low192m[pt][0];
+        const uint64_t pde_user = (pt >= 32 && pt < 96) ? PTE_USER : 0ULL;
         v2_pd[0][pt] = pt_phys | PTE_PRESENT | PTE_WRITABLE | pde_user;
 
         for (uint64_t pte = 0; pte < 512; ++pte) {
             const uint64_t phys_4k = ((pt * 512ULL) + pte) << 12;
-            // Supervisor-only RWX (0x03) for 0..64 MiB (NULL page, Kernel, Initrd, Heap, Ring-0 Plugins)
-            // and 96..128 MiB; sandbox pages [64..96 MiB) are configured right below.
-            v2_pt_low128m[pt][pte] = phys_4k | PTE_PRESENT | PTE_WRITABLE;
+            const uint64_t pte_usr = (pt >= 32 && pt < 96) ? PTE_USER : 0ULL;
+            v2_pt_low192m[pt][pte] = phys_4k | PTE_PRESENT | PTE_WRITABLE | pte_usr;
         }
     }
 
@@ -243,7 +251,7 @@ extern "C" void paging_ring3_init(void) {
     g_nx_enforce   = true;
     g_paging_ready = true;
 
-    // Configure initial [0x04000000, 0x06000000) sandbox PTE permissions and switch CR3
+    // Configure initial [0x04000000, 0x0C000000) sandbox PTE permissions and switch CR3
     paging_sync_sandbox_perms();
     write_cr3((uint64_t)(uintptr_t)&v2_pml4[0]);
 }

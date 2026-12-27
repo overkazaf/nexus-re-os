@@ -1,4 +1,7 @@
 #include "re_core.h"
+#include "scale_index.h"
+#include "unwind_plt.h"
+#include "so_rebuilder.h"
 #include "cross_arch.h"
 #include "pe_win64.h"
 #include "project_db.h"
@@ -144,15 +147,14 @@ static bool range_overlaps_initrd(uint64_t addr, uint64_t len) {
 }
 
 // Allowed direct-mapped virtual memory windows:
-//   1) Dedicated Sandbox Arena: [NEXUS_SANDBOX_BASE, NEXUS_SANDBOX_BASE + NEXUS_SANDBOX_SIZE)
+//   1) Dedicated 128 MiB Sandbox Arena: [NEXUS_SANDBOX_BASE, NEXUS_SANDBOX_EXT_LIMIT)
 //   2) Classic non-PIE user window: [0x00400000, 0x00F00000), if free of Multiboot initrd
-// Never touches kernel (< 0x00400000), heap (0x01000000..0x03000000), or plugin arena (0x03000000..0x04000000).
 static bool is_safe_live_range(uint64_t addr, uint64_t len) {
     if (len == 0) return true;
     uint64_t end = addr + len;
     if (end < addr) return false;
 
-    if (addr >= NEXUS_SANDBOX_BASE && end <= (NEXUS_SANDBOX_BASE + NEXUS_SANDBOX_SIZE)) {
+    if (addr >= NEXUS_SANDBOX_BASE && end <= NEXUS_SANDBOX_EXT_LIMIT) {
         return true;
     }
     if (addr >= 0x00400000ULL && end <= 0x00F00000ULL && !range_overlaps_initrd(addr, len)) {
@@ -204,7 +206,7 @@ static const re_section_t *find_alloc_section_for_vaddr(uint64_t vaddr) {
 static bool is_target_vaddr_accessible(uint64_t vaddr) {
     if (find_pt_load_for_vaddr(vaddr) != NULL) return true;
     if (g_target.segment_count == 0 && find_alloc_section_for_vaddr(vaddr) != NULL) return true;
-    if (vaddr >= NEXUS_SANDBOX_BASE && vaddr < (NEXUS_SANDBOX_BASE + NEXUS_SANDBOX_SIZE)) {
+    if (vaddr >= NEXUS_SANDBOX_BASE && vaddr < NEXUS_SANDBOX_EXT_LIMIT) {
         return true;
     }
     return false;
@@ -558,12 +560,16 @@ bool re_load_target(const char *tarfs_path) {
     sort_symbols_by_vaddr();
     g_target.is_stripped = !symtab_found;
 
-    // Overall entropy + static analysis passes + sandbox & HUD cursor sync + plugin hooks
+    // Overall entropy + v8.0 Phdr-only SoFixer fallback + DWARF CFI unwind + 4-Core SMP Scale Index
     g_target.overall_entropy_hundredths = re_calc_entropy_hundredths(raw_copy, entry->size);
     g_target.loaded = true;
 
+    scale_index_reset();
+    sofix_populate_dynamic_fallback(nullptr);
     re_extract_strings(4);
     re_analyze_xrefs_and_functions();
+    unwind_recover_all(nullptr);
+    scale_build_smp_index(nullptr);
     sandbox_reset_target("");
     ui_set_cursor(g_target.entry_vaddr);
     plugin_run_analyzers();
@@ -613,7 +619,7 @@ bool re_read_vmem(uint64_t vaddr, void *out_buf, size_t len) {
             }
         }
 
-        if (cur >= NEXUS_SANDBOX_BASE && cur < (NEXUS_SANDBOX_BASE + NEXUS_SANDBOX_SIZE)) {
+        if (cur >= NEXUS_SANDBOX_BASE && cur < NEXUS_SANDBOX_EXT_LIMIT) {
             uint8_t b = *(const volatile uint8_t *)(uintptr_t)cur;
             if (b == 0xCCU) {
                 const sw_bp_t *bp = sandbox_find_sw_bp(cur);
@@ -708,7 +714,7 @@ bool re_write_vmem(uint64_t vaddr, const void *buf, size_t len) {
         bool write_live = false;
         if (seg != NULL && is_safe_live_range(seg->vaddr, seg->memsz)) {
             write_live = true;
-        } else if (cur >= NEXUS_SANDBOX_BASE && cur < (NEXUS_SANDBOX_BASE + NEXUS_SANDBOX_SIZE)) {
+        } else if (cur >= NEXUS_SANDBOX_BASE && cur < NEXUS_SANDBOX_EXT_LIMIT) {
             write_live = true;
         }
 
@@ -724,6 +730,7 @@ bool re_write_vmem(uint64_t vaddr, const void *buf, size_t len) {
         }
     }
 
+    scale_decomp_cache_invalidate();
     return true;
 }
 
@@ -769,7 +776,7 @@ const re_section_t *re_section_for_vaddr(uint64_t vaddr) {
 bool re_symbol_at(uint64_t vaddr, char *out_name, size_t max_len, uint64_t *out_delta) {
     if (!g_target.loaded) return false;
 
-    // 1) Check exact symbol match first (symbols are sorted ascending with STT_FUNC priority)
+    // 1) Check exact symbol match first (preserves interactive user renames in g_target.symbols)
     for (int i = 0; i < g_target.symbol_count; i++) {
         if (g_target.symbols[i].vaddr == vaddr) {
             if (out_name && max_len > 0) {
@@ -781,7 +788,7 @@ bool re_symbol_at(uint64_t vaddr, char *out_name, size_t max_len, uint64_t *out_
         if (g_target.symbols[i].vaddr > vaddr) break;
     }
 
-    // 2) If exact match only was requested (out_delta == NULL), check discovered functions too
+    // 2) If exact match only was requested (out_delta == NULL), check g_target.functions + O(log N) scale_index!
     if (out_delta == NULL) {
         for (int i = 0; i < g_target.function_count; i++) {
             if (g_target.functions[i].start_addr == vaddr) {
@@ -791,10 +798,10 @@ bool re_symbol_at(uint64_t vaddr, char *out_name, size_t max_len, uint64_t *out_
                 return true;
             }
         }
-        return false;
+        return scale_symbol_at_ologn(vaddr, out_name, max_len, nullptr);
     }
 
-    // 3) Nearest preceding ELF symbol within symbol bounds (or < 0x1000 when size == 0) in same section
+    // 3) Nearest preceding ELF symbol within symbol bounds in same section
     const re_section_t *target_sec = re_section_for_vaddr(vaddr);
     int best_idx = -1;
     for (int i = 0; i < g_target.symbol_count; i++) {
@@ -805,8 +812,33 @@ bool re_symbol_at(uint64_t vaddr, char *out_name, size_t max_len, uint64_t *out_
         }
     }
 
+    // If scale_index holds more functions/symbols than legacy g_target caps (e.g. 1,062 stripped funcs!),
+    // check whether scale_symbol_at_ologn resolves a closer or exact function interval first!
+    if (scale_function_count() > (uint32_t)g_target.function_count ||
+        scale_symbol_count() > (uint32_t)g_target.symbol_count) {
+        uint64_t scale_delta = ~0ULL;
+        char     scale_name[56];
+        scale_name[0] = '\0';
+        if (scale_symbol_at_ologn(vaddr, scale_name, sizeof(scale_name), &scale_delta)) {
+            bool use_scale = true;
+            if (best_idx >= 0) {
+                uint64_t legacy_delta = vaddr - g_target.symbols[best_idx].vaddr;
+                if (legacy_delta <= scale_delta &&
+                    (g_target.symbols[best_idx].size == 0 || legacy_delta < g_target.symbols[best_idx].size)) {
+                    use_scale = false;
+                }
+            }
+            if (use_scale) {
+                if (out_name && max_len > 0) {
+                    copy_str_trunc(out_name, max_len, scale_name);
+                }
+                *out_delta = scale_delta;
+                return true;
+            }
+        }
+    }
+
     if (best_idx >= 0) {
-        // Walk backwards if multiple symbols share best_idx's vaddr to pick highest-priority (STT_FUNC)
         uint64_t best_v = g_target.symbols[best_idx].vaddr;
         while (best_idx > 0 && g_target.symbols[best_idx - 1].vaddr == best_v) {
             best_idx--;
@@ -824,7 +856,7 @@ bool re_symbol_at(uint64_t vaddr, char *out_name, size_t max_len, uint64_t *out_
         }
     }
 
-    // 4) Fallback to discovered functions (so stripped binaries resolve sub_<addr> + delta!)
+    // 4) Fallback to discovered functions + O(log N) 32K Enterprise Scale Index!
     for (int i = 0; i < g_target.function_count; i++) {
         const re_function_t *fn = &g_target.functions[i];
         if (vaddr >= fn->start_addr && vaddr < fn->end_addr) {
@@ -836,7 +868,7 @@ bool re_symbol_at(uint64_t vaddr, char *out_name, size_t max_len, uint64_t *out_
         }
     }
 
-    return false;
+    return scale_symbol_at_ologn(vaddr, out_name, max_len, out_delta);
 }
 
 bool re_find_symbol(const char *name, uint64_t *out_vaddr) {
@@ -853,6 +885,10 @@ bool re_find_symbol(const char *name, uint64_t *out_vaddr) {
             if (out_vaddr) *out_vaddr = g_target.functions[i].start_addr;
             return true;
         }
+    }
+    // v8.0 Enterprise O(1) 131,072-slot FNV-1a Open-Addressing Hash Lookup (65,536 symbols & @plt stubs)
+    if (scale_find_symbol_o1(name, out_vaddr, nullptr)) {
+        return true;
     }
     for (int i = 0; i < g_target.bookmark_count; i++) {
         if (kstrcmp(g_target.bookmarks[i].label, name) == 0) {

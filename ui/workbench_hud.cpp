@@ -259,10 +259,10 @@ void render_top_telemetry_bar(void) {
 
     const int ty = 5;
 
-    // Left Brand: [NEXUS-RE v7.0]
+    // Left Brand: [NEXUS-RE v8.0]
     fb_draw_text(8,   ty, "[",        COLOR_NEON_CYAN,  COLOR_BG_HEADER);
     fb_draw_text(16,  ty, "NEXUS-RE", COLOR_NEON_CYAN,  COLOR_BG_HEADER);
-    fb_draw_text(80,  ty, " v7.0",    COLOR_NEON_GREEN, COLOR_BG_HEADER);
+    fb_draw_text(80,  ty, " v8.0",    COLOR_NEON_GREEN, COLOR_BG_HEADER);
     fb_draw_text(120, ty, "]",        COLOR_NEON_CYAN,  COLOR_BG_HEADER);
 
     const bool     ring3_on   = sandbox_get_ring3_mode();
@@ -2191,11 +2191,11 @@ void render_bottom_keybar(void) {
         kx += (int)kstrlen(hints[i].desc) * 8 + 12;
     }
 
-    const char *status_str = "| SINGULARITY v7.0";
+    const char *status_str = "| ENTERPRISE v8.0";
     int rx = 1270 - (int)kstrlen(status_str) * 8;
-    fb_draw_text(rx,       ky, "| ",          COLOR_FG_DIM,     COLOR_BG_HEADER);
-    fb_draw_text(rx + 16,  ky, "SINGULARITY", COLOR_NEON_CYAN,  COLOR_BG_HEADER);
-    fb_draw_text(rx + 104, ky, " v7.0",       COLOR_NEON_GREEN, COLOR_BG_HEADER);
+    fb_draw_text(rx,       ky, "| ",         COLOR_FG_DIM,     COLOR_BG_HEADER);
+    fb_draw_text(rx + 16,  ky, "ENTERPRISE", COLOR_NEON_CYAN,  COLOR_BG_HEADER);
+    fb_draw_text(rx + 96,  ky, " v8.0",      COLOR_NEON_GREEN, COLOR_BG_HEADER);
 }
 
 } // namespace

@@ -1,9 +1,11 @@
+#include "angr_engine.h"
 #include "arch_x86_64.h"
 #include "ata_disk.h"
 #include "boot_info.h"
 #include "coverage.h"
 #include "cpp_rtti_vtable.h"
 #include "drivers.h"
+#include "exec_trace.h"
 #include "fuzzer.h"
 #include "klibc.h"
 #include "memory.h"
@@ -12,6 +14,7 @@
 #include "project_db.h"
 #include "re_core.h"
 #include "sandbox.h"
+#include "scale_index.h"
 #include "smp.h"
 #include "tarfs.h"
 #include "timetravel.h"
@@ -61,28 +64,29 @@ void print_boot_banner() {
                   " | |\\  | |___ /  \\| |_| |___) |_____|  _ <| |___  | |_| |___) |\n"
                   " |_| \\_|_____/_/\\_\\\\___/|____/      |_| \\_\\_____|  \\___/|____/ \n");
     kprintf_color(COLOR_NEON_MAGENTA, "\x1b[95m",
-                  " :: NEXUS-RE OS v7.0 SINGULARITY | 4-Core SMP APIC | x86_64 + Win64 PE32+ + ARM64 + RISC-V64 | 14 .rpl Plugins ::\n");
+                  " :: NEXUS-RE OS v8.0 ENTERPRISE | 4-Core SMP APIC | x86_64 + Win64 PE32+ + ARM64 + RISC-V64 | 16 .rpl Plugins ::\n");
 
     if (g_fb.available) {
         kprintf_color(COLOR_NEON_GREEN, "\x1b[92m",
-                      "[BOOT] NEXUS-RE OS v7.0 SINGULARITY | 4-Core SMP APIC | x86_64 + Win64 PE32+ + ARM64 + RISC-V64 | Display: %ux%ux32bpp @ 0x%llx\n",
+                      "[BOOT] NEXUS-RE OS v8.0 ENTERPRISE | 4-Core SMP APIC | SoFixer + Zero-Mock JNI + Trace + angr SMT | Display: %ux%ux32bpp @ 0x%llx\n",
                       g_fb.width, g_fb.height, (unsigned long long)(uintptr_t)g_fb.hw_fb);
     } else {
         kprintf_color(COLOR_NEON_AMBER, "\x1b[93m",
-                      "[BOOT] NEXUS-RE OS v7.0 SINGULARITY | 4-Core SMP APIC | x86_64 + Win64 PE32+ + ARM64 + RISC-V64 | Display: Headless ANSI Serial COM1\n");
+                      "[BOOT] NEXUS-RE OS v8.0 ENTERPRISE | 4-Core SMP APIC | SoFixer + Zero-Mock JNI + Trace + angr SMT | Display: Headless ANSI Serial COM1\n");
     }
 
     kprintf_color(COLOR_NEON_GREEN, "\x1b[92m",
-                  "[BOOT] SMP APIC Pool: %u / %u x86_64 vCPU cores active | Ring-3 CPL=3 W^X | Fuzzer + C++ RTTI/VTable + OLLVM/MBA + Collab Sync\n",
+                  "[BOOT] SMP APIC Pool: %u / %u x86_64 vCPU cores active | Ring-3 CPL=3 W^X | SoFixer + Unidbg + Trace + angr Claripy SMT\n",
                   (unsigned)smp_online_count(),
                   (unsigned)smp_cpu_count());
 
     kprintf_color(COLOR_FG_PRIMARY, "\x1b[37m",
-                  "[BOOT] RAM: %llu MiB | Heap: %u MiB | Plugin Arena: %u MiB | Sandbox: %u MiB | TarFS: %d files\n",
+                  "[BOOT] RAM: %llu MiB | Heap: %u+%u MiB | Plugin Arena: %u MiB | Sandbox: %u MiB | TarFS: %d files\n",
                   (unsigned long long)(g_boot_info.total_ram_kb / 1024ULL),
                   (unsigned)(NEXUS_HEAP_SIZE >> 20),
+                  (unsigned)(NEXUS_ENTERPRISE_HEAP_SIZE >> 20),
                   (unsigned)(NEXUS_PLUGIN_SIZE >> 20),
-                  (unsigned)(NEXUS_SANDBOX_SIZE >> 20),
+                  (unsigned)((NEXUS_SANDBOX_EXT_LIMIT - NEXUS_SANDBOX_BASE) >> 20),
                   tarfs_count());
 
     if (ata_disk_is_present()) {
@@ -127,6 +131,9 @@ extern "C" void kmain(uint32_t magic, uint64_t mb2_addr) {
     fb_init(1280, 800);
     ui_init();
     re_core_init();
+    scale_index_init();
+    trace_engine_init();
+    angr_engine_init();
     proj_db_init();
     til_init();
     sandbox_init();

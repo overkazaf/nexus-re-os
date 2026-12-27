@@ -1,0 +1,233 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1360 840" width="1360" height="840">
+
+  <defs>
+    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FAFBFD"/>
+      <stop offset="55%" stop-color="#F4F7FB"/>
+      <stop offset="100%" stop-color="#EEF3F9"/>
+    </linearGradient>
+    <linearGradient id="header-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#F8FAFC"/>
+    </linearGradient>
+    <linearGradient id="blue-soft" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#EFF6FF"/>
+      <stop offset="100%" stop-color="#DBEAFE" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="emerald-soft" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ECFDF5"/>
+      <stop offset="100%" stop-color="#D1FAE5" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="amber-soft" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFBEB"/>
+      <stop offset="100%" stop-color="#FEF3C7" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="rose-soft" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFF1F2"/>
+      <stop offset="100%" stop-color="#FFE4E6" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="teal-soft" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F0FDFA"/>
+      <stop offset="100%" stop-color="#CCFBF1" stop-opacity="0.45"/>
+    </linearGradient>
+    <filter id="card-shadow" x="-6%" y="-6%" width="112%" height="116%">
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#0F172A" flood-opacity="0.055"/>
+      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#0F172A" flood-opacity="0.035"/>
+    </filter>
+    <filter id="chip-shadow" x="-6%" y="-8%" width="112%" height="120%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.04"/>
+    </filter>
+    <filter id="glow-dot" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="2.2" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#2563EB"/>
+    </marker>
+    <marker id="arrow-emerald" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#059669"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#D97706"/>
+    </marker>
+    <marker id="arrow-rose" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#E11D48"/>
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#0D9488"/>
+    </marker>
+  </defs>
+  <style>
+    .sans { font-family: Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif; }
+    .mono { font-family: 'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, 'Liberation Mono', monospace; }
+    .flow-line {
+      stroke-dasharray: 6 6;
+      animation: dashFlow 1.4s linear infinite;
+    }
+    .flow-line-rev {
+      stroke-dasharray: 6 6;
+      animation: dashFlowRev 1.6s linear infinite;
+    }
+    .pulse-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: pulseScale 2.4s ease-out infinite;
+    }
+    .float-slow {
+      animation: floatY 4.6s ease-in-out infinite;
+    }
+    .float-mid {
+      animation: floatY 4.6s ease-in-out 0.9s infinite;
+    }
+    .float-fast {
+      animation: floatY 4.6s ease-in-out 1.8s infinite;
+    }
+    .scan-bar {
+      animation: sweepX 5.5s ease-in-out infinite;
+    }
+    .stage-1 { animation: stageGlow 6s ease-in-out 0s infinite; }
+    .stage-2 { animation: stageGlow 6s ease-in-out 1.5s infinite; }
+    .stage-3 { animation: stageGlow 6s ease-in-out 3.0s infinite; }
+    .stage-4 { animation: stageGlow 6s ease-in-out 4.5s infinite; }
+    @keyframes dashFlow {
+      to { stroke-dashoffset: -24; }
+    }
+    @keyframes dashFlowRev {
+      to { stroke-dashoffset: 24; }
+    }
+    @keyframes pulseScale {
+      0%   { transform: scale(0.85); opacity: 0.85; }
+      70%  { transform: scale(2.1); opacity: 0; }
+      100% { transform: scale(2.1); opacity: 0; }
+    }
+    @keyframes floatY {
+      0%, 100% { transform: translateY(0px); }
+      50%      { transform: translateY(-4px); }
+    }
+    @keyframes sweepX {
+      0%, 100% { transform: translateX(0px); opacity: 0.35; }
+      50%      { transform: translateX(1060px); opacity: 0.75; }
+    }
+    @keyframes stageGlow {
+      0%, 30%, 100% { stroke-opacity: 0.25; }
+      15%           { stroke-opacity: 1; }
+    }
+  </style>
+
+<rect x="2" y="2" width="1356" height="836" rx="22" fill="url(#bg-grad)" stroke="#DCE4F0" stroke-width="1.5"/>
+<g filter="url(#card-shadow)">
+  <rect x="28" y="22" width="1304" height="74" rx="16" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2"/>
+
+    <g>
+      <circle cx="54" cy="48" r="5.5" fill="#2563EB" opacity="0.28" class="pulse-ring"/>
+      <circle cx="54" cy="48" r="3.5" fill="#2563EB"/>
+    </g>
+  <text x="70" y="54" class="sans" font-size="22" font-weight="800" fill="#0F172A">主流逆向工程软件、Frida/Unidbg 与安全环境全景对比 — NEXUS-RE OS v8.0</text>
+  <text x="70" y="78" class="sans" font-size="13" fill="#64748B">客观对标 IDA Pro 9 · Ghidra 11 · Binary Ninja · Frida + Unidbg · angr：零依赖裸机融合静态反编译、脱壳重建与免补环境执行</text>
+
+    <g>
+      <rect x="1016" y="36" width="146" height="26" rx="13" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1"/>
+      <text x="1089.0" y="53.14" text-anchor="middle" class="mono" font-size="11.5" font-weight="600" fill="#059669">ZERO-MOCK JNI</text>
+    </g>
+
+    <g>
+      <rect x="1172" y="36" width="138" height="26" rx="13" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
+      <text x="1241.0" y="53.14" text-anchor="middle" class="mono" font-size="11.5" font-weight="600" fill="#2563EB">100% OPEN SOURCE</text>
+    </g>
+</g>
+<g filter="url(#card-shadow)">
+  <rect x="28" y="114" width="1304" height="584" rx="16" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2"/>
+  <rect x="234" y="124" width="256" height="564" rx="12" fill="#ECFDF5" opacity="0.55" stroke="#A7F3D0" stroke-width="1.2"/>
+</g>
+<line x1="42" y1="166" x2="1318" y2="166" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="46" y="150" class="sans" font-size="13.5" font-weight="800" fill="#475569">核心对比维度</text>
+<text x="248" y="150" class="sans" font-size="13.5" font-weight="800" fill="#047857">NEXUS-RE OS v8.0</text>
+<text x="506" y="150" class="sans" font-size="13.5" font-weight="800" fill="#1D4ED8">IDA Pro 9 + Hex-Rays</text>
+<text x="718" y="150" class="sans" font-size="13.5" font-weight="800" fill="#B45309">Ghidra 11</text>
+<text x="902" y="150" class="sans" font-size="13.5" font-weight="800" fill="#0F766E">Frida + Unidbg</text>
+<text x="1098" y="150" class="sans" font-size="13.5" font-weight="800" fill="#475569">angr / Binary Ninja</text>
+
+    <g>
+      <circle cx="472" cy="145" r="5.5" fill="#059669" opacity="0.28" class="pulse-ring"/>
+      <circle cx="472" cy="145" r="3.5" fill="#059669"/>
+    </g>
+<text x="46" y="196" class="sans" font-size="12.5" font-weight="700" fill="#334155">运行形态与宿主依赖</text>
+<text x="248" y="196" class="sans" font-size="12.5" font-weight="700" fill="#065F46">✓ 独立裸机 OS (6.2MB ISO)</text>
+<text x="506" y="196" class="sans" font-size="12" fill="#475569">桌面软件 (需宿主 OS)</text>
+<text x="718" y="196" class="sans" font-size="12" fill="#475569">桌面软件 (依赖重型 JVM)</text>
+<text x="902" y="196" class="sans" font-size="12" fill="#475569">需真机 Root + Java 环境</text>
+<text x="1098" y="196" class="sans" font-size="12" fill="#475569">Python 框架 / 桌面软件</text>
+<line x1="42" y1="219" x2="1318" y2="219" stroke="#E2E8F0" stroke-width="1"/>
+<text x="46" y="247" class="sans" font-size="12.5" font-weight="700" fill="#334155">损坏 .so 脱壳与节表修复</text>
+<text x="248" y="247" class="sans" font-size="12.5" font-weight="700" fill="#065F46">✓ 内核零 Hook 脱壳+内置 SoFixer</text>
+<text x="506" y="247" class="sans" font-size="12" fill="#475569">无 (节表损坏报错需先修)</text>
+<text x="718" y="247" class="sans" font-size="12" fill="#475569">无 (需外部 dump+SoFixer)</text>
+<text x="902" y="247" class="sans" font-size="12" fill="#475569">Frida 易被检测/需配修复器</text>
+<text x="1098" y="247" class="sans" font-size="12" fill="#475569">无内置 ELF 动态节表重建</text>
+<line x1="42" y1="270" x2="1318" y2="270" stroke="#E2E8F0" stroke-width="1"/>
+<text x="46" y="298" class="sans" font-size="12.5" font-weight="700" fill="#334155">Android JNI 免补环境</text>
+<text x="248" y="298" class="sans" font-size="12.5" font-weight="700" fill="#065F46">✓ 惰性代理句柄+SMT自动过校验</text>
+<text x="506" y="298" class="sans" font-size="12" fill="#475569">无 JNI 模拟执行能力</text>
+<text x="718" y="298" class="sans" font-size="12" fill="#475569">无 JNI 模拟执行能力</text>
+<text x="902" y="298" class="sans" font-size="12" fill="#475569">遇未知 JNI 即崩需手写补桩</text>
+<text x="1098" y="298" class="sans" font-size="12" fill="#475569">angr 可符号化但无 JNI 表</text>
+<line x1="42" y1="321" x2="1318" y2="321" stroke="#E2E8F0" stroke-width="1"/>
+<text x="46" y="349" class="sans" font-size="12.5" font-weight="700" fill="#334155">硬件级隔离运行沙箱</text>
+<text x="248" y="349" class="sans" font-size="12.5" font-weight="700" fill="#065F46">✓ 原生 CPL=3 + 128M W^X 页表</text>
+<text x="506" y="349" class="sans" font-size="12" fill="#475569">无 (需另配虚拟机防逃逸)</text>
+<text x="718" y="349" class="sans" font-size="12" fill="#475569">无内置执行沙箱</text>
+<text x="902" y="349" class="sans" font-size="12" fill="#475569">Unicorn 纯用户态模拟</text>
+<text x="1098" y="349" class="sans" font-size="12" fill="#475569">纯模拟或无内置硬件沙箱</text>
+<line x1="42" y1="372" x2="1318" y2="372" stroke="#E2E8F0" stroke-width="1"/>
+<text x="46" y="400" class="sans" font-size="12.5" font-weight="700" fill="#334155">多架构伪 C &amp; SSA 微码</text>
+<text x="248" y="400" class="sans" font-size="12.5" font-weight="700" fill="#065F46">✓ 四架构伪 C + NXIR SSA O2</text>
+<text x="506" y="400" class="sans" font-size="12" fill="#475569">行业最高成熟度 (高价授权)</text>
+<text x="718" y="400" class="sans" font-size="12" fill="#475569">数十架构反编译 (免费强项)</text>
+<text x="902" y="400" class="sans" font-size="12" fill="#475569">无静态反编译/无伪 C</text>
+<text x="1098" y="400" class="sans" font-size="12" fill="#475569">Binja 优雅多层 IL 体系</text>
+<line x1="42" y1="423" x2="1318" y2="423" stroke="#E2E8F0" stroke-width="1"/>
+<text x="46" y="451" class="sans" font-size="12.5" font-weight="700" fill="#334155">无符号大样本极速索引</text>
+<text x="248" y="451" class="sans" font-size="12.5" font-weight="700" fill="#065F46">✓ .eh_frame 千函数 + O(1) 哈希</text>
+<text x="506" y="451" class="sans" font-size="12" fill="#475569">商业级成熟 FLIRT+eh_frame</text>
+<text x="718" y="451" class="sans" font-size="12" fill="#475569">支持但大文件索引偏慢</text>
+<text x="902" y="451" class="sans" font-size="12" fill="#475569">无静态全局符号库能力</text>
+<text x="1098" y="451" class="sans" font-size="12" fill="#475569">Binja 快 / angr 偏重</text>
+<line x1="42" y1="474" x2="1318" y2="474" stroke="#E2E8F0" stroke-width="1"/>
+<text x="46" y="502" class="sans" font-size="12.5" font-weight="700" fill="#334155">覆盖率灰盒快照 Fuzzer</text>
+<text x="248" y="502" class="sans" font-size="12.5" font-weight="700" fill="#065F46">✓ 内核原生集成 (fuzz 命令)</text>
+<text x="506" y="502" class="sans" font-size="12" fill="#475569">无原生集成</text>
+<text x="718" y="502" class="sans" font-size="12" fill="#475569">无原生集成</text>
+<text x="902" y="502" class="sans" font-size="12" fill="#475569">需外接 Frida-Stalker/AFL</text>
+<text x="1098" y="502" class="sans" font-size="12" fill="#475569">需外部桥接 AFL++ 插桩</text>
+<line x1="42" y1="525" x2="1318" y2="525" stroke="#E2E8F0" stroke-width="1"/>
+<text x="46" y="553" class="sans" font-size="12.5" font-weight="700" fill="#334155">C++ 虚表 &amp; OLLVM 反混淆</text>
+<text x="248" y="553" class="sans" font-size="12.5" font-weight="700" fill="#065F46">✓ 原生 rtti / deflat / mba</text>
+<text x="506" y="553" class="sans" font-size="12" fill="#475569">支持 RTTI (脱混淆需插件)</text>
+<text x="718" y="553" class="sans" font-size="12" fill="#475569">支持 RTTI (脱混淆靠脚本)</text>
+<text x="902" y="553" class="sans" font-size="12" fill="#475569">仅动态 Trace 无控制流重建</text>
+<text x="1098" y="553" class="sans" font-size="12" fill="#475569">适合写脚本/插件脱混淆</text>
+<line x1="42" y1="576" x2="1318" y2="576" stroke="#E2E8F0" stroke-width="1"/>
+<text x="46" y="604" class="sans" font-size="12.5" font-weight="700" fill="#334155">CWE 审计 &amp; SARIF 2.1</text>
+<text x="248" y="604" class="sans" font-size="12.5" font-weight="700" fill="#065F46">✓ 原生一键 audit + SARIF</text>
+<text x="506" y="604" class="sans" font-size="12" fill="#475569">需额外商业安全插件</text>
+<text x="718" y="604" class="sans" font-size="12" fill="#475569">需自写导出脚本</text>
+<text x="902" y="604" class="sans" font-size="12" fill="#475569">无静态漏洞源汇审计</text>
+<text x="1098" y="604" class="sans" font-size="12" fill="#475569">需付费 Sidekick 或自写</text>
+<line x1="42" y1="627" x2="1318" y2="627" stroke="#E2E8F0" stroke-width="1"/>
+<text x="46" y="655" class="sans" font-size="12.5" font-weight="700" fill="#334155">开源授权与总体成本</text>
+<text x="248" y="655" class="sans" font-size="12.5" font-weight="700" fill="#065F46">✓ 100% 开源免费 (全栈透明)</text>
+<text x="506" y="655" class="sans" font-size="12" fill="#475569">商业闭源 (数千~万美元/年)</text>
+<text x="718" y="655" class="sans" font-size="12" fill="#475569">开源免费 (Apache 2.0)</text>
+<text x="902" y="655" class="sans" font-size="12" fill="#475569">开源免费 (工具链分散)</text>
+<text x="1098" y="655" class="sans" font-size="12" fill="#475569">angr 开源 / Binja 商业</text>
+<g filter="url(#card-shadow)">
+  <rect x="28" y="714" width="1304" height="104" rx="16" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.2"/>
+  <rect x="28" y="714" width="7" height="104" rx="3.5" fill="#2563EB"/>
+  <text x="52" y="742" class="sans" font-size="14.5" font-weight="800" fill="#0F172A">客观选型指南：打通「静态反编译 IDE + Frida 内存脱壳 + Unidbg 免补环境沙箱」的一体化闭环</text>
+  <text x="52" y="768" class="sans" font-size="12.5" fill="#475569">• 超大型桌面软件深度交互逆向或冷门 DSP 芯片：推荐配合 IDA Pro 9 / Ghidra 11（NEXUS-RE 修复后的 .so 可直接拖入 IDA/Ghidra）。</text>
+  <text x="52" y="794" class="sans" font-size="12.5" font-weight="700" fill="#047857">• 损坏 .so 无感脱壳重建、ARM64 JNI 免写代码补环境直跑、千级无符号函数极速索引与【伪 C+SMT+Fuzz】一站闭环：首选 NEXUS-RE OS！</text>
+</g>
+</svg>

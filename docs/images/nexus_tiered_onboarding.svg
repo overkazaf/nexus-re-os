@@ -1,0 +1,270 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1360 900" width="1360" height="900">
+
+  <defs>
+    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FAFBFD"/>
+      <stop offset="55%" stop-color="#F4F7FB"/>
+      <stop offset="100%" stop-color="#EEF3F9"/>
+    </linearGradient>
+    <linearGradient id="header-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#F8FAFC"/>
+    </linearGradient>
+    <linearGradient id="blue-soft" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#EFF6FF"/>
+      <stop offset="100%" stop-color="#DBEAFE" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="emerald-soft" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ECFDF5"/>
+      <stop offset="100%" stop-color="#D1FAE5" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="amber-soft" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFBEB"/>
+      <stop offset="100%" stop-color="#FEF3C7" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="rose-soft" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFF1F2"/>
+      <stop offset="100%" stop-color="#FFE4E6" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="teal-soft" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F0FDFA"/>
+      <stop offset="100%" stop-color="#CCFBF1" stop-opacity="0.45"/>
+    </linearGradient>
+    <filter id="card-shadow" x="-6%" y="-6%" width="112%" height="116%">
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#0F172A" flood-opacity="0.055"/>
+      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#0F172A" flood-opacity="0.035"/>
+    </filter>
+    <filter id="chip-shadow" x="-6%" y="-8%" width="112%" height="120%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.04"/>
+    </filter>
+    <filter id="glow-dot" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="2.2" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#2563EB"/>
+    </marker>
+    <marker id="arrow-emerald" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#059669"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#D97706"/>
+    </marker>
+    <marker id="arrow-rose" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#E11D48"/>
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#0D9488"/>
+    </marker>
+  </defs>
+  <style>
+    .sans { font-family: Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif; }
+    .mono { font-family: 'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, 'Liberation Mono', monospace; }
+    .flow-line {
+      stroke-dasharray: 6 6;
+      animation: dashFlow 1.4s linear infinite;
+    }
+    .flow-line-rev {
+      stroke-dasharray: 6 6;
+      animation: dashFlowRev 1.6s linear infinite;
+    }
+    .pulse-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: pulseScale 2.4s ease-out infinite;
+    }
+    .float-slow {
+      animation: floatY 4.6s ease-in-out infinite;
+    }
+    .float-mid {
+      animation: floatY 4.6s ease-in-out 0.9s infinite;
+    }
+    .float-fast {
+      animation: floatY 4.6s ease-in-out 1.8s infinite;
+    }
+    .scan-bar {
+      animation: sweepX 5.5s ease-in-out infinite;
+    }
+    .stage-1 { animation: stageGlow 6s ease-in-out 0s infinite; }
+    .stage-2 { animation: stageGlow 6s ease-in-out 1.5s infinite; }
+    .stage-3 { animation: stageGlow 6s ease-in-out 3.0s infinite; }
+    .stage-4 { animation: stageGlow 6s ease-in-out 4.5s infinite; }
+    @keyframes dashFlow {
+      to { stroke-dashoffset: -24; }
+    }
+    @keyframes dashFlowRev {
+      to { stroke-dashoffset: 24; }
+    }
+    @keyframes pulseScale {
+      0%   { transform: scale(0.85); opacity: 0.85; }
+      70%  { transform: scale(2.1); opacity: 0; }
+      100% { transform: scale(2.1); opacity: 0; }
+    }
+    @keyframes floatY {
+      0%, 100% { transform: translateY(0px); }
+      50%      { transform: translateY(-4px); }
+    }
+    @keyframes sweepX {
+      0%, 100% { transform: translateX(0px); opacity: 0.35; }
+      50%      { transform: translateX(1060px); opacity: 0.75; }
+    }
+    @keyframes stageGlow {
+      0%, 30%, 100% { stroke-opacity: 0.25; }
+      15%           { stroke-opacity: 1; }
+    }
+  </style>
+
+<rect x="2" y="2" width="1356" height="896" rx="22" fill="url(#bg-grad)" stroke="#DCE4F0" stroke-width="1.5"/>
+<g filter="url(#card-shadow)">
+  <rect x="28" y="22" width="1304" height="74" rx="16" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2"/>
+
+    <g>
+      <circle cx="54" cy="48" r="5.5" fill="#059669" opacity="0.28" class="pulse-ring"/>
+      <circle cx="54" cy="48" r="3.5" fill="#059669"/>
+    </g>
+  <text x="70" y="54" class="sans" font-size="22" font-weight="800" fill="#0F172A">零门槛三阶快速上手路线图 — 从第一次接触逆向到大型商业软件审计</text>
+  <text x="70" y="78" class="sans" font-size="13" fill="#64748B">不用配任何复杂的虚拟机与 Python 环境，开机自带 10 个靶机样本：无论你是大一新生、安全工程师还是内核极客，3 分钟即可上手</text>
+
+    <g>
+      <rect x="1028" y="36" width="138" height="26" rx="13" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1"/>
+      <text x="1097.0" y="53.14" text-anchor="middle" class="mono" font-size="11.5" font-weight="600" fill="#059669">ZERO ENV SETUP</text>
+    </g>
+
+    <g>
+      <rect x="1176" y="36" width="134" height="26" rx="13" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
+      <text x="1243.0" y="53.14" text-anchor="middle" class="mono" font-size="11.5" font-weight="600" fill="#2563EB">3 SKILL TIERS</text>
+    </g>
+</g>
+<g filter="url(#card-shadow)">
+  <rect x="28" y="116" width="416" height="756" rx="16" fill="#FFFFFF" stroke="#A7F3D0" stroke-width="1.5"/>
+  <rect x="28" y="116" width="416" height="42" rx="16" fill="url(#emerald-soft)"/>
+  <text x="46" y="143" class="sans" font-size="15.5" font-weight="800" fill="#059669">LEVEL 01 · 零基础新手 (3 分钟通关)</text>
+</g>
+<text x="46" y="180" class="sans" font-size="12.5" font-weight="600" fill="#334155">刚学 C 语言的同学、编程爱好者（不懂汇编也能玩！）</text>
+<rect x="44" y="194" width="384" height="34" rx="8" fill="#F8FAFC" stroke="#A7F3D0"/>
+<text x="56" y="216" class="sans" font-size="12" font-weight="600" fill="#059669">比喻：就像给黑盒程序拍 X 光片，一键把机器码变回 C 语言</text>
+<path id="t1-track" d="M 56 266 L 56 788" fill="none" stroke="#A7F3D0" stroke-width="2.5" class="flow-line"/>
+<circle cx="56" cy="268" r="6" fill="#FFFFFF" stroke="#059669" stroke-width="2.5"/>
+<rect x="72" y="244" width="356" height="136" rx="12" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
+<text x="86" y="270" class="sans" font-size="13.5" font-weight="700" fill="#0F172A">1. 打开内置的密码锁练手程序</text>
+<rect x="86" y="282" width="328" height="32" rx="7" fill="#F1F5F9" stroke="#CBD5E1"/>
+<text x="98" y="303" class="mono" font-size="11.5" font-weight="700" fill="#059669">$ open samples/crackme_01_xor</text>
+<text x="86" y="340" class="sans" font-size="12" fill="#475569">开机自带 10 个不同难度样本，</text>
+<text x="86" y="361" class="sans" font-size="12" fill="#64748B">直接在防爆隔离舱中安全打开。</text>
+<circle cx="56" cy="422" r="6" fill="#FFFFFF" stroke="#059669" stroke-width="2.5"/>
+<rect x="72" y="398" width="356" height="136" rx="12" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
+<text x="86" y="424" class="sans" font-size="13.5" font-weight="700" fill="#0F172A">2. 按 F6 一键翻译成 C 语言代码</text>
+<rect x="86" y="436" width="328" height="32" rx="7" fill="#F1F5F9" stroke="#CBD5E1"/>
+<text x="98" y="457" class="mono" font-size="11.5" font-weight="700" fill="#059669">$ pdc main   # 或直接按键盘 [F6]</text>
+<text x="86" y="494" class="sans" font-size="12" fill="#475569">看不懂汇编没关系！左边窗口立刻</text>
+<text x="86" y="515" class="sans" font-size="12" fill="#64748B">变成熟悉的 if / else 结构化代码。</text>
+<circle cx="56" cy="576" r="6" fill="#FFFFFF" stroke="#059669" stroke-width="2.5"/>
+<rect x="72" y="552" width="356" height="136" rx="12" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
+<text x="86" y="578" class="sans" font-size="13.5" font-weight="700" fill="#0F172A">3. 让插件自动揪出隐藏的密码</text>
+<rect x="86" y="590" width="328" height="32" rx="7" fill="#F1F5F9" stroke="#CBD5E1"/>
+<text x="98" y="611" class="mono" font-size="11.5" font-weight="700" fill="#059669">$ deobf      # 自动解开异或隐藏文字</text>
+<text x="86" y="648" class="sans" font-size="12" fill="#475569">1 秒自动还原被异或隐藏的明文：</text>
+<text x="86" y="669" class="sans" font-size="12" fill="#64748B">NEXUS{r1ng0_dyn4m1c_pwn}！</text>
+<circle cx="56" cy="730" r="6" fill="#FFFFFF" stroke="#059669" stroke-width="2.5"/>
+<rect x="72" y="706" width="356" height="136" rx="12" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
+<text x="86" y="732" class="sans" font-size="13.5" font-weight="700" fill="#0F172A">4. 输入密码开锁 + 导出体检报告</text>
+<rect x="86" y="744" width="328" height="32" rx="7" fill="#F1F5F9" stroke="#CBD5E1"/>
+<text x="98" y="765" class="mono" font-size="11.5" font-weight="700" fill="#059669">$ run NEXUS{r1ng0_dyn4m1c_pwn}</text>
+<text x="86" y="802" class="sans" font-size="12" fill="#475569">实机看到 ACCESS GRANTED，并用</text>
+<text x="86" y="823" class="sans" font-size="12" fill="#64748B">report 一键导出 Markdown 报告。</text>
+
+    <circle r="4.8" fill="#059669" filter="url(#glow-dot)">
+      <animateMotion dur="3.6s" begin="0.0s" repeatCount="indefinite">
+        <mpath href="#t1-track"/>
+      </animateMotion>
+    </circle>
+<g filter="url(#card-shadow)">
+  <rect x="472" y="116" width="416" height="756" rx="16" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.5"/>
+  <rect x="472" y="116" width="416" height="42" rx="16" fill="url(#blue-soft)"/>
+  <text x="490" y="143" class="sans" font-size="15.5" font-weight="800" fill="#2563EB">LEVEL 02 · 进阶安全与商业软件审计</text>
+</g>
+<text x="490" y="180" class="sans" font-size="12.5" font-weight="600" fill="#334155">二进制安全研究员、CTF 选手、商业软件/固件审计工程师</text>
+<rect x="488" y="194" width="384" height="34" rx="8" fill="#F8FAFC" stroke="#BFDBFE"/>
+<text x="500" y="216" class="sans" font-size="12" font-weight="600" fill="#2563EB">痛点：面对无符号 Strip 大程序、OLLVM 混淆与无明文方程</text>
+<path id="t2-track" d="M 500 266 L 500 788" fill="none" stroke="#BFDBFE" stroke-width="2.5" class="flow-line"/>
+<circle cx="500" cy="268" r="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="2.5"/>
+<rect x="516" y="244" width="356" height="136" rx="12" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
+<text x="530" y="270" class="sans" font-size="13.5" font-weight="700" fill="#0F172A">A. 损坏 .so 内存脱壳与免补环境直跑</text>
+<rect x="530" y="282" width="328" height="32" rx="7" fill="#F1F5F9" stroke="#CBD5E1"/>
+<text x="542" y="303" class="mono" font-size="11.5" font-weight="700" fill="#2563EB">$ sofix dump  |  jnirun signRequest</text>
+<text x="530" y="340" class="sans" font-size="12" fill="#475569">零 Hook 跑完 .init_array 重建节表；</text>
+<text x="530" y="361" class="sans" font-size="12" fill="#64748B">236 槽 JNI + SMT 免写一行补环境代码！</text>
+<circle cx="500" cy="422" r="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="2.5"/>
+<rect x="516" y="398" width="356" height="136" rx="12" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
+<text x="530" y="424" class="sans" font-size="13.5" font-weight="700" fill="#0F172A">B. 千级无符号 Strip 商业软件极速恢复</text>
+<rect x="530" y="436" width="328" height="32" rx="7" fill="#F1F5F9" stroke="#CBD5E1"/>
+<text x="542" y="457" class="mono" font-size="11.5" font-weight="700" fill="#2563EB">$ open samples/commercial_stripped_app.elf</text>
+<text x="530" y="494" class="sans" font-size="12" fill="#475569">利用 .eh_frame 与 4 核 SMP 并发索引，</text>
+<text x="530" y="515" class="sans" font-size="12" fill="#64748B">毫秒级还原 1,062 无符号函数与 @plt！</text>
+<circle cx="500" cy="576" r="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="2.5"/>
+<rect x="516" y="552" width="356" height="136" rx="12" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
+<text x="530" y="578" class="sans" font-size="13.5" font-weight="700" fill="#0F172A">C. 一键拉直 OLLVM 混淆 + 灰盒 Fuzz</text>
+<rect x="530" y="590" width="328" height="32" rx="7" fill="#F1F5F9" stroke="#CBD5E1"/>
+<text x="542" y="611" class="mono" font-size="11.5" font-weight="700" fill="#2563EB">$ deflat  |  mba  |  fuzz 400 AAAA</text>
+<text x="530" y="648" class="sans" font-size="12" fill="#475569">自动拉直 switch 状态机，覆盖率反馈</text>
+<text x="530" y="669" class="sans" font-size="12" fill="#64748B">仅 77 次执行秒破 42.9 亿组合状态锁！</text>
+<circle cx="500" cy="730" r="6" fill="#FFFFFF" stroke="#2563EB" stroke-width="2.5"/>
+<rect x="516" y="706" width="356" height="136" rx="12" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
+<text x="530" y="732" class="sans" font-size="13.5" font-weight="700" fill="#0F172A">D. 符号执行解方程 &amp; CWE 漏洞 SARIF</text>
+<rect x="530" y="744" width="328" height="32" rx="7" fill="#F1F5F9" stroke="#CBD5E1"/>
+<text x="542" y="765" class="mono" font-size="11.5" font-weight="700" fill="#2563EB">$ symexec ... verify | audit | sarif</text>
+<text x="530" y="802" class="sans" font-size="12" fill="#475569">SMT 秒解耦合方程并回灌沙箱验证；</text>
+<text x="530" y="823" class="sans" font-size="12" fill="#64748B">静态检出 CWE-121 栈溢出导出 SARIF。</text>
+
+    <circle r="4.8" fill="#2563EB" filter="url(#glow-dot)">
+      <animateMotion dur="3.6s" begin="0.5s" repeatCount="indefinite">
+        <mpath href="#t2-track"/>
+      </animateMotion>
+    </circle>
+<g filter="url(#card-shadow)">
+  <rect x="916" y="116" width="416" height="756" rx="16" fill="#FFFFFF" stroke="#FDE68A" stroke-width="1.5"/>
+  <rect x="916" y="116" width="416" height="42" rx="16" fill="url(#amber-soft)"/>
+  <text x="934" y="143" class="sans" font-size="15.5" font-weight="800" fill="#D97706">LEVEL 03 · 高阶架构师与内核极客</text>
+</g>
+<text x="934" y="180" class="sans" font-size="12.5" font-weight="600" fill="#334155">操作系统爱好者、反编译器研发者、企业安全技术负责人</text>
+<rect x="932" y="194" width="384" height="34" rx="8" fill="#F8FAFC" stroke="#FDE68A"/>
+<text x="944" y="216" class="sans" font-size="12" font-weight="600" fill="#D97706">乐趣：透视 SSA 编译器中间层 + 免重启热注入自己的 C++ 插件</text>
+<path id="t3-track" d="M 944 266 L 944 788" fill="none" stroke="#FDE68A" stroke-width="2.5" class="flow-line"/>
+<circle cx="944" cy="268" r="6" fill="#FFFFFF" stroke="#D97706" stroke-width="2.5"/>
+<rect x="960" y="244" width="356" height="136" rx="12" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
+<text x="974" y="270" class="sans" font-size="13.5" font-weight="700" fill="#0F172A">A. 审查 SSA 微码与 C++ 多态虚函数表</text>
+<rect x="974" y="282" width="328" height="32" rx="7" fill="#F1F5F9" stroke="#CBD5E1"/>
+<text x="986" y="303" class="mono" font-size="11.5" font-weight="700" fill="#D97706">$ ir verify_license  |  rtti  |  til</text>
+<text x="974" y="340" class="sans" font-size="12" fill="#475569">检视 PHI 汇合节点与死代码消除，</text>
+<text x="974" y="361" class="sans" font-size="12" fill="#64748B">自动重建 C++ 继承树与虚函数表结构体。</text>
+<circle cx="944" cy="422" r="6" fill="#FFFFFF" stroke="#D97706" stroke-width="2.5"/>
+<rect x="960" y="398" width="356" height="136" rx="12" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
+<text x="974" y="424" class="sans" font-size="13.5" font-weight="700" fill="#0F172A">B. 32 帧时光倒流 + 宿主机 GDB 直连</text>
+<rect x="974" y="436" width="328" height="32" rx="7" fill="#F1F5F9" stroke="#CBD5E1"/>
+<text x="986" y="457" class="mono" font-size="11.5" font-weight="700" fill="#D97706">$ rstep 5 [F9]  |  snap diff  |  gdbstub</text>
+<text x="974" y="494" class="sans" font-size="12" fill="#475569">单步过头按 F9 倒退 5 条指令！或用</text>
+<text x="974" y="515" class="sans" font-size="12" fill="#64748B">宿主机真实 GNU GDB 15 / IDA 挂载。</text>
+<circle cx="944" cy="576" r="6" fill="#FFFFFF" stroke="#D97706" stroke-width="2.5"/>
+<rect x="960" y="552" width="356" height="136" rx="12" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
+<text x="974" y="578" class="sans" font-size="13.5" font-weight="700" fill="#0F172A">C. 20 行 C++20 定制插件免重启热注入</text>
+<rect x="974" y="590" width="328" height="32" rx="7" fill="#F1F5F9" stroke="#CBD5E1"/>
+<text x="986" y="611" class="mono" font-size="11.5" font-weight="700" fill="#D97706">$ python3 hotload_plugin.py my.cpp</text>
+<text x="974" y="648" class="sans" font-size="12" fill="#475569">调用 33 项内核 API，经串口毫秒级</text>
+<text x="974" y="669" class="sans" font-size="12" fill="#64748B">动态重定位上线自定义命令与陷阱钩子！</text>
+<circle cx="944" cy="730" r="6" fill="#FFFFFF" stroke="#D97706" stroke-width="2.5"/>
+<rect x="960" y="706" width="356" height="136" rx="12" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
+<text x="974" y="732" class="sans" font-size="13.5" font-weight="700" fill="#0F172A">D. 团队协同同步与双冷重启自动化 CI</text>
+<rect x="974" y="744" width="328" height="32" rx="7" fill="#F1F5F9" stroke="#CBD5E1"/>
+<text x="986" y="765" class="mono" font-size="11.5" font-weight="700" fill="#D97706">$ sync commit alice_v1 | proj save</text>
+<text x="974" y="802" class="sans" font-size="12" fill="#475569">像 Git 一样增量合并批注，全部数据</text>
+<text x="974" y="823" class="sans" font-size="12" fill="#64748B">落盘 ATA 磁盘跨冷重启分毫无损。</text>
+
+    <circle r="4.8" fill="#D97706" filter="url(#glow-dot)">
+      <animateMotion dur="3.6s" begin="0.9s" repeatCount="indefinite">
+        <mpath href="#t3-track"/>
+      </animateMotion>
+    </circle>
+</svg>

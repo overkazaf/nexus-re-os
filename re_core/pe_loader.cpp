@@ -1,5 +1,7 @@
 #include "pe_win64.h"
 #include "re_core.h"
+#include "scale_index.h"
+#include "unwind_plt.h"
 #include "klibc.h"
 #include "memory.h"
 #include "sandbox.h"
@@ -1080,8 +1082,11 @@ bool pe64_load_image(const char *filepath, const uint8_t *raw_bytes, size_t raw_
                   (unsigned long long)g_target.entry_vaddr,
                   g_target.import_count);
 
+    scale_index_reset();
     re_extract_strings(4);
     re_analyze_xrefs_and_functions();
+    unwind_recover_all(nullptr);
+    scale_build_smp_index(nullptr);
     sandbox_reset_target("");
     ui_set_cursor(g_target.entry_vaddr);
     plugin_run_analyzers();

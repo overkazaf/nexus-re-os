@@ -1,35 +1,12 @@
 #!/usr/bin/env python3
 """
-NEXUS-RE OS v7.0 SINGULARITY — Automated End-to-End Multi-Arch, 4-Core SMP & RE Workstation Suite
-=================================================================================================
-Boots `build/nexus-re.iso` under `qemu-system-x86_64 -smp 4` with a fresh 16-MiB ATA
+NEXUS-RE OS v8.0 ENTERPRISE — Automated End-to-End Multi-Arch, 4-Core SMP & Zero-Mock JNI Suite
+===============================================================================================
+Boots `build/nexus-re.iso` under `qemu-system-x86_64 -smp 4 -m 512M` with a fresh 16-MiB ATA
 persistent disk (`build/persist.img`) across TWO Cold Boots and deterministically
-verifies all 22 v7.0 SINGULARITY commercial-grade architectural deliverables:
+verifies all 28 v8.0 ENTERPRISE commercial-grade architectural deliverables.
 
-  [01] 4-Core SMP APIC Wakeup & Parallel Sweep (BSP + 3 APs, 4-core job distribution)
-  [02] x86_64 ELF64 Crackme + Static XOR `deobf` + Ring-3 Sandbox Execution
-  [03] Ring-3 `CPL=3` + 4-KiB `W^X` Hardware NX Stack Isolation Trap
-  [04] Windows x64 `PE32+` ImageBase Rebasing & Win32 IAT Thunk Execution
-  [05] ARM64 (`AArch64`) Disassembly, `deobf` & `xemu` Cross-Arch Execution
-  [06] RISC-V 64 (`RV64IMAC`) Disassembly, `deobf` & `xemu` Cross-Arch Execution
-  [07] Time-Travel Reverse-Step (`rstep`) Exact Register & RIP Rewind
-  [08] Interactive Symbol/Var Rename + C Structs + Pseudo-C + `.nxproj` Save
-  [09] Lighthouse Code-Coverage & Differential Profiler (`cov diff`)
-  [10] Whole-Program Call-Graph & Executive Markdown Audit Report (`cg` + `report`)
-  [11] String-to-Code XREF & Memory Forensics (`strxref` + `memmap`)
-  [12] NXIR Medium-Level SSA Microcode & Optimizer (`ir verify_license`)
-  [13] Commercial Platform Type Libraries, Prototypes & Insn Mix (`til` + `imix`)
-  [14] Symbolic Execution & Coupled Bitvector SMT Solver (`symexec ... verify`)
-  [15] Commercial CWE Taint Sink Auditor & OASIS SARIF v2.1.0 Export (`audit` + `sarif`)
-  [16] C++ ABI Demangler, RTTI & VTable Hierarchy Recovery (`rtti` + `demangle`)
-  [17] OLLVM Control-Flow De-Flattening & 256-Vector MBA Simplifier (`deflat` + `mba`)
-  [18] In-Kernel Coverage-Guided Greybox Snapshot Fuzzer (`fuzz 400 AAAA`)
-  [19] Lumina / BinSync-Style Multi-Analyst Collaborative Sync (`sync commit` + `sync pull`)
-  [20] Cold Reboot #2 `.sarif` + `.md` + `.nxproj` Persistence Verification
-  [21] Structural & Instruction-Level Binary Diffing (`bindiff samples/crackme_01_xor LIVE`)
-  [22] Live Host `GNU gdb` Remote Serial Protocol (RSP) Attach over COM2 (`CS=0x33`)
-
-Exits with status 0 if and only if all 22 checks pass.
+Exits with status 0 if and only if all 28 checks pass.
 """
 
 from __future__ import annotations
@@ -109,7 +86,7 @@ class QemuNexusSession:
             "qemu-system-x86_64",
             "-cdrom", str(self.iso_path),
             "-drive", f"file={self.persist_img},format=raw,if=ide,index=0",
-            "-m", "256M",
+            "-m", "512M",
             "-smp", str(self.smp_cores),
             "-display", "none",
             "-monitor", "none",
@@ -279,7 +256,7 @@ def main() -> int:
     print(
         f"\n{C_CYAN}{C_BOLD}"
         "==============================================================================\n"
-        "  NEXUS-RE OS v7.0 SINGULARITY // AUTOMATED 22-CHECK 2-BOOT QEMU SUITE (-smp 4)\n"
+        "  NEXUS-RE OS v8.0 ENTERPRISE // AUTOMATED 30-CHECK 2-BOOT QEMU SUITE (-smp 4)\n"
         "=============================================================================="
         f"{C_RESET}"
     )
@@ -766,18 +743,282 @@ def main() -> int:
             check_19_collab_sync,
         )
 
+        # 20. v8.0 Commercial Stripped Binary .eh_frame Unwind & Dynamic @plt Synthesis
+        def check_20_commercial_ehframe_plt() -> str:
+            out = vm1.run_cmd(
+                "open samples/commercial_stripped_app.elf; unwind",
+                timeout=35.0,
+            )
+            if "nexus_ext_crypto_mix@plt" not in out:
+                raise AssertionError(
+                    f"Expected synthesized dynamic PLT stub 'nexus_ext_crypto_mix@plt' in unwind output:\n{out}"
+                )
+            m_fn = re.search(r"([1-9][0-9]{3,})\s*(?:functions|FDE|stripped|recovered)", out, re.IGNORECASE)
+            if not m_fn:
+                # Also accept key:value telemetry lines such as `.eh_frame ... : 1063`
+                nums = [int(x) for x in re.findall(r"\b(1[0-9]{3})\b", out)]
+                if not any(n >= 1060 for n in nums):
+                    raise AssertionError(
+                        f"Expected >= 1,060 stripped frameless functions recovered via .eh_frame:\n{out}"
+                    )
+                fn_cnt = max(nums)
+            else:
+                fn_cnt = int(m_fn.group(1))
+            return f"Recovered {fn_cnt} stripped -O2 functions via .eh_frame CFI + synthesized @plt stubs"
+
+        run_check(
+            results,
+            20,
+            "Commercial Stripped Binary .eh_frame Unwind & @plt Synthesis",
+            check_20_commercial_ehframe_plt,
+        )
+
+        # 21. v8.0 128 MiB Enterprise Scale Index: 4-Core SMP Indexer & O(1) FNV-1a Hash Benchmark
+        def check_21_enterprise_scale_index() -> str:
+            out = vm1.run_cmd(
+                "scale status; scale bench; scale find nexus_ext_crypto_mix@plt; scale funcs 25",
+                timeout=35.0,
+            )
+            if "[SCALE O(1) HIT]" not in out or "nexus_ext_crypto_mix@plt" not in out:
+                raise AssertionError(
+                    f"Expected O(1) FNV-1a hash lookup HIT for 'nexus_ext_crypto_mix@plt':\n{out}"
+                )
+            nums = [int(x) for x in re.findall(r"\b(1[0-9]{3})\b", out)]
+            if not any(n >= 1060 for n in nums):
+                raise AssertionError(
+                    f"Expected >= 1,060 indexed functions/symbols in Enterprise Scale Index:\n{out}"
+                )
+            if "O(1)" not in out or "O(log N)" not in out:
+                raise AssertionError(
+                    f"Expected O(1) vs O(log N) vs O(N) benchmark telemetry in 'scale bench':\n{out}"
+                )
+            return f"Indexed {max(nums)}+ symbols/functions on 4 SMP cores + O(1) FNV-1a HIT & paginated funcs"
+
+        run_check(
+            results,
+            21,
+            "128 MiB Enterprise 65K O(1) Hash & 4-Core SMP Parallel Indexer",
+            check_21_enterprise_scale_index,
+        )
+
+        # 22. v8.0 UTF-16LE Wide Strings, Commercial Ring-3 Execution & Win64 DLL ModGraph
+        def check_22_wstrings_modgraph() -> str:
+            out = vm1.run_cmd(
+                "wstrings; run; open samples/win64_vault.exe; modgraph",
+                timeout=35.0,
+            )
+            if "NEXUS_ENTERPRISE_CORE_v8.0" not in out:
+                raise AssertionError(
+                    f"Expected UTF-16LE wide string 'NEXUS_ENTERPRISE_CORE_v8.0' in 'wstrings':\n{out}"
+                )
+            if "[ENTERPRISE-APP]" not in out:
+                raise AssertionError(
+                    f"Expected commercial stripped PIE app Ring-3 execution banner '[ENTERPRISE-APP]':\n{out}"
+                )
+            if "kernel32.dll" not in out.lower():
+                raise AssertionError(
+                    f"Expected Win64 PE32+ DLL dependency tree ('KERNEL32.dll') in 'modgraph':\n{out}"
+                )
+            return "Extracted UTF-16LE wide strings + XREFs, ran 1,062-func stripped app & mapped Win64 DLL tree"
+
+        run_check(
+            results,
+            22,
+            "UTF-16LE Wide-String XREFs, Commercial Execution & DLL ModGraph",
+            check_22_wstrings_modgraph,
+        )
+
+        # 23. v8.0 SoFixer: Corrupted & Packed .so Zero-Hook Unpack + PT_DYNAMIC Elf64_Shdr Rebuild
+        def check_23_sofixer_unpack_rebuild() -> str:
+            out = vm1.run_cmd(
+                "open samples/corrupted_packed_demo.so; "
+                "sofix status; "
+                "exports; "
+                "sofix dump disk/repaired_vault.so; "
+                "sec; "
+                "pdc compute_vault_token",
+                timeout=40.0,
+            )
+            low = out.lower()
+            if "dead0000dead0000" not in low:
+                raise AssertionError(
+                    f"Expected SoFixer to detect corrupted e_shoff=0xDEAD0000DEAD0000:\n{out}"
+                )
+            if ".dynsym" not in out or ".text" not in out:
+                raise AssertionError(
+                    f"Expected rebuilt ELF64 section headers (.dynsym, .text) after 'sofix dump':\n{out}"
+                )
+            if "4e58534f46495838" not in low and "100000001b3" not in low:
+                raise AssertionError(
+                    f"Expected decrypted 'compute_vault_token' Pseudo-C constants after DT_INIT_ARRAY unpack:\n{out}"
+                )
+            return "Unpacked DT_INIT_ARRAY, rebuilt Elf64_Shdr into disk/repaired_vault.so & decompiled compute_vault_token"
+
+        run_check(
+            results,
+            23,
+            "SoFixer Corrupted .so Memory Unpacker & Elf64_Shdr Rebuilder",
+            check_23_sofixer_unpack_rebuild,
+        )
+
+        # 24. v8.0 Unidbg-Style Zero-Mock ARM64 JNI Sandbox + traceCode/traceMem + UC-SMT
+        def check_24_unidbg_zeromock_jni() -> str:
+            out = vm1.run_cmd(
+                'open samples/arm64_jni_sign_demo.so; '
+                'modgraph; '
+                'jnitrace signRequest "order_id=9527&amt=100"',
+                timeout=45.0,
+            )
+            for tok in (
+                "signRequest",
+                "release-keys",
+                "com.nexus.enterprise",
+                "NXSIGN-A64-5EAB6F17592C0E6C",
+            ):
+                if tok not in out:
+                    raise AssertionError(
+                        f"Missing expected Zero-Mock ARM64 JNI token '{tok}' in jnitrace output:\n{out}"
+                    )
+            if "TRACE-CODE" not in out or "TRACE-MEM" not in out:
+                raise AssertionError(
+                    f"Expected Unidbg [TRACE-CODE] and [TRACE-MEM] sections in jnitrace output:\n{out}"
+                )
+            return 'Solved 3 Android guards via UC-SMT, traced ARM64 code+mem & computed "NXSIGN-A64-5EAB6F17592C0E6C"'
+
+        run_check(
+            results,
+            24,
+            "Unidbg Zero-Mock ARM64 JNI Sandbox + traceCode/traceMem + UC-SMT",
+            check_24_unidbg_zeromock_jni,
+        )
+
+        # Shared state between Check #25 (Multi-Arch Trace) and Check #26 (angr Claripy BV64 SMT)
+        unpacked_token_holder = {"hex": "0x1df8cfc551541af9"}
+
+        # 25. v8.0 Unified Multi-Arch Execution & Memory Dataflow Tracer (`trace`)
+        def check_25_multiarch_exec_trace() -> str:
+            out = vm1.run_cmd(
+                "open disk/repaired_vault.so; "
+                "trace func compute_vault_token 0x1337c0de; "
+                "trace save disk/exec_trace.log",
+                timeout=35.0,
+            )
+            m_ret = re.search(
+                r"Final\s+Return[^\n=]*=\s*(0x[0-9a-fA-F]{8,16})",
+                out,
+                re.IGNORECASE,
+            )
+            if not m_ret:
+                raise AssertionError(
+                    f"Expected concrete 64-bit return value in 'trace func compute_vault_token 0x1337c0de':\n{out}"
+                )
+            unpacked_token_holder["hex"] = m_ret.group(1)
+
+            out_a64 = vm1.run_cmd(
+                "open samples/arm64_iot_vault.elf; "
+                "trace func verify_iot_key ARM64{a64_r1ng0_xemu_ok}; "
+                "trace mem 8",
+                timeout=35.0,
+            )
+            if "MEM-RD" not in out_a64 and "MEM_READ" not in out_a64 and "ldrb" not in out_a64.lower():
+                raise AssertionError(
+                    f"Expected ARM64 instruction + memory read trace on verify_iot_key:\n{out_a64}"
+                )
+            return f"Traced unpacked x86_64 .so (ret={unpacked_token_holder['hex']}) + ARM64 code/mem & saved exec_trace.log"
+
+        run_check(
+            results,
+            25,
+            "Multi-Arch Instruction, Register-Delta & Memory Dataflow Tracer",
+            check_25_multiarch_exec_trace,
+        )
+
+        # 26. v8.0 Multi-Arch `angr` SimulationManager & Claripy BitVector SMT Solver
+        def check_26_angr_claripy_smt() -> str:
+            goal_hex = unpacked_token_holder["hex"]
+            out_so = vm1.run_cmd(
+                f"open disk/repaired_vault.so; "
+                f"angr solve compute_vault_token --ret {goal_hex}; "
+                f"angr save disk/angr_model.json",
+                timeout=40.0,
+            )
+            if "1337c0de" not in out_so.lower() or "sat" not in out_so.lower():
+                raise AssertionError(
+                    f"Expected 'angr solve compute_vault_token --ret {goal_hex}' to recover seed 0x1337c0de:\n{out_so}"
+                )
+
+            out_x64 = vm1.run_cmd(
+                "open samples/crackme_01_xor; "
+                "angr explore _start --find grant_access --avoid deny_access",
+                timeout=40.0,
+            )
+            if "NEXUS{r1ng0_dyn4m1c_pwn}" not in out_x64:
+                raise AssertionError(
+                    f"Expected 'angr explore' on crackme_01_xor to solve 'NEXUS{{r1ng0_dyn4m1c_pwn}}':\n{out_x64}"
+                )
+
+            out_a64 = vm1.run_cmd(
+                "open samples/arm64_iot_vault.elf; "
+                "angr explore verify_iot_key",
+                timeout=40.0,
+            )
+            if "ARM64{a64_r1ng0_xemu_ok}" not in out_a64:
+                raise AssertionError(
+                    f"Expected 'angr explore' on arm64_iot_vault.elf to solve 'ARM64{{a64_r1ng0_xemu_ok}}':\n{out_a64}"
+                )
+            return "Claripy BV64 inverted unpacked .so (0x1337c0de) + SimManager solved x86_64 & ARM64 targets"
+
+        run_check(
+            results,
+            26,
+            "Multi-Arch angr SimulationManager & Claripy BitVector SMT Solver",
+            check_26_angr_claripy_smt,
+        )
+
         # Cleanly power off QEMU Cold Boot #1 to prove ATA NXFS persistence across power loss
         print(f"\n{C_MAGENTA}{C_BOLD}[POWEROFF #1]{C_RESET} Halting QEMU Cold Boot #1 cleanly...")
         vm1.shutdown()
 
         # =====================================================================
-        # COLD BOOT #2: Checks 20 .. 22
+        # COLD BOOT #2: Checks 27 .. 30
         # =====================================================================
         print(f"{C_MAGENTA}{C_BOLD}[COLD BOOT #2]{C_RESET} Cold-booting QEMU #2 with persisted ATA disk...")
         vm2.start(boot_timeout=35.0)
 
-        # 20. Cold Reboot #2 Persistence Verification (.sarif + .md + .nxproj)
-        def check_20_cold_reboot_persistence() -> str:
+        # 27. Cold Reboot #2 Persistence of Repaired .so, Execution Trace Log & angr Model
+        def check_27_cold_reboot_v8_artifacts() -> str:
+            out = vm2.run_cmd(
+                "open disk/repaired_vault.so; "
+                "sofix status; "
+                "pdc compute_vault_token; "
+                "disk cat exec_trace.log; "
+                "disk cat angr_model.json",
+                timeout=40.0,
+            )
+            if "File not found" in out:
+                raise AssertionError(
+                    f"Persisted v8.0 file missing on ATA NXFS volume after Cold Reboot #2:\n{out}"
+                )
+            low = out.lower()
+            if "4e58534f46495838" not in low and "100000001b3" not in low:
+                raise AssertionError(
+                    f"Persisted disk/repaired_vault.so failed Pseudo-C decompilation after Cold Reboot #2:\n{out}"
+                )
+            if "1337c0de" not in low:
+                raise AssertionError(
+                    f"Persisted exec_trace.log / angr_model.json missing solved witness 0x1337c0de:\n{out}"
+                )
+            return "Cold reboot verified disk/repaired_vault.so + exec_trace.log + angr_model.json on ATA NXFS"
+
+        run_check(
+            results,
+            27,
+            "Cold Reboot #2 Repaired .so + Trace Log + angr Model Persistence",
+            check_27_cold_reboot_v8_artifacts,
+        )
+
+        # 28. Cold Reboot #2 Persistence Verification (.sarif + .md + .nxproj)
+        def check_28_cold_reboot_persistence() -> str:
             sarif_out = vm2.run_cmd("disk cat cwe_audit.sarif", timeout=25.0)
             if (
                 "File not found" in sarif_out
@@ -819,13 +1060,13 @@ def main() -> int:
 
         run_check(
             results,
-            20,
+            28,
             "Cold Reboot #2 .sarif + .md + .nxproj Persistence Verification",
-            check_20_cold_reboot_persistence,
+            check_28_cold_reboot_persistence,
         )
 
-        # 21. Structural & Instruction-Level Binary Diffing (`bindiff`)
-        def check_21_bindiff_live() -> str:
+        # 29. Structural & Instruction-Level Binary Diffing (`bindiff`)
+        def check_29_bindiff_live() -> str:
             diff_out = vm2.run_cmd("bindiff samples/crackme_01_xor LIVE", timeout=25.0)
             if not re.search(r"MODIFIED[^\n]*\bmain\b", diff_out):
                 raise AssertionError(
@@ -839,13 +1080,13 @@ def main() -> int:
 
         run_check(
             results,
-            21,
+            29,
             "Structural & Instruction-Level Binary Diffing (bindiff LIVE)",
-            check_21_bindiff_live,
+            check_29_bindiff_live,
         )
 
-        # 22. Live Host GNU gdb Remote RSP Attach
-        def check_22_live_gdb_rsp() -> str:
+        # 30. Live Host GNU gdb Remote RSP Attach
+        def check_30_live_gdb_rsp() -> str:
             vm2.enter_gdbstub_and_wait_banner(timeout=15.0)
 
             deadline = time.monotonic() + 5.0
@@ -890,9 +1131,9 @@ def main() -> int:
 
         run_check(
             results,
-            22,
+            30,
             "Live Host GNU gdb Remote RSP Attach (COM2)",
-            check_22_live_gdb_rsp,
+            check_30_live_gdb_rsp,
         )
 
         print(f"\n{C_MAGENTA}{C_BOLD}[POWEROFF #2]{C_RESET} Halting QEMU Cold Boot #2 cleanly...")
@@ -904,7 +1145,7 @@ def main() -> int:
 
     total_dt = time.monotonic() - suite_t0
     passed_n = sum(1 for r in results if r.passed)
-    total_n  = 22
+    total_n  = 30
 
     print(
         f"\n{C_CYAN}{C_BOLD}"
@@ -913,7 +1154,7 @@ def main() -> int:
     )
     if len(results) == total_n and passed_n == total_n:
         print(
-            f"  {C_GREEN}{C_BOLD}ALL {passed_n}/{total_n} NEXUS-RE v7.0 SINGULARITY REGRESSION CHECKS PASSED!{C_RESET} "
+            f"  {C_GREEN}{C_BOLD}ALL {passed_n}/{total_n} NEXUS-RE v8.0 ENTERPRISE REGRESSION CHECKS PASSED!{C_RESET} "
             f"{C_DIM}(total {total_dt:.2f}s){C_RESET}"
         )
         print(

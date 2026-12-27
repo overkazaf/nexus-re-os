@@ -1,0 +1,240 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 420" width="1280" height="420">
+
+  <defs>
+    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FAFBFD"/>
+      <stop offset="55%" stop-color="#F4F7FB"/>
+      <stop offset="100%" stop-color="#EEF3F9"/>
+    </linearGradient>
+    <linearGradient id="header-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#F8FAFC"/>
+    </linearGradient>
+    <linearGradient id="blue-soft" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#EFF6FF"/>
+      <stop offset="100%" stop-color="#DBEAFE" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="emerald-soft" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ECFDF5"/>
+      <stop offset="100%" stop-color="#D1FAE5" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="amber-soft" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFBEB"/>
+      <stop offset="100%" stop-color="#FEF3C7" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="rose-soft" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFF1F2"/>
+      <stop offset="100%" stop-color="#FFE4E6" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="teal-soft" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F0FDFA"/>
+      <stop offset="100%" stop-color="#CCFBF1" stop-opacity="0.45"/>
+    </linearGradient>
+    <filter id="card-shadow" x="-6%" y="-6%" width="112%" height="116%">
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#0F172A" flood-opacity="0.055"/>
+      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#0F172A" flood-opacity="0.035"/>
+    </filter>
+    <filter id="chip-shadow" x="-6%" y="-8%" width="112%" height="120%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.04"/>
+    </filter>
+    <filter id="glow-dot" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="2.2" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#2563EB"/>
+    </marker>
+    <marker id="arrow-emerald" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#059669"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#D97706"/>
+    </marker>
+    <marker id="arrow-rose" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#E11D48"/>
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#0D9488"/>
+    </marker>
+  </defs>
+  <style>
+    .sans { font-family: Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif; }
+    .mono { font-family: 'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, 'Liberation Mono', monospace; }
+    .flow-line {
+      stroke-dasharray: 6 6;
+      animation: dashFlow 1.4s linear infinite;
+    }
+    .flow-line-rev {
+      stroke-dasharray: 6 6;
+      animation: dashFlowRev 1.6s linear infinite;
+    }
+    .pulse-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: pulseScale 2.4s ease-out infinite;
+    }
+    .float-slow {
+      animation: floatY 4.6s ease-in-out infinite;
+    }
+    .float-mid {
+      animation: floatY 4.6s ease-in-out 0.9s infinite;
+    }
+    .float-fast {
+      animation: floatY 4.6s ease-in-out 1.8s infinite;
+    }
+    .scan-bar {
+      animation: sweepX 5.5s ease-in-out infinite;
+    }
+    .stage-1 { animation: stageGlow 6s ease-in-out 0s infinite; }
+    .stage-2 { animation: stageGlow 6s ease-in-out 1.5s infinite; }
+    .stage-3 { animation: stageGlow 6s ease-in-out 3.0s infinite; }
+    .stage-4 { animation: stageGlow 6s ease-in-out 4.5s infinite; }
+    @keyframes dashFlow {
+      to { stroke-dashoffset: -24; }
+    }
+    @keyframes dashFlowRev {
+      to { stroke-dashoffset: 24; }
+    }
+    @keyframes pulseScale {
+      0%   { transform: scale(0.85); opacity: 0.85; }
+      70%  { transform: scale(2.1); opacity: 0; }
+      100% { transform: scale(2.1); opacity: 0; }
+    }
+    @keyframes floatY {
+      0%, 100% { transform: translateY(0px); }
+      50%      { transform: translateY(-4px); }
+    }
+    @keyframes sweepX {
+      0%, 100% { transform: translateX(0px); opacity: 0.35; }
+      50%      { transform: translateX(1060px); opacity: 0.75; }
+    }
+    @keyframes stageGlow {
+      0%, 30%, 100% { stroke-opacity: 0.25; }
+      15%           { stroke-opacity: 1; }
+    }
+  </style>
+
+<rect x="2" y="2" width="1276" height="416" rx="22" fill="url(#bg-grad)" stroke="#DCE4F0" stroke-width="1.5"/>
+<circle cx="1040" cy="90" r="210" fill="#DBEAFE" opacity="0.35"/>
+<circle cx="920" cy="330" r="170" fill="#D1FAE5" opacity="0.35"/>
+
+    <g>
+      <circle cx="54" cy="56" r="5.5" fill="#059669" opacity="0.28" class="pulse-ring"/>
+      <circle cx="54" cy="56" r="3.5" fill="#059669"/>
+    </g>
+<text x="68" y="61" class="mono" font-size="11.5" font-weight="700" letter-spacing="0.4" fill="#059669">SOFIXER · ZERO-MOCK JNI · TRACE + ANGR CLARIPY SMT · v8.0.0</text>
+<text x="46" y="114" class="sans" font-size="40" font-weight="800" letter-spacing="-0.8" fill="#0F172A">NEXUS-RE OS</text>
+
+    <g>
+      <rect x="334" y="84" width="154" height="30" rx="15" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
+      <text x="411.0" y="103.5" text-anchor="middle" class="mono" font-size="12.5" font-weight="600" fill="#2563EB">v8.0 ENTERPRISE</text>
+    </g>
+<text x="46" y="156" class="sans" font-size="17.5" font-weight="600" fill="#334155">损坏 .so 脱壳修复 · 免补环境 JNI + Trace · angr 约束求解裸机 OS</text>
+<text x="46" y="188" class="sans" font-size="13.2" fill="#64748B">纯 C/C++20 · .eh_frame 千函数恢复 · traceCode/traceMem · Claripy 64位双射/SMT</text>
+
+    <g>
+      <rect x="46" y="214" width="186" height="30" rx="15" fill="#F0F9FF" stroke="#BAE6FD" stroke-width="1"/>
+      <text x="139.0" y="233.5" text-anchor="middle" class="sans" font-size="12.5" font-weight="600" fill="#0284C7">损坏 .so 脱壳重建 SoFixer</text>
+    </g>
+
+    <g>
+      <rect x="242" y="214" width="182" height="30" rx="15" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1"/>
+      <text x="333.0" y="233.5" text-anchor="middle" class="sans" font-size="12.5" font-weight="600" fill="#059669">免补环境 JNI + Trace</text>
+    </g>
+
+    <g>
+      <rect x="434" y="214" width="182" height="30" rx="15" fill="#FFFBEB" stroke="#FDE68A" stroke-width="1"/>
+      <text x="525.0" y="233.5" text-anchor="middle" class="sans" font-size="12.5" font-weight="600" fill="#D97706">angr 路径 &amp; Claripy 求解</text>
+    </g>
+
+    <g>
+      <rect x="46" y="254" width="186" height="30" rx="15" fill="#F0FDFA" stroke="#99F6E4" stroke-width="1"/>
+      <text x="139.0" y="273.5" text-anchor="middle" class="sans" font-size="12.5" font-weight="600" fill="#0D9488">.eh_frame 千函数无符号恢复</text>
+    </g>
+
+    <g>
+      <rect x="242" y="254" width="182" height="30" rx="15" fill="#FFF1F2" stroke="#FECDD3" stroke-width="1"/>
+      <text x="333.0" y="273.5" text-anchor="middle" class="sans" font-size="12.5" font-weight="600" fill="#E11D48">灰盒 Fuzz + SARIF 2.1</text>
+    </g>
+
+    <g>
+      <rect x="434" y="254" width="182" height="30" rx="15" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
+      <text x="525.0" y="273.5" text-anchor="middle" class="sans" font-size="12.5" font-weight="600" fill="#2563EB">4 核 SMP 并发 O(1) 索引</text>
+    </g>
+<g filter="url(#chip-shadow)">
+  <rect x="46" y="308" width="570" height="72" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2"/>
+  <text x="64" y="332" class="mono" font-size="11.5" font-weight="700" fill="#64748B">ONE-LINE QEMU QUICKSTART (512MB RAM · 4-CORE SMP · ZERO HOST SETUP)</text>
+  <text x="64" y="359" class="mono" font-size="13" font-weight="600" fill="#0F172A">$ qemu-system-x86_64 -smp 4 -cdrom nexus-re.iso -m 512M -vga std</text>
+</g>
+<path id="hero-bus-1" d="M 820 124 C 820 152, 820 160, 820 184" fill="none" stroke="#93C5FD" stroke-width="2" class="flow-line"/>
+<path id="hero-bus-2" d="M 1060 124 C 1060 152, 1060 160, 1060 184" fill="none" stroke="#6EE7B7" stroke-width="2" class="flow-line"/>
+<path id="hero-bus-3" d="M 820 264 C 820 288, 820 296, 820 316" fill="none" stroke="#FDA4AF" stroke-width="2" class="flow-line"/>
+<path id="hero-bus-4" d="M 1060 264 C 1060 288, 1060 296, 1060 316" fill="none" stroke="#FCD34D" stroke-width="2" class="flow-line"/>
+<g class="float-slow" filter="url(#card-shadow)">
+  <rect x="668" y="44" width="564" height="82" rx="14" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.5"/>
+  <rect x="668" y="44" width="8" height="82" rx="4" fill="#2563EB"/>
+  <text x="692" y="72" class="sans" font-size="15" font-weight="700" fill="#0F172A">1280×800 三视图工作台 · SoFixer · Trace · angr 求解核</text>
+  <text x="692" y="96" class="mono" font-size="11.5" fill="#475569">[F6] ASM &lt;-&gt; SSA &lt;-&gt; Pseudo-C | sofix · jnitrace · trace · angr</text>
+
+    <g>
+      <rect x="1126" y="56" width="88" height="24" rx="12" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
+      <text x="1170.0" y="71.96" text-anchor="middle" class="mono" font-size="11" font-weight="600" fill="#2563EB">60fps VBE</text>
+    </g>
+</g>
+<g class="float-mid" filter="url(#card-shadow)">
+  <rect x="668" y="176" width="272" height="90" rx="14" fill="#FFFFFF" stroke="#A7F3D0" stroke-width="1.5"/>
+  <rect x="668" y="176" width="8" height="90" rx="4" fill="#059669"/>
+  <text x="690" y="204" class="sans" font-size="14.5" font-weight="700" fill="#0F172A">Zero-Mock JNI + 全链路 Trace</text>
+  <text x="690" y="226" class="mono" font-size="11.5" fill="#059669">traceCode · traceMem · UC-SMT</text>
+  <text x="690" y="246" class="sans" font-size="12" fill="#64748B">236 槽 JNIEnv + 寄存器差分/内存切片</text>
+</g>
+<g class="float-mid" filter="url(#card-shadow)">
+  <rect x="960" y="176" width="272" height="90" rx="14" fill="#FFFFFF" stroke="#FECDD3" stroke-width="1.5"/>
+  <rect x="960" y="176" width="8" height="90" rx="4" fill="#E11D48"/>
+  <text x="982" y="204" class="sans" font-size="14.5" font-weight="700" fill="#0F172A">SoFixer 脱壳 &amp; angr 符号求解</text>
+  <text x="982" y="226" class="mono" font-size="11.5" fill="#E11D48">SimManager · Claripy BV64 求逆</text>
+  <text x="982" y="246" class="sans" font-size="12" fill="#64748B">脱壳修复直通 64位 FNV/分支反解</text>
+</g>
+<g class="float-fast" filter="url(#card-shadow)">
+  <rect x="668" y="308" width="564" height="76" rx="14" fill="#FFFFFF" stroke="#FDE68A" stroke-width="1.5"/>
+  <rect x="668" y="308" width="8" height="76" rx="4" fill="#D97706"/>
+  <text x="692" y="335" class="sans" font-size="14.5" font-weight="700" fill="#0F172A">Ring-0 四核 SMP 并行微内核 &amp; 128MB 企业堆</text>
+  <text x="692" y="359" class="mono" font-size="11.5" fill="#64748B">30/30 QEMU PASS · 1,062 Funcs + ARM64 JNI</text>
+  <g transform="translate(1072, 322)">
+    <text x="0" y="10" class="mono" font-size="10.5" font-weight="700" fill="#D97706">SMP 4-CORE LIVE</text>
+    <rect x="0" y="18" width="138" height="6" rx="3" fill="#FEF3C7"/>
+    <rect x="0" y="18" width="114" height="6" rx="3" fill="#059669"><animate attributeName="width" values="88;128;104;88" dur="2.6s" repeatCount="indefinite"/></rect>
+    <rect x="0" y="29" width="138" height="6" rx="3" fill="#FEF3C7"/>
+    <rect x="0" y="29" width="100" height="6" rx="3" fill="#2563EB"><animate attributeName="width" values="118;82;126;118" dur="2.9s" repeatCount="indefinite"/></rect>
+    <rect x="0" y="40" width="138" height="6" rx="3" fill="#FEF3C7"/>
+    <rect x="0" y="40" width="122" height="6" rx="3" fill="#0D9488"><animate attributeName="width" values="92;130;108;92" dur="2.3s" repeatCount="indefinite"/></rect>
+  </g>
+</g>
+
+    <circle r="4.2" fill="#2563EB" filter="url(#glow-dot)">
+      <animateMotion dur="2.1s" begin="0s" repeatCount="indefinite">
+        <mpath href="#hero-bus-1"/>
+      </animateMotion>
+    </circle>
+
+    <circle r="4.2" fill="#059669" filter="url(#glow-dot)">
+      <animateMotion dur="2.3s" begin="0.6s" repeatCount="indefinite">
+        <mpath href="#hero-bus-2"/>
+      </animateMotion>
+    </circle>
+
+    <circle r="4.2" fill="#E11D48" filter="url(#glow-dot)">
+      <animateMotion dur="2.0s" begin="0.3s" repeatCount="indefinite">
+        <mpath href="#hero-bus-3"/>
+      </animateMotion>
+    </circle>
+
+    <circle r="4.2" fill="#D97706" filter="url(#glow-dot)">
+      <animateMotion dur="2.4s" begin="1.0s" repeatCount="indefinite">
+        <mpath href="#hero-bus-4"/>
+      </animateMotion>
+    </circle>
+</svg>

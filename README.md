@@ -1,9 +1,9 @@
-# NEXUS-RE OS v7.0 SINGULARITY // 商业级多核裸机逆向工程专用操作系统
+# NEXUS-RE OS v8.0 ENTERPRISE // 商业级大样本索引、损坏 `.so` 脱壳修复、免补环境 JNI、全链路 Trace 与 `angr` 约束求解裸机操作系统
 
-![NEXUS-RE OS Hero Banner](docs/images/nexus_hero_banner.jpg)
+![NEXUS-RE OS v8.0 Dynamic Light-Theme Hero Banner](docs/images/nexus_hero_banner.svg)
 
-> **官方网站（GitHub Pages 交互式教程与全景对比）**：**[https://overkazaf.github.io/nexus-re-os/](https://overkazaf.github.io/nexus-re-os/)**  
-> **正式发行版（预编译可启动 `nexus-re.iso` 光盘镜像下载）**：**[GitHub Releases (`v7.0.0`)](https://github.com/overkazaf/nexus-re-os/releases)**
+> **官方网站（淡色主题动态矢量架构图 + 四大 v8.0 核心引擎交互式沙盘）**：**[https://overkazaf.github.io/nexus-re-os/](https://overkazaf.github.io/nexus-re-os/)**  
+> **正式发行版（预编译可启动 `nexus-re.iso` 光盘镜像下载）**：**[GitHub Releases (`v8.0.0`)](https://github.com/overkazaf/nexus-re-os/releases/tag/v8.0.0)**
 
 ```text
   _   _ _______  ___   _ ____        ____  _____    ___  ____  
@@ -11,138 +11,101 @@
  |  \| |  _|  \  /| | | \___ \ _____| |_) |  _|   | | | \___ \ 
  | |\  | |___ /  \| |_| |___) |_____|  _ <| |___  | |_| |___) |
  |_| \_|_____/_/\_\\___/|____/      |_| \_\_____|  \___/|____/ 
- :: NEXUS-RE OS v7.0 SINGULARITY | 4-Core SMP | SSA · SMT · Greybox Fuzzer · C++ RTTI · OLLVM/MBA · SARIF ::
+ :: NEXUS-RE OS v8.0 ENTERPRISE | 4-Core SMP | SoFixer · Zero-Mock JNI · Multi-Arch Trace · angr Claripy SMT · 65K O(1) Scale ::
 ```
 
-### 一句话读懂：什么是 NEXUS-RE OS？
-传统做二进制逆向分析或安全审计，往往要先装一个几十 GB 的虚拟机系统，再装反编译器、调试器、符号执行框架（如 `angr`/`Z3`）和模糊测试器（如 `AFL++`），光解决环境依赖冲突就要折腾半天。
+### 一句话读懂：什么是 NEXUS-RE OS v8.0 ENTERPRISE？
+传统逆向商业软件或 Android Native `.so`，往往要同时在电脑上配置 **IDA/Ghidra 静态分析 + Frida 内存脱壳 + SoFixer 节表修复 + Unidbg 手写几百行 Java 补环境 + Python `angr`/`Z3` 符号求解**，不仅工具链割裂，环境依赖更是极易冲突。
 
-**NEXUS-RE OS v7.0 SINGULARITY** 把这一切直接做成了一张 **仅约 15MB、1 秒冷启动的独立 64 位 4 核裸机操作系统**（纯 C/C++20 与多架构汇编从零构建，零 Linux 内核与 `glibc` 依赖）：
-- **开机自带“硬件级防爆隔离舱”**：被分析程序运行在真正的 CPU 用户态（`Ring-3 CPL=3` + `4-KiB W^X` 非可执行栈页表）中，任何越权读写或崩溃都会被硬件瞬间拦截，绝不波及内核与宿主机。
-- **八大商业级逆向引擎合体**：原生支持 **四指令集（`x86_64` / `Win64 PE32+` / `ARM64` / `RISC-V 64`）反汇编与伪 C 反编译**、**NXIR SSA 编译器微码优化**、**符号执行与位向量 SMT 方程求解**、**内核覆盖率制导灰盒快照 Fuzzer**、**C++ RTTI 虚表与类继承恢复**、**OLLVM 控制流平坦化解除与 MBA 算术化简**、**32 帧时间旅行倒流调试**，以及 **CWE 漏洞审计与 OASIS SARIF v2.1.0 标准导出**。
-
----
-
-## 一、零门槛分层次快速入门（从大一新生到内核架构师）
-
-![零门槛三阶快速上手指南](docs/images/nexus_tiered_onboarding.png)
-
-不管你以前有没有接触过逆向工程，都可以按下面三个阶梯直接复制命令上手体验（开机自带 9 个不同难度与架构的靶机样本）：
-
-### 阶梯 1：零基础新手 · 3 分钟解开第一个“黑盒密码锁”（不懂汇编也能玩！）
-- **生活化场景**：你拿到一个没有源代码的密码锁程序 `samples/crackme_01_xor`，不知道密码是什么。传统汇编全是 `mov` / `xor` / `jne` 像天书一样，怎么用像看 C 语言作业一样看懂并解开它？
-- **跟着敲这 4 行命令**：
-  ```text
-  # 第 1 步：把内置的密码锁程序放进安全隔离舱
-  nexus> open samples/crackme_01_xor
-
-  # 第 2 步：一键把机器码翻译回熟悉的 C 语言（图形界面直接按键盘 F6 键！）
-  nexus> pdc main
-  # -> 你会直接看到清晰的 C 代码：if (verify_license(rax)) grant_access();
-
-  # 第 3 步：不用手算二进制！让插件自动揪出程序里用异或隐藏起来的真密码
-  nexus> deobf
-  # -> 屏幕立刻提示找到隐藏明文："NEXUS{r1ng0_dyn4m1c_pwn}"
-
-  # 第 4 步：输入密码测试开锁，并一键生成图文并茂的 Markdown 体检报告
-  nexus> run NEXUS{r1ng0_dyn4m1c_pwn}
-  nexus> report my_first_report.md
-  ```
-
-### 阶梯 2：进阶安全工程师与 CTF 选手 · 反混淆、自动解方程、灰盒 Fuzz 与漏洞扫描
-- **真实业务痛点**：真实固件和竞赛题不会把明文密码摆在数组里——你会遇到 **OLLVM 平坦化状态机**、**多变量耦合数学方程**、**路由器 ARM64 / RISC-V 固件**，或者需要在几分钟内找出补丁到底修复了哪个 **栈溢出漏洞**。
-- **四大高频攻坚剧本**：
-  1. **不写一行 Python，用内置灰盒 Fuzzer 自动撞开 42 亿组合状态机**：
-     ```text
-     nexus> open samples/cpp_ollvm_lab
-     nexus> fuzz 400 AAAA
-     # -> 内核每发现某次字节变异点亮了新代码块（Lighthouse 覆盖率上升）就自动留种进化：
-     #    #00 "AAAA" -> #01 "FAAA" -> #02 "FUAA" -> #03 "FUZA" -> #04 "FUZ!" (<80 次执行秒破!)
-     ```
-  2. **一键拉直 OLLVM 控制流平坦化 & 化简 MBA 混合布尔算术混淆**：
-     ```text
-     nexus> deflat ollvm_flattened_verify      # 自动还原 0x1100->0x2200->0x3300->0x4400->0x7777 真实逻辑链
-     nexus> mba mba_fold_add                   # 将 (x ^ y) + 2*(x & y) 化简回 x + y 并完成 256 组 64 位等价证明
-     ```
-  3. **用符号执行 + 位向量 SMT 求解器直接解开无明文耦合方程**：
-     ```text
-     nexus> open samples/sym_cwe_audit_lab
-     nexus> symexec verify_algebraic_gate verify
-     # -> 自动沿机器码提取 9 组多变量耦合方程，求出唯一解 "NX6Z-SMT" 并自动送入 Ring-3 沙箱实机验证！
-     ```
-  4. **静态污点源汇漏洞扫描（导出标准 SARIF 2.1.0）+ 1-Day 补丁红绿指令对比 + 跨架构固件直跑**：
-     ```text
-     nexus> audit                              # 自动比对栈帧大小 (32B) 与读取长度 (96B)，精准告警 CWE-121 / CWE-190
-     nexus> sarif cwe_audit.sarif              # 导出 OASIS SARIF v2.1.0 JSON，可直接拖入 VS Code SARIF Viewer
-     nexus> open samples/arm64_iot_vault.elf   # 直接看 ARM64 / RISC-V 64 伪 C 代码，并用 xemu 内核虚拟 CPU 运行！
-     ```
-
-### 阶梯 3：高阶架构师与内核极客 · SSA 编译器微码、C++ 虚表重建、时光倒流与热插件开发
-- **硬核深度玩法**：
-  ```text
-  # 1. 透视编译器底层 NXIR SSA 微码（含 PHI 汇合节点与死标志消除）及 C++ 类继承虚函数表
-  nexus> open samples/cpp_ollvm_lab
-  nexus> rtti                                  # 自动识别 ZenithVaultCipher : public CipherModule 及虚表槽位
-  nexus> demangle _ZNK17ZenithVaultCipher9transformEjj
-  nexus> ir dispatch_polymorphic               # (或按两次 F6) 检视 SSA O2 优化前后指令数与活跃区间
-
-  # 2. 单步跟过头了？按 F9 时间倒流！或者用宿主机真实 GNU GDB 15 / IDA 跨虚拟机直连
-  nexus> step 10  |  rstep 5                   # 32 帧零碎片快照确定性回退 RIP、全部寄存器与栈内存
-  nexus> gdbstub                               # 宿主机执行: gdb -ex "target remote /tmp/nexus_com2.sock"
-
-  # 3. 20 行 C++20 编写你自己的内核逆向插件，免重启经串口毫秒级热打入系统 + 团队协同同步
-  host$  python3 targets/tools/hotload_plugin.py targets/tools/sample_hot_plugin.cpp
-  nexus> sync commit alice_rev1 "found_vtable" # 像 Git / Lumina 一样提交并合并团队逆向注释与书签
-  ```
+**NEXUS-RE OS v8.0 ENTERPRISE** 用纯 `C/C++20` 与四架构汇编从零编写，将整套现代二进制逆向工作站浓缩进一张 **1 秒冷启动的 64 位 4 核裸机操作系统 ISO**（零 Linux 内核与 `glibc`/`Python`/`JVM` 依赖）：
+1. **内核级 `SoFixer` 损坏/加壳 `.so` 零侵入内存脱壳与节表重建**（`sofix`）：节表全毁（`e_shoff = 0xDEAD...`、`e_shnum = 0`）也能仅凭 `PT_LOAD` + `PT_DYNAMIC` 容错装载，零 Inline Hook 原生执行 `DT_INIT_ARRAY` 自解密构造器，自动重排 `VMA -> 文件偏移`、还原 `GOT` 并逆推完整 `Elf64_Shdr` 节表，一键热重载按 **`F6`** 直出伪 C 代码！
+2. **类 `Unidbg` 免补环境跨架构 ARM64 JNI 沙箱 + 全链路 `traceCode / traceMem`**（`jnirun` / `jnitrace`）：内置 `AArch64` + `x86_64` Bionic 运行时与 **236 槽 `JNIEnv*` + 10 槽 `JavaVM*` 虚拟陷阱跳板**，自动拦截 `JNI_OnLoad -> RegisterNatives` 隐藏函数；遇到未知 JNI/系统调用**绝不抛 `AbstractMethodError`**，通过 **故障驱动惰性代理句柄 + 欠约束符号执行 (`UC-SMT`)** 自动反解 `ro.build.tags`、包名与 `SDK_INT` 校验，一行补环境代码不写直接算出原生签名！
+3. **跨架构指令/寄存器差分/内存读写 `Trace` 引擎 + `angr` (`SimManager` + `Claripy` SMT) 约束求解器**（`trace` / `angr`）：支持对脱壳后的 `.so` 库函数或完整程序（`x86_64` & `ARM64`）记录 `8,192` 步级联寄存器差分与字节级内存读写切片（`trace filter` / `trace save`）；原生提供 `angr explore --find --avoid` 路径状态机探索与 `Claripy` 64 位双射代数求逆（奇素数牛顿模逆 $\pmod{2^{64}}$ + `XORShift` 解析逆）+ `DPLL-BV` 多字节耦合求解器。
+4. **商业级无符号大样本扩容架构**（`unwind` / `scale` / `wstrings`）：扩展 **320 MiB 零回归线性内存布局**（`128 MiB` Ring-3 `W^X` 沙箱 + `128 MiB` 企业级索引竞技场），支持从 `100% strip --strip-all` 且开启 `-O2 -fomit-frame-pointer` 的商业二进制中通过 `.eh_frame` / `.pdata` 恢复 **1,062+ 个无栈帧函数**、合成 `@plt` 动态导入桩，并在 **4 核 SMP 上以 131,072 槽位 $O(1)$ FNV-1a 哈希表（平均 `1.04` 次探测）** 秒级索引 `65,536` 符号与 `UTF-16LE` 宽字符串。
 
 ---
 
-## 二、与主流逆向工程软件及安全分析环境的全景对比
+## 一、v8.0 核心架构：损坏 `.so` 脱壳修复、免补环境 JNI + Trace、`angr` 求解与商业级大样本扩容
 
-![主流逆向工程平台全景对比矩阵](docs/images/nexus_competitor_matrix.png)
+![SoFixer 损坏 .so 脱壳重建与类 Unidbg 免补环境 JNI + Trace + angr 流水线](docs/images/nexus_sofix_unidbg_pipeline.svg)
 
-| 对比维度 | **NEXUS-RE OS v7.0** | **IDA Pro 9 + Hex-Rays** | **Ghidra 11** | **Binary Ninja** | **Radare2 / Cutter** | **angr / REMnux** |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **运行形态与依赖** | **独立裸机 OS (~15MB ISO，零宿主依赖)** | 桌面软件 (需宿主 OS) | 桌面软件 (依赖重型 JVM) | 桌面软件 (需宿主 OS) | CLI / Qt 桌面软件 | Python 框架 / 40GB Linux VM |
-| **启动速度与配环境** | **< 1.2 秒开机即用，永无环境冲突** | 秒级启动，数 GB 安装包 | JVM 预热与工程索引较慢 | 秒级启动 (~500MB) | 秒级启动，命令门槛高 | 易遇 Python / Z3 依赖冲突 |
-| **硬件级隔离沙箱执行** | **原生 `CPL=3` + `4K W^X` 硬件页表隔离** | 无（本地运行需另配虚拟机） | 无内置执行沙箱 | 无内置硬件隔离沙箱 | 依赖宿主进程调试 | angr 纯模拟 / REMnux 靠整机 VM |
-| **伪 C 反编译 & SSA** | **四架构伪 C + `NXIR SSA O2` 三视图** | 行业最高成熟度（按架构高价付费） | 数十种架构反编译（免费强项） | 优雅的 LLIL/MLIL/HLIL | 需外接 ghidra/r2dec 插件 | 侧重程序分析非交互伪 C |
-| **符号执行 & SMT 求解** | **内置 `symexec` 一键求解+沙箱闭环验证** | 需第三方插件 + 外部 Z3 | 需自行写脚本桥接 Z3 | 需第三方社区插件 | 需配置 r2angr 插件 | **angr 核心强项**（全面但较重） |
-| **覆盖率灰盒 Fuzzer** | **内核原生集成 (`fuzz` 命令，毫秒级快照)** | 无原生集成 | 无原生集成 | 无原生集成 | 无原生灰盒变异 Fuzzer | 需手工用 AFL++ 编译/QEMU 插桩 |
-| **C++ 虚表 & OLLVM 反混淆** | **原生内置 `rtti` / `deflat` / `mba` 证明** | 支持 RTTI，反混淆需商业/社区插件 | 支持 RTTI，脱混淆需写脚本 | 支持 RTTI，脱混淆靠插件 | 基础反修饰，需外部脚本 | 适合编写 Python 脚本脱混淆 |
-| **时间旅行调试 (TTD)** | **原生 32 帧指令级时光倒流 (`rstep`/`F9`)** | 需连接外部 WinDbg TTD | 实验性 Trace 回放 | 支持接入 WinDbg TTD | 基础内存快照 | 无硬件交互式时间旅行 |
-| **CWE 审计 & SARIF 2.1** | **原生一键 `audit` + 标准 SARIF JSON** | 需商业安全插件 | 需自写导出脚本 | 需企业版/Sidekick 订阅 | 无原生 SARIF 导出 | 无统一开箱 SARIF 导出 |
-| **授权费用与代码透明度** | **100% 开源免费（引导到反编译全透明）** | 商业闭源（数千~上万美元/年） | 开源免费 (Apache 2.0) | 商业闭源 (\$300~\$2000+) | 开源免费 (LGPL) | 开源免费 |
+![商业级大型无符号应用六大扩容架构图](docs/images/nexus_enterprise_scaling.svg)
 
-> **客观选型建议**：
-> - **何时选 IDA Pro / Ghidra / Binary Ninja**：逆向数百 MB 的超大型商业软件、冷门芯片架构（PowerPC / Tricore 等）或重度依赖现有桌面 GUI 插件生态时，它们依然是主力桌面重武器。
-> - **何时选 NEXUS-RE OS**：需要 **1 秒拉起硬件隔离安全分诊舱**、**教学/实训零配置统一环境**、**一站式打通【伪 C + SSA + SMT 解方程 + 灰盒 Fuzz + 时间旅行 + SARIF 漏洞报告】** 快速攻坚 CTF 与嵌入式固件，或 **深入研究/二次开发裸机内核与反编译器底层** 时，NEXUS-RE OS 拥有无可替代的极客生产力。
+### v8.0 四大黄金实战闭环命令速览
+```text
+# [闭环 1] 损坏且加壳的 .so：零 Hook 跑完 .init_array 内存脱壳 -> 重建 Elf64_Shdr -> F6 反编译伪 C
+nexus> open samples/corrupted_packed_demo.so
+nexus> sofix status                                  # 检出 e_shoff=0xDEAD0000DEAD0000 节表全毁 + .upxtext 加密
+nexus> sofix dump disk/repaired_vault.so             # 零 Hook 执行构造器脱壳，从 PT_DYNAMIC 重建节表并落盘持久磁盘
+nexus> pdc compute_vault_token                       # 自动热重载修复后 .so，直接输出解密后的伪 C 算法！
+
+# [闭环 2] 全链路指令/内存 Trace + angr Claripy 64位位向量约束反解（直接对脱壳后的 .so 库函数求逆！）
+nexus> trace func compute_vault_token 0x1337c0de     # 单调脱壳后的 .so 函数，逐拍打印 ΔRAX 差分与内存读写
+nexus> trace save disk/exec_trace.log
+nexus> angr solve compute_vault_token --ret <token>  # Claripy 自动抬升 64位 FNV/XORShift AST 并解析求逆还原 0x1337c0de！
+nexus> angr explore _start --find grant_access --avoid deny_access   # 跨 x86_64 / ARM64 多分支 SimManager 路径求解
+
+# [闭环 3] 类 Unidbg 免补环境运行 ARM64 Android JNI .so（零手工 Mock + traceCode/traceMem + UC-SMT）
+nexus> open samples/arm64_jni_sign_demo.so
+nexus> jnitrace signRequest "order_id=9527&amt=100"
+# -> 自动捕获 JNI_OnLoad -> RegisterNatives 隐藏函数，UC-SMT 自动反解回填 3 道环境风控校验，
+#    同步输出 Unidbg 同款 [TRACE-CODE] ΔXn + [TRACE-MEM] 明文/签名读写流，直接算出 "NXSIGN-A64-5EAB6F17592C0E6C"！
+
+# [闭环 4] 千函数 100% Strip 无符号商业大样本：.eh_frame 函数恢复 + 4 核 SMP O(1) 哈希索引
+nexus> open samples/commercial_stripped_app.elf
+nexus> unwind                                        # 从 DWARF .eh_frame 精确恢复 1,062+ 个 -O2 无栈帧函数与 @plt 桩
+nexus> scale bench                                   # 实测 131K 槽位 O(1) FNV-1a 哈希对比 O(log N) 与 O(N) 数十倍加速
+nexus> wstrings                                      # 提取 UTF-16LE 宽字符串及其代码交叉引用 (XREFs)
+```
 
 ---
 
-## 三、全栈系统架构图与商业级二进制智能分析流水线
+## 二、零门槛分层次快速入门（从零基础新手到内核架构师）
 
-![NEXUS-RE OS v7.0 全栈系统架构与硬件隔离拓扑图](docs/images/nexus_architecture_blueprint.png)
+![零门槛三阶快速上手动态路线图](docs/images/nexus_tiered_onboarding.svg)
 
-![商业级二进制智能分析流水线](docs/images/nexus_commercial_pipeline.png)
+1. **Level 01 · 零基础新手（3 分钟看懂黑盒密码锁）**：`open samples/crackme_01_xor` -> `pdc main`（或按 **`F6`** 直接看 `if/else` C 代码）-> `deobf` 自动提取异或隐藏密码 -> `run NEXUS{r1ng0_dyn4m1c_pwn}` 开锁并生成 `report`。
+2. **Level 02 · 进阶安全工程师（`.so` 脱壳修复、免补环境 JNI、Trace、`angr` 求解与灰盒 Fuzz）**：用 `sofix dump` 修复抹节表加壳 `.so`；用 `jnitrace` 免补环境跑通 ARM64 JNI 签名并追踪内存数据流；用 `angr explore / solve` 自动反解多分支与 64 位哈希双射约束；用 `fuzz 400 AAAA` 77 次变异秒破四层 OLLVM 状态机；用 `audit` + `sarif` 导出工业级 `CWE-121` 漏洞报告。
+3. **Level 03 · 高阶架构师与内核极客**：按两次 **`F6`** 检视 `NXIR SSA O2` 编译器微码与 `rtti` C++ 虚表继承树；按 **`F9`**（`rstep`）32 帧指令级时间旅行倒流或 `gdbstub` 直连宿主机 `GNU gdb`；用 `targets/tools/hotload_plugin.py` 经 `COM2` 免重启热注入自定义 C++20 `.rpl` 内核插件。
 
 ---
 
-## 四、实机 `1280×800×32bpp` 裸机真彩四分屏工作台画廊
+## 三、与 IDA Pro、Ghidra、Frida + Unidbg、`angr` 及主流平台全景对比
 
-| v7.0 覆盖率灰盒快照 Fuzzer (`"FUZ!"`) & C++ RTTI 虚表 / OLLVM 反平坦化 | v6.0 `NXIR SSA O2` 微码 (`PHI` + 死存储消除) & 符号执行 SMT 求解验证 |
+![主流逆向工程平台全景对比矩阵](docs/images/nexus_competitor_matrix.svg)
+
+| 对比维度 | **NEXUS-RE OS v8.0** | **IDA Pro 9 + Hex-Rays** | **Ghidra 11** | **Frida + Unidbg** | **angr / REMnux** |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **损坏 `.so` 脱壳与节表修复** | **内核零 Hook 跑 `.init_array` + 内置 `PT_DYNAMIC` SoFixer** | 节表抹除报错，需外部先修复 | 无脱壳能力，需外部 dump+修复 | Frida Hook 易触发自校验，需配外部修复器 | 无开箱 `.so` 脱壳修复闭环 |
+| **Android JNI 免补环境执行** | **236 槽 `JNIEnv` 惰性代理 + `UC-SMT` 自动过校验** | 无跨架构 JNI 模拟执行 | 无 JNI 运行时模拟 | 遇未知 JNI 即抛异常中断，需手写大量 Java 桩 | 无现成 236 槽 JNI/Bionic 人格 |
+| **全链路 Trace & `angr` 求解** | **内置跨架构 `trace` (`Code/Mem`) + `angr` `SimManager` & `Claripy` 求逆** | 需第三方插件桥接外部 Z3 | 需自写脚本桥接 Z3 | Unidbg 强项为 `traceCode/Mem`，无内置 SMT | **`angr` 核心强项**（但 Python/Z3 环境重） |
+| **无符号大样本恢复与索引** | **`.eh_frame/.pdata` 千函数恢复 + 4 核 `65K O(1)` 哈希** | 商业级成熟标杆 | 支持 `.eh_frame`，大样本耗时较长 | 无静态全局函数恢复与符号库 | 大样本 `CFGFast` 内存开销大 |
+| **覆盖率灰盒 Fuzzer & TTD** | **内核原生快照 `fuzz` + 32 帧 `rstep` 时间倒流** | 无原生 Fuzzer，TTD 需外部桥接 | 无原生灰盒 Fuzzer | 无覆盖率进化灰盒 Fuzzer | 需手工配 AFL++/QEMU 插桩 |
+| **运行形态与启动速度** | **独立裸机 OS (~6.5MB ISO，`< 1.2s` 冷启动，零依赖)** | 重型商业桌面软件 | 依赖大型 Java JVM | 需 Root 设备/模拟器 + Java/Maven 环境 | Python 依赖栈 / 40GB Linux VM |
+
+---
+
+## 四、全栈六层微内核架构与 SSA/SMT/Fuzzer/SARIF 流水线
+
+![NEXUS-RE OS v8.0 全栈六层系统架构与 320MB 线性地址空间拓扑图](docs/images/nexus_architecture_blueprint.svg)
+
+![商业级二进制智能分析流水线](docs/images/nexus_commercial_pipeline.svg)
+
+---
+
+## 五、实机 `1280×800×32bpp` 裸机真彩四分屏工作台画廊
+
+| v8.0 `SoFixer` `.so` 脱壳修复 · 免补环境 ARM64 JNI + Trace · `angr` 求解 | v7.0 覆盖率灰盒快照 Fuzzer (`"FUZ!"`) & C++ RTTI 虚表 / OLLVM 反平坦化 |
 | :---: | :---: |
-| ![Greybox Snapshot Fuzzer & C++ RTTI OLLVM](docs/screenshots/nexus_v7_hud_fuzzer_rtti_ollvm.png) | ![NXIR SSA Microcode & Symbolic Execution SMT](docs/screenshots/nexus_v6_hud_ssa_symexec_smt.png) |
-| **CWE 污点源汇漏洞审计 (`CWE-121` / `CWE-190`) & SARIF v2.1.0 导出** | **Lighthouse 硬件覆盖率热力槽 (`1x`/`25x`) & `cov diff` 路径差分** |
-| ![CWE Vulnerability Audit & OASIS SARIF v2.1.0](docs/screenshots/nexus_v6_hud_cwe_audit_sarif.png) | ![Lighthouse Code Coverage & cov diff](docs/screenshots/nexus_v5_hud_lighthouse_cov.png) |
+| ![v8.0 Enterprise SoFixer, Zero-Mock JNI, Trace & angr](docs/screenshots/nexus_v8_hud_enterprise_scale.png) | ![Greybox Snapshot Fuzzer & C++ RTTI OLLVM](docs/screenshots/nexus_v7_hud_fuzzer_rtti_ollvm.png) |
+| **v6.0 `NXIR SSA O2` 微码 (`PHI` + 死存储消除) & 符号执行 SMT 求解** | **CWE 污点源汇漏洞审计 (`CWE-121` / `CWE-190`) & SARIF v2.1.0 导出** |
+| ![NXIR SSA Microcode & Symbolic Execution SMT](docs/screenshots/nexus_v6_hud_ssa_symexec_smt.png) | ![CWE Vulnerability Audit & OASIS SARIF v2.1.0](docs/screenshots/nexus_v6_hud_cwe_audit_sarif.png) |
 | **BinDiff 结构化与红绿指令级补丁对比 (`- je` / `+ nop`)** | **ARM64 (`AArch64`) 反汇编 & 内核跨架构虚拟 CPU 执行 (`xemu`)** |
 | ![BinDiff Live Patch Diff & Hex-Lift](docs/screenshots/nexus_v5_hud_bindiff_callgraph.png) | ![ARM64 Disassembly & xemu](docs/screenshots/nexus_v4_hud_arm64_xemu.png) |
-| **RISC-V 64 (`RV64IMAC`) 伪 C 反编译 & 跨架构仿真** | **Windows x64 `PE32+` (`.exe`) 基址重定位 & Win32 IAT 仿真** |
-| ![RISC-V 64 Pseudo-C Decompiler](docs/screenshots/nexus_v4_hud_riscv64_decomp.png) | ![Windows x64 PE32+ Reverse Engineering](docs/screenshots/nexus_v3_hud_win64_pe32plus.png) |
 
 ---
 
-## 五、快速构建、QEMU 启动与 22/22 全自动回归验证
+## 六、快速构建、QEMU 启动与 `30 / 30` 双冷重启全自动回归验证
 
 ```bash
 # 1. 安装编译与四架构交叉工具链 (Ubuntu 24.04)
@@ -150,12 +113,12 @@ sudo apt-get install -y build-essential nasm grub-pc-bin grub-common xorriso mto
     qemu-system-x86 gdb gcc-mingw-w64-x86-64-win32 \
     binutils-aarch64-linux-gnu binutils-riscv64-linux-gnu python3
 
-# 2. 编译 37 个裸机内核与商业逆向模块、14 款 .rpl 动态插件、9 个四架构样本与可引导 ISO
+# 2. 编译裸机微内核、商业逆向核心 (SoFixer/Trace/angr/Scale)、16 款 .rpl 插件、12 个靶机样本与 ISO
 make -j$(nproc) all
 
-# 3. 启动 4 核 SMP + 1280x800x32bpp 三视图工作台 + ATA 持久化磁盘 + COM1/COM2 双通道
+# 3. 启动 4 核 SMP (-m 512M) + 1280x800x32bpp 三视图工作台 + ATA 持久化磁盘 + COM1/COM2
 make run
 
-# 4. 运行双次冷重启 4 核 SMP 全自动 22/22 回归测试套件 (GitHub Actions CI 同款验证)
+# 4. 运行双次冷重启 4 核 SMP 全自动 30/30 回归测试套件 (GitHub Actions CI 同款验证)
 make test
 ```

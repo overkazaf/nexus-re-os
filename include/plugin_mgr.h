@@ -6,10 +6,10 @@
 
 EXTERN_C_BEGIN
 
-#define MAX_LOADED_PLUGINS   16
-#define MAX_PLUGIN_COMMANDS  32
-#define MAX_PLUGIN_ANALYZERS 16
-#define MAX_PLUGIN_TRAPS     16
+#define MAX_LOADED_PLUGINS   32
+#define MAX_PLUGIN_COMMANDS  96
+#define MAX_PLUGIN_ANALYZERS 32
+#define MAX_PLUGIN_TRAPS     32
 
 typedef struct {
     bool                       active;
