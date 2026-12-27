@@ -100,7 +100,7 @@ WIN64_EXES  := $(patsubst targets/win64/%.c,$(INITRD)/samples/%.exe,$(WIN64_SRCS
 CROSS_ARM64_ELF := $(if $(wildcard targets/cross/arm64_iot_vault.s),$(INITRD)/samples/arm64_iot_vault.elf,)
 CROSS_RV64_ELF  := $(if $(wildcard targets/cross/riscv64_boot_auth.s),$(INITRD)/samples/riscv64_boot_auth.elf,)
 
-# v8.x & v9.0 HYPERION Enterprise / Zero-Mock / Anti-Frida / Live-Minidump Targets
+# v8.x, v9.0 HYPERION & v10.0 APEX Enterprise / Zero-Mock / Anti-Frida / Anti-Unidbg Targets
 ENT_COMMERCIAL_ELF := $(INITRD)/samples/commercial_stripped_app.elf
 ENT_CORRUPTED_SO   := $(INITRD)/samples/corrupted_packed_demo.so
 ENT_ARM64_JNI_SO   := $(INITRD)/samples/arm64_jni_sign_demo.so
@@ -109,6 +109,7 @@ ENT_ANTIFRIDA_ELF  := $(INITRD)/samples/anti_frida_smc_lab
 ENT_LIVEHEAP_ELF   := $(INITRD)/samples/live_heap_target
 ENT_LIVEHEAP_NXMD  := $(INITRD)/samples/live_heap_session.nxmd
 ENT_LIVEHEAP_CORE  := $(INITRD)/samples/live_heap_session.core
+ENT_ANTI_UNIDBG_SO := $(INITRD)/samples/arm64_anti_unidbg_demo.so
 
 KERNEL_ELF  := $(BUILD)/nexus-kernel.elf
 INITRD_TAR  := $(BUILD)/initrd.tar
@@ -222,17 +223,25 @@ $(ENT_LIVEHEAP_NXMD) $(ENT_LIVEHEAP_CORE) &: $(ENT_LIVEHEAP_ELF) targets/tools/n
 		--nxmd-out $(ENT_LIVEHEAP_NXMD) \
 		--core-out $(ENT_LIVEHEAP_CORE)
 
+# v10.0 Target 7: Anti-Unidbg 4D ARM64 JNI .so (Raw SVC #0 + Coherent ProcFS + CNTVCT_EL0/SMC + Honeypot Guard)
+$(ENT_ANTI_UNIDBG_SO): targets/cross/arm64_anti_unidbg_demo.s | dirs
+	aarch64-linux-gnu-as $< -o $(BUILD)/arm64_anti_unidbg_demo.o
+	aarch64-linux-gnu-ld -shared -nostdlib -z max-page-size=0x1000 -soname libnexus_anti_unidbg.so \
+		--unresolved-symbols=ignore-all $(BUILD)/arm64_anti_unidbg_demo.o -o $@
+
 targets: $(TARGET_ELFS) $(CPP_TARGET_ELF) $(WIN64_EXES) $(CROSS_ARM64_ELF) $(CROSS_RV64_ELF) \
          $(ENT_COMMERCIAL_ELF) $(ENT_CORRUPTED_SO) $(ENT_ARM64_JNI_SO) $(ENT_WIN64_DLL) \
-         $(ENT_ANTIFRIDA_ELF) $(ENT_LIVEHEAP_ELF) $(ENT_LIVEHEAP_NXMD) $(ENT_LIVEHEAP_CORE)
+         $(ENT_ANTIFRIDA_ELF) $(ENT_LIVEHEAP_ELF) $(ENT_LIVEHEAP_NXMD) $(ENT_LIVEHEAP_CORE) \
+         $(ENT_ANTI_UNIDBG_SO)
 
 $(INITRD_TAR): plugins targets | dirs
-	@printf "NEXUS-RE OS v9.0 HYPERION // Bare-Metal 4-Core SMP, Live-Dump, Zero-Footprint Frida, VClock/SMC & Artifact Forge OS\n" > $(INITRD)/docs/README.txt
+	@printf "NEXUS-RE OS v10.0 APEX // Bare-Metal 4-Core SMP, Anti-Frida Ring-0, Anti-Unidbg 4D (Raw SVC/ProcFS/CNTVCT/jnisolve) & Artifact Forge OS\n" > $(INITRD)/docs/README.txt
 	@printf "open samples/corrupted_packed_demo.so\nsofix status\nsofix dump disk/repaired_vault.so\npdc compute_vault_token\ntrace func compute_vault_token 0x1337c0de\nangr solve compute_vault_token --ret 0x1df8cfc551541af9\nbundle pack disk/vault_bundle.tar compute_vault_token\n" > $(INITRD)/docs/demo_sofix.nx
 	@printf "open samples/arm64_jni_sign_demo.so\nexports\nmodgraph\njnitrace signRequest \"order_id=9527&amt=100\"\nbundle pack disk/jni_sign_bundle.tar\n" > $(INITRD)/docs/demo_unidbg_jni.nx
 	@printf "open samples/win64_crypto_sdk.dll\nexports\nwstrings\nmodgraph\ndeobf\npdc ComputeLicenseMac\ntrace func ComputeLicenseMac 0xcafebabe\nbundle pack disk/win64_dll_bundle.tar ComputeLicenseMac\n" > $(INITRD)/docs/demo_win64_dll.nx
 	@printf "Interceptor.attach(Module.findExportByName(null, \"check_auth_pin\"), {\n  onEnter(args) {\n    console.log(\"[Frida-R0] enter check_auth_pin pin=\" + args[0]);\n  },\n  onLeave(retval) {\n    console.log(\"[Frida-R0] leave check_auth_pin orig=\" + retval);\n    retval.replace(1);\n  }\n});\n" > $(INITRD)/docs/demo_frida_zero_hook.js
 	@printf "minidump load samples/live_heap_session.nxmd\nminidump status\npdc compute_heap_mac\nangr solve compute_heap_mac --ret 0x054ebb8ea8102d1c\nopen samples/anti_frida_smc_lab\nvclock on\nsmc arm\nfrida load docs/demo_frida_zero_hook.js\nfrida run\nsmc waves\npdc smc_wave_2\n" > $(INITRD)/docs/demo_hyperion_antifrida.nx
+	@printf "open samples/arm64_anti_unidbg_demo.so\njnivfs status\njnirun signWithGuard \"pay=999\"\njnisolve signWithGuard \"pay=999\"\nbundle pack disk/anti_unidbg_bundle.tar\n" > $(INITRD)/docs/demo_anti_unidbg.nx
 	tar --format=ustar -cf $(INITRD_TAR) -C $(INITRD) plugins samples docs
 
 disk: | dirs

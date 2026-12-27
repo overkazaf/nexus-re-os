@@ -56,6 +56,32 @@ const HUD_SLIDES = [
 ];
 
 const ENTERPRISE_SIMS = {
+  antiunidbg: {
+    cmd: 'nexus> open samples/arm64_anti_unidbg_demo.so ; jnivfs status ; jnirun signWithGuard "pay=999" ; jnisolve signWithGuard "pay=999" ; bundle pack disk/anti_unidbg_bundle.tar',
+    metrics: [
+      {
+        title: '1. 裸内联 SVC #0 + 三方动态一致 ProcFS',
+        badge: 'SVC #56/#63 -> 包名 == cmdline == maps 基址',
+        detail: '无需手写 Java IOResolver！自动拦截绕过 libc 的内联 ARM64 SVC #0，实时合成加载基址 (04000000-)、TracerPid: 0 与 UC-SMT 包名 100% 对齐的虚拟 /proc/self/*！'
+      },
+      {
+        title: '2. CNTVCT_EL0 恒定虚拟计时 + ARM64 SMC',
+        badge: 'MRS CNTVCT_EL0 Δ=16 ticks + TPIDR_EL0 + IC IVAU',
+        detail: '透明拦截 ARMv8 硬件虚拟计数器直读返回恒定 16 ticks 步进（无视模拟与 Trace 开销），原生支持 Bionic TLS 栈金丝雀与运行时 SMC 自修改代码同步！'
+      },
+      {
+        title: '3. jnisolve 蜜罐假签名识破与模逆求解',
+        badge: 'HONEYPOT-FAKE -> BV32 Solve 0x41504558 ("APEX")',
+        detail: '常规模拟默认喂 0 会静默落入欺骗分支算出服务端必拒的假签名；jnisolve 自动捕获 32/64 位耦合门控，求逆隐藏魔数 "APEX" 解锁真实生产签名 NXAPEX-REAL-*！'
+      }
+    ],
+    output: `[JNIVFS  ] Coherent Dynamic ProcFS ONLINE: pkg="com.nexus.apex" == /proc/self/cmdline == /proc/self/maps (04000000- r-xp) | TracerPid: 0
+[RAW-SVC ] Intercepted 12 inline ARM64 SVC #0 syscalls: openat("/proc/self/{status,maps,cmdline}"), getpid()==4821, mprotect(RWX) [COHERENT]
+[ARM64-EL0] MRS TPIDR_EL0 (+0x28 canary 0x4e58554e49444247 OK) | MRS CNTVCT_EL0 Δ=16 ticks [PASS] | IC IVAU + DC CVAU SMC decrypted!
+[BASELINE] jnirun signWithGuard("pay=999", guard=0x0) -> "HONEYPOT-FAKE-0000DEAD"  <-- [!] DECOY HONEYPOT TRAP DETECTED!
+[JNISOLVE] Inverted Coupled BV32 Guard: ((guard ^ 0x13572468) * 0x045d9f3b) == 0x8b803610 (mod 2^32) -> SAT guard = 0x41504558 ("APEX")!
+[UNLOCKED] Re-executed real production branch with guard=0x41504558 -> "NXAPEX-REAL-9C576F0BFE295662" [PACKED anti_unidbg_bundle.tar]`
+  },
   hyperion: {
     cmd: 'nexus> minidump load samples/live_heap_session.core ; angr solve 0x04001051 --ret 0x054ebb8ea8102d1c ; open samples/anti_frida_smc_lab ; vclock on ; smc arm ; frida load docs/demo_frida_zero_hook.js ; frida run ; pdc smc_wave_2',
     metrics: [
@@ -84,29 +110,28 @@ const ENTERPRISE_SIMS = {
 [HEX-LIFT] int64_t smc_wave_2(uint64_t arg1_rdi) { rax = (0x534d435741564532 ^ rdi) * 0x1337; return eax; }`
   },
   aiforge: {
-    cmd: 'host$ make demo   # AI Agent drives 4 Autonomous Cases (.so + ARM64 JNI + Win64 .dll + Anti-Frida HYPERION) -> Host Deliverables',
+    cmd: 'host$ make demo   # AI Agent drives 5 Autonomous Cases (.so + ARM64 JNI + Win64 .dll + Anti-Frida + Anti-Unidbg APEX) -> Host Deliverables',
     metrics: [
       {
         title: '1. AI 双串口闭环 & 免重启热插件合成',
-        badge: 'COM1 MCP Tools + COM2 Live .rpl',
+        badge: 'COM1 12 MCP Tools + COM2 Live .rpl',
         detail: 'AI 自动观察伪 C 常量特征，现场编写并编译 C++20 插件 ai_const_tagger.rpl，经 COM2 免重启热打入内核执行新命令 aitag！'
       },
       {
-        title: '2. 还原脚本 + 可 dlopen 修复库与 C SDK',
+        title: '2. 还原脚本 + 无 JVM 可 dlopen 修复库与 C99 SDK',
         badge: 'scripts/*.py + src/*.c + lib/*.so/.dll',
-        detail: 'bundle pack 自动将伪 C 提升为 gcc -O2 可编译 C99 与 Python3 验证脚本，修复后的 .so 可直接被宿主机 glibc dlopen() 调用！'
+        detail: 'bundle pack 自动将伪 C 提升为 gcc -O2 可编译标准 C99 与 Python3 验证脚本，修复后的 .so 可直接被宿主机 glibc dlopen() 调用！'
       },
       {
         title: '3. 标准 ustar 归档包 & 单样本最小微镜像',
-        badge: '*_bundle.tar + nexus-mini.iso (~5.5MB)',
-        detail: 'nxartifact.py 一键从持久盘拉回全部三大案例产物包并实机验真，同时生成剥离冗余样本的单靶机可引导微镜像 nexus-mini.iso。'
+        badge: '*_bundle.tar + nexus-mini.iso (~6.3MB)',
+        detail: 'nxartifact.py 一键从持久盘拉回全部五大案例产物包并实机验真，同时生成剥离冗余样本的单靶机可引导微镜像 nexus-mini.iso。'
       }
     ],
-    output: `[AI-OBSERVE ] Case 01: Detected wiped e_shoff=0xDEAD0000DEAD0000 -> tool: reos_sofix_unpack_rebuild('disk/repaired_vault.so')
-[AI-HOTLOAD ] Synthesized C++20 'ai_const_tagger.rpl' -> COM2 hot-linked (0 reboots!) -> 'aitag' tagged 3 64-bit ARX/FNV constants!
-[AI-SOLVED  ] Case 01 (.so): f(0x1337c0de)==0x1df8cfc551541af9 | Case 02 (ARM64 JNI): "NXSIGN-A64-5EAB6F17592C0E6C" | Case 03 (Win64 .dll): RCX=0xcafebabe
-[BUNDLE-TAR ] Exported vault_bundle.tar, jni_sign_bundle.tar & win64_dll_bundle.tar (Makefile + lib/ + include/ + src/ + scripts/)
-[HOST-VERIFY] python3 vault_repro.py [dlopen PASS]  |  gcc -O2 -shared vault_reconstructed.c -> dlopen() == 0x1df8cfc551541af9 [PASS]
+    output: `[AI-OBSERVE ] Case 01..03: Unpacked wiped .so (0x1337c0de), Zero-Mock JNI ("NXSIGN-A64-..."), Win64 DLL cross-compiled to Linux .so (0xcafebabe)!
+[AI-HYPERION] Case 04: ET_CORE live heap @ 0x04802000 -> Nonce 0x5150cafe | DR0-DR3 Frida (.text CRC32 INTACT) | CR4.TSD Δ=16 + SMC Wave #2 Pseudo-C!
+[AI-APEX    ] Case 05: Raw SVC #0 + ProcFS + CNTVCT Δ=16 -> Caught decoy "HONEYPOT-FAKE-0000DEAD" -> jnisolve 0x41504558 ("APEX") -> "NXAPEX-REAL-*"!
+[HOST-VERIFY] python3 *_repro.py [ALL PASS] | gcc -O2 -shared vault_reconstructed.c & win64_dll.c -> dlopen() bit-exact [PASS]
 [MINI-ISO   ] Built standalone bootable Micro-Appliance: build/demo_deliverables/nexus-mini.iso (1-sec boot ready!)`
   },
   sofix: {
@@ -367,7 +392,7 @@ int64_t main(int32_t argc, char **argv) {
 };
 
 const PLUGINS = [
-  { name: 'unidbg_jni.rpl', ver: 'v8.0 NEW', cmd: 'jnirun [method] [arg] | jnitrace | jnisnap', desc: '类 Unidbg 跨架构 ARM64 Bionic 与 236 槽 JNIEnv 免补环境沙箱，支持 RegisterNatives 自动捕获、惰性代理句柄铸造与 UC-SymExec 自动过环境校验。' },
+  { name: 'unidbg_jni.rpl', ver: 'v10.0 APEX', cmd: 'jnirun | jnitrace | jnisolve | jnivfs | jnisnap', desc: '突破 Unidbg 四大死穴的 ARM64 Bionic + 236 槽 JNIEnv 沙箱：原生支持裸内联 SVC #0、三方一致动态合成 ProcFS (jnivfs)、CNTVCT_EL0 恒定虚拟计时、运行时 ARM64 SMC 与 jnisolve 蜜罐假签名识破求逆。' },
   { name: 'enterprise_loader.rpl', ver: 'v8.0 NEW', cmd: 'wstrings [min] | exports | modgraph', desc: '商业级软件扩展插件：提取 UTF-16LE 宽字符串并映射代码 XREF，审计 ELF PT_DYNAMIC / PE 导出表及多模块 (.so/.dll) 依赖树。' },
   { name: 'deflat_mba.rpl', ver: 'v7.0', cmd: 'deflat [func] | mba [func|expr]', desc: '自动识别并解除 OLLVM switch 控制流平坦化状态机，化简混合布尔算术 (MBA) 并执行 256 向量 64 位等价证明。' },
   { name: 'collab_sync.rpl', ver: 'v7.0', cmd: 'sync commit <tag> | sync pull <tag>', desc: 'Lumina / BinSync 风格团队逆向协同插件，支持跨会话增量提交、对比与合并书签、注释和热补丁。' },
@@ -447,7 +472,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('.sim-tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => renderEnterpriseSim(btn.dataset.sim));
   });
-  renderEnterpriseSim('aiforge');
+  renderEnterpriseSim('antiunidbg');
 
   /* 3. Interactive 3-Tier Onboarding Workshop */
   let currentTier = 'beginner';

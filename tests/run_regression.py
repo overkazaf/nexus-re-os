@@ -256,7 +256,7 @@ def main() -> int:
     print(
         f"\n{C_CYAN}{C_BOLD}"
         "==============================================================================\n"
-        "  NEXUS-RE OS v9.0 HYPERION // AUTOMATED 36-CHECK QEMU + ARTIFACT SUITE\n"
+        "  NEXUS-RE OS v10.0 APEX // AUTOMATED 38-CHECK QEMU + ARTIFACT SUITE\n"
         "=============================================================================="
         f"{C_RESET}"
     )
@@ -1158,18 +1158,82 @@ def main() -> int:
             check_30_vclock_and_smc_unpacker,
         )
 
+        # 31. v10.0 APEX Anti-Unidbg 4D Engine (Raw SVC #0, Coherent ProcFS, CNTVCT_EL0/SMC & jnisolve Honeypot Solver)
+        def check_31_anti_unidbg_4d_jnisolve() -> str:
+            vfs_out = vm1.run_cmd(
+                'open samples/arm64_anti_unidbg_demo.so; '
+                'jnivfs status; '
+                'jnivfs cat /proc/self/maps; '
+                'jnirun signWithGuard "pay=999"',
+                timeout=45.0,
+            )
+            if "04000000-" not in vfs_out or "HONEYPOT-FAKE-0000DEAD" not in vfs_out:
+                raise AssertionError(
+                    f"Expected coherent ProcFS '04000000-' and naive decoy 'HONEYPOT-FAKE-0000DEAD':\n{vfs_out}"
+                )
+
+            solve_out = vm1.run_cmd(
+                'jnisolve signWithGuard "pay=999"; '
+                'bundle pack disk/anti_unidbg_bundle.tar',
+                timeout=45.0,
+            )
+            for tok in (
+                "HONEYPOT-FAKE-0000DEAD",
+                "41504558",
+                "APEX",
+                "NXAPEX-REAL-9C576F0BFE295662",
+                "anti_unidbg_bundle.tar",
+            ):
+                if tok.lower() not in solve_out.lower():
+                    raise AssertionError(
+                        f"Anti-Unidbg 4D jnisolve check missing expected token '{tok}':\n{solve_out}"
+                    )
+            return (
+                'Neutralized Raw SVC #0 + ProcFS + CNTVCT_EL0 + SMC, caught decoy "HONEYPOT-FAKE-0000DEAD", '
+                'solved 0x41504558 ("APEX") -> "NXAPEX-REAL-9C576F0BFE295662"'
+            )
+
+        run_check(
+            results,
+            31,
+            "Anti-Unidbg 4D Engine (Raw SVC #0, Coherent ProcFS, CNTVCT_EL0/SMC & jnisolve)",
+            check_31_anti_unidbg_4d_jnisolve,
+        )
+
         # Cleanly power off QEMU Cold Boot #1 to prove ATA NXFS persistence across power loss
         print(f"\n{C_MAGENTA}{C_BOLD}[POWEROFF #1]{C_RESET} Halting QEMU Cold Boot #1 cleanly...")
         vm1.shutdown()
 
         # =====================================================================
-        # COLD BOOT #2: Checks 31 .. 35
+        # COLD BOOT #2: Checks 32 .. 37
         # =====================================================================
         print(f"{C_MAGENTA}{C_BOLD}[COLD BOOT #2]{C_RESET} Cold-booting QEMU #2 with persisted ATA disk...")
         vm2.start(boot_timeout=35.0)
 
-        # 31. Cold Reboot #2 Persistence of v9.0 Live Minidump (.nxmd), Frida Hook C++ & SMC Wave
-        def check_31_cold_reboot_v9_hyperion() -> str:
+        # 32. Cold Reboot #2 Persistence of v10.0 APEX Anti-Unidbg Bundle & Coherent ProcFS Re-Verification
+        def check_32_cold_reboot_v10_anti_unidbg() -> str:
+            out = vm2.run_cmd(
+                'disk ls; '
+                'open samples/arm64_anti_unidbg_demo.so; '
+                'jnisolve signWithGuard "pay=999"',
+                timeout=45.0,
+            )
+            for tok in ("anti_unidbg_bundle.tar", "41504558", "NXAPEX-REAL-9C576F0BFE295662"):
+                if tok.lower() not in out.lower():
+                    raise AssertionError(
+                        f"Cold Reboot #2 v10.0 APEX Anti-Unidbg check missing '{tok}':\n{out}"
+                    )
+            return 'Cold reboot verified persisted anti_unidbg_bundle.tar & deterministic jnisolve -> "NXAPEX-REAL-9C576F0BFE295662"'
+
+        run_check(
+            results,
+            32,
+            "Cold Reboot #2 Anti-Unidbg Bundle & Deterministic jnisolve Verification",
+            check_32_cold_reboot_v10_anti_unidbg,
+        )
+
+        # 33. Cold Reboot #2 Persistence of v9.0 Live Minidump (.nxmd), Frida Hook C++ & SMC Wave
+        def check_33_cold_reboot_v9_hyperion() -> str:
             out = vm2.run_cmd(
                 "disk ls; "
                 "minidump load disk/captured_live.nxmd; "
@@ -1186,13 +1250,13 @@ def main() -> int:
 
         run_check(
             results,
-            31,
+            33,
             "Cold Reboot #2 Live Minidump (.nxmd) + Frida .rpl C++ + SMC Wave Persistence",
-            check_31_cold_reboot_v9_hyperion,
+            check_33_cold_reboot_v9_hyperion,
         )
 
-        # 32. Cold Reboot #2 Persistence of Repaired .so, Trace Log, angr Model & .tar Bundles
-        def check_32_cold_reboot_v8_artifacts() -> str:
+        # 34. Cold Reboot #2 Persistence of Repaired .so, Trace Log, angr Model & .tar Bundles
+        def check_34_cold_reboot_v8_artifacts() -> str:
             out = vm2.run_cmd(
                 "disk ls; "
                 "open disk/repaired_vault.so; "
@@ -1224,13 +1288,13 @@ def main() -> int:
 
         run_check(
             results,
-            32,
+            34,
             "Cold Reboot #2 Repaired .so + .tar Bundles + Trace/angr Persistence",
-            check_32_cold_reboot_v8_artifacts,
+            check_34_cold_reboot_v8_artifacts,
         )
 
-        # 33. Cold Reboot #2 Persistence Verification (.sarif + .md + .nxproj)
-        def check_33_cold_reboot_persistence() -> str:
+        # 35. Cold Reboot #2 Persistence Verification (.sarif + .md + .nxproj)
+        def check_35_cold_reboot_persistence() -> str:
             sarif_out = vm2.run_cmd("disk cat cwe_audit.sarif", timeout=25.0)
             if (
                 "File not found" in sarif_out
@@ -1272,13 +1336,13 @@ def main() -> int:
 
         run_check(
             results,
-            33,
+            35,
             "Cold Reboot #2 .sarif + .md + .nxproj Persistence Verification",
-            check_33_cold_reboot_persistence,
+            check_35_cold_reboot_persistence,
         )
 
-        # 34. Structural & Instruction-Level Binary Diffing (`bindiff`)
-        def check_34_bindiff_live() -> str:
+        # 36. Structural & Instruction-Level Binary Diffing (`bindiff`)
+        def check_36_bindiff_live() -> str:
             diff_out = vm2.run_cmd("bindiff samples/crackme_01_xor LIVE", timeout=25.0)
             if not re.search(r"MODIFIED[^\n]*\bmain\b", diff_out):
                 raise AssertionError(
@@ -1292,13 +1356,13 @@ def main() -> int:
 
         run_check(
             results,
-            34,
+            36,
             "Structural & Instruction-Level Binary Diffing (bindiff LIVE)",
-            check_34_bindiff_live,
+            check_36_bindiff_live,
         )
 
-        # 35. Live Host GNU gdb Remote RSP Attach
-        def check_35_live_gdb_rsp() -> str:
+        # 37. Live Host GNU gdb Remote RSP Attach
+        def check_37_live_gdb_rsp() -> str:
             vm2.enter_gdbstub_and_wait_banner(timeout=15.0)
 
             deadline = time.monotonic() + 5.0
@@ -1343,18 +1407,18 @@ def main() -> int:
 
         run_check(
             results,
-            35,
+            37,
             "Live Host GNU gdb Remote RSP Attach (COM2)",
-            check_35_live_gdb_rsp,
+            check_37_live_gdb_rsp,
         )
 
         print(f"\n{C_MAGENTA}{C_BOLD}[POWEROFF #2]{C_RESET} Halting QEMU Cold Boot #2 cleanly...")
         vm2.shutdown()
 
         # =====================================================================
-        # HOST DELIVERABLES & MINIMAL MICRO-ISO BOOT: Check 36
+        # HOST DELIVERABLES & MINIMAL MICRO-ISO BOOT: Check 38
         # =====================================================================
-        def check_36_host_deliverables_and_mini_iso() -> str:
+        def check_38_host_deliverables_and_mini_iso() -> str:
             import ctypes
 
             export_dir = REPO_ROOT / "build" / "exported_artifacts"
@@ -1374,13 +1438,14 @@ def main() -> int:
                     f"nxartifact.py pull failed:\n{pull_proc.stdout}\n{pull_proc.stderr}"
                 )
 
-            # Locate unpacked vault bundle & jni_sign bundle directories
+            # Locate unpacked vault, jni_sign & anti_unidbg bundle directories
             bundles_root = export_dir / "bundles"
             vault_py_list = list(bundles_root.glob("*vault*/scripts/*.py"))
             vault_c_list  = list(bundles_root.glob("*vault*/src/*.c"))
             vault_h_list  = list(bundles_root.glob("*vault*/include/*.h"))
-            jni_py_list   = list(bundles_root.glob("*jni*/scripts/*.py"))
-            if not (vault_py_list and vault_c_list and vault_h_list and jni_py_list):
+            jni_py_list   = list(bundles_root.glob("*jni_sign*/scripts/*.py"))
+            apex_py_list  = list(bundles_root.glob("*anti_unidbg*/scripts/*.py"))
+            if not (vault_py_list and vault_c_list and vault_h_list and jni_py_list and apex_py_list):
                 raise AssertionError(
                     f"Missing unpacked bundle scripts/C/headers under {bundles_root}:\n{pull_proc.stdout}"
                 )
@@ -1425,7 +1490,7 @@ def main() -> int:
                     f"Recompiled C99 compute_vault_token(0x1337c0de) returned 0x{c_val:x}, expected 0x1df8cfc551541af9"
                 )
 
-            # 4) Execute ARM64 Zero-Mock JNI reconstructed Python3 repro bundle verifier
+            # 4) Execute ARM64 Zero-Mock JNI & v10.0 APEX Anti-Unidbg Python3 repro bundle verifiers
             py_jni = subprocess.run(
                 [sys.executable, str(jni_py_list[0])],
                 capture_output=True,
@@ -1436,6 +1501,18 @@ def main() -> int:
                 raise AssertionError(
                     f"Exported ARM64 JNI Python3 repro script '{jni_py_list[0]}' failed:\n"
                     f"{py_jni.stdout}\n{py_jni.stderr}"
+                )
+
+            py_apex = subprocess.run(
+                [sys.executable, str(apex_py_list[0])],
+                capture_output=True,
+                text=True,
+                timeout=15.0,
+            )
+            if py_apex.returncode != 0 or "nxapex-real-9c576f0bfe295662" not in py_apex.stdout.lower():
+                raise AssertionError(
+                    f"Exported Anti-Unidbg Python3 repro script '{apex_py_list[0]}' failed:\n"
+                    f"{py_apex.stdout}\n{py_apex.stderr}"
                 )
 
             # 5) Build Minimal Single-Target Bootable QEMU Micro-ISO (`nexus-mini.iso`) & Boot It!
@@ -1476,15 +1553,15 @@ def main() -> int:
 
             mini_kb = mini_iso.stat().st_size // 1024
             return (
-                f"Host dlopen(.so) + Python3 + gcc-recompiled C99 == 0x1df8cfc551541af9 & "
+                f"Host dlopen(.so) + Python3 (JNI & APEX) + gcc-recompiled C99 == 0x1df8cfc551541af9 & "
                 f"booted Minimal Micro-ISO ({mini_kb} KiB)"
             )
 
         run_check(
             results,
-            36,
+            38,
             "Host Artifact Extraction (dlopen/Python3/gcc C99) & Minimal Micro-ISO Boot",
-            check_36_host_deliverables_and_mini_iso,
+            check_38_host_deliverables_and_mini_iso,
         )
 
     finally:
@@ -1493,7 +1570,7 @@ def main() -> int:
 
     total_dt = time.monotonic() - suite_t0
     passed_n = sum(1 for r in results if r.passed)
-    total_n  = 36
+    total_n  = 38
 
     print(
         f"\n{C_CYAN}{C_BOLD}"
@@ -1502,7 +1579,7 @@ def main() -> int:
     )
     if len(results) == total_n and passed_n == total_n:
         print(
-            f"  {C_GREEN}{C_BOLD}ALL {passed_n}/{total_n} NEXUS-RE v9.0 HYPERION REGRESSION CHECKS PASSED!{C_RESET} "
+            f"  {C_GREEN}{C_BOLD}ALL {passed_n}/{total_n} NEXUS-RE v10.0 APEX REGRESSION CHECKS PASSED!{C_RESET} "
             f"{C_DIM}(total {total_dt:.2f}s){C_RESET}"
         )
         print(

@@ -566,7 +566,12 @@ int hex_nibble(char c) {
 int cmd_help(int argc, char **argv) {
     (void)argc; (void)argv;
     kprintf_color(COLOR_NEON_CYAN, ANSI_CYAN,
-                  "=== NEXUS-RE OS v9.0 HYPERION // MULTI-ARCH & SMP RING-0/RING-3 RE WORKBENCH ===\n");
+                  "=== NEXUS-RE OS v10.0 APEX // MULTI-ARCH & SMP RING-0/RING-3 RE WORKBENCH ===\n");
+
+    kprintf_color(COLOR_NEON_GREEN, ANSI_GREEN, "[v10.0 APEX: Anti-Unidbg 4D Engine (Raw SVC #0, Coherent ProcFS, CNTVCT_EL0 & Honeypot Solver)]\n");
+    kprintf("  jnisolve [m] [arg]           Detect honeypot decoy branches & invert BV32/BV64 algebraic guard\n");
+    kprintf("  jnivfs [status|cat <path>]   Inspect coherent synthetic ProcFS (/proc/self/{maps,status,cmdline})\n");
+    kprintf("  jnirun | jnitrace [m] [arg]  Zero-Mock 236-slot ARM64 JNIEnv + Raw SVC #0 + CNTVCT_EL0 + SMC\n");
 
     kprintf_color(COLOR_NEON_GREEN, ANSI_GREEN, "[v9.0 HYPERION: Live-Dump Snapshot Bridge, Zero-Footprint Frida DSL, VClock & SMC]\n");
     kprintf("  minidump | coredump <load|status|regions|regs|restore|capture>  Live NXMD / ELF64 ET_CORE bridge\n");
@@ -585,10 +590,9 @@ int cmd_help(int argc, char **argv) {
     kprintf("  clear                        Clear terminal & HUD console buffer\n");
     kprintf("  poweroff | quit | exit       Clean ACPI shutdown of QEMU VM\n");
 
-    kprintf_color(COLOR_NEON_GREEN, ANSI_GREEN, "[v8.1 ENTERPRISE: Artifact Forge, SoFixer, Zero-Mock JNI, Trace, angr & 65K Scale]\n");
+    kprintf_color(COLOR_NEON_GREEN, ANSI_GREEN, "[v8.1 ENTERPRISE: Artifact Forge, SoFixer, Trace, angr & 65K Scale]\n");
     kprintf("  bundle [pack|script|lib|c|status] [out] [func]  Export Python/C scripts, repaired .so+SDK & .tar bundle\n");
     kprintf("  sofix [status|dump [out.so]] Zero-hook DT_INIT_ARRAY unpack & PT_DYNAMIC -> Elf64_Shdr rebuilder\n");
-    kprintf("  jnirun | jnitrace [m] [arg]  Unidbg Zero-Mock ARM64 JNIEnv + traceCode/traceMem + UC-SMT solver\n");
     kprintf("  trace [func|filter|save|...] Multi-arch (x86_64/ARM64) instruction, reg-delta & memory R/W tracer\n");
     kprintf("  angr [explore|solve|save|..] angr SimManager (--find/--avoid) & Claripy BV64/BV8 SMT solver\n");
     kprintf("  unwind                       Recover stripped -O2 functions (.eh_frame/.pdata) & dynamic @plt stubs\n");
@@ -5016,8 +5020,8 @@ void shell_init(void) {
     g_history_head  = 0;
 
     kprintf_color(COLOR_NEON_CYAN, ANSI_CYAN,
-                  "[SHELL] NEXUS-RE v9.0 HYPERION online (Live-Dump + Zero-Footprint Frida + VClock/SMC + SoFixer + Zero-Mock JNI + angr + Forge). Type 'help' or F1..F9.\n");
-    ui_notify("NEXUS-RE v9.0 HYPERION Ready");
+                  "[SHELL] NEXUS-RE v10.0 APEX online (Anti-Frida + Anti-Unidbg Raw-SVC/ProcFS/CNTVCT/jnisolve + Live-Dump + SoFixer + angr + Forge). Type 'help' or F1..F9.\n");
+    ui_notify("NEXUS-RE v10.0 APEX Ready");
 }
 
 int shell_execute_line(const char *cmdline) {

@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NEXUS-RE OS v9.0 HYPERION — 超越用户态 Frida 的 Ring-0 零字节隐身逆向、真机快照桥接与产物锻造裸机操作系统</title>
-  <meta name="description" content="纯 C/C++20 与四架构汇编从零构建的 64 位 4 核裸机逆向操作系统。新增 Live-Dump (NXMD/ET_CORE) 零注入快照桥接、兼容 Frida GumJS 的 DR0-DR3 零字节硬件 Hook DSL、CR4.TSD 虚拟时钟欺骗与 W^X 自修改代码多波脱壳，联动 SoFixer、免补环境 JNI、angr Claripy 与工程产物锻造。" />
+  <title>NEXUS-RE OS v10.0 APEX — 当 Frida 与 Unidbg 双双遇到对抗死穴时的 Ring-0 隐身逆向与产物锻造裸机操作系统</title>
+  <meta name="description" content="纯 C/C++20 与四架构汇编从零构建的 64 位 4 核裸机逆向操作系统。v10.0 APEX 新增反 Unidbg 四维破局引擎（裸内联 SVC #0 + 三方动态一致 ProcFS、CNTVCT_EL0 虚拟计时与 ARM64 SMC、jnisolve 蜜罐假签名分支识破与求逆），协同反 Frida 三大 Ring-0 引擎与工程级 C99 SDK 产物锻造。" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet" />
@@ -15,18 +15,20 @@
     <div class="container nav-inner">
       <a href="#top" class="brand-mark" id="brand-home-link">
         <span>NEXUS-RE OS</span>
-        <span class="brand-code">v9.0 HYPERION</span>
+        <span class="brand-code">v10.0 APEX</span>
       </a>
       <nav class="nav-links" aria-label="主导航">
-        <a href="#enterprise-lab" id="nav-enterprise">反 Frida &amp; AI 锻造</a>
+        <a href="#enterprise-lab" id="nav-enterprise">反 Unidbg &amp; 反 Frida</a>
+        <a href="#cookbook" id="nav-cookbook">实战破局手册</a>
         <a href="#architecture" id="nav-architecture">动态矢量架构图</a>
         <a href="#onboarding" id="nav-onboarding">三阶快速入门</a>
         <a href="#comparison" id="nav-comparison">竞品对比</a>
         <a href="#plugins" id="nav-plugins">16 款动态插件</a>
       </nav>
       <div class="nav-actions">
+        <a class="btn btn-secondary btn-sm" id="nav-guide-btn" href="https://github.com/overkazaf/nexus-re-os/blob/main/docs/USER_GUIDE_CN.md" target="_blank" rel="noopener">完整中文手册</a>
         <a class="btn btn-secondary btn-sm" id="nav-github-btn" href="https://github.com/overkazaf/nexus-re-os" target="_blank" rel="noopener">GitHub 源码</a>
-        <a class="btn btn-primary btn-sm" id="nav-download-iso-btn" href="https://github.com/overkazaf/nexus-re-os/releases/tag/v9.0.0" target="_blank" rel="noopener">下载 v9.0.0 ISO</a>
+        <a class="btn btn-primary btn-sm" id="nav-download-iso-btn" href="https://github.com/overkazaf/nexus-re-os/releases/tag/v10.0.0" target="_blank" rel="noopener">下载 v10.0.0 ISO</a>
       </div>
     </div>
   </header>
@@ -35,21 +37,21 @@
     <!-- HERO SECTION -->
     <section class="hero-section">
       <div class="container">
-        <p class="hero-eyebrow">LIVE-DUMP BRIDGE · ZERO-FOOTPRINT FRIDA DR0-DR3 · CR4.TSD VCLOCK &amp; W⊕X SMC · SOFIXER · ZERO-MOCK JNI · ANGR · FORGE</p>
-        <h1 class="hero-title">超越用户态 Frida 的 Ring-0 零痕迹逆向、真机快照桥接、AI 自动驾驶与工程产物锻造裸机 OS</h1>
+        <p class="hero-eyebrow">ANTI-UNIDBG 4D (RAW SVC#0 · DYNAMIC PROCFS · CNTVCT_EL0 · JNISOLVE HONEYPOT) · ANTI-FRIDA RING-0 · SOFIXER · ANGR · FORGE</p>
+        <h1 class="hero-title">当 Frida 与 Unidbg 双双遇到对抗死穴时：Ring-0 零痕迹隐身、蜜罐求逆与 C99 产物锻造裸机 OS</h1>
         <p class="hero-lead">
-          专克用户态插桩（Inline Hook / Stalker）一挂就崩的重对抗深水区。<strong>NEXUS-RE OS v9.0 HYPERION</strong> 新增三大 Ring-0 破局引擎：<strong>① Live-Dump-to-NEXUS 零注入快照桥（<code>NXMD v1</code> / Linux <code>ELF64 ET_CORE</code> 实时堆与寄存器原址水合 + <code>angr</code> 堆密钥反解）</strong>、<strong>② 兼容 Frida <code>Interceptor.attach</code> 语法的 <code>DR0-DR3</code> 零字节硬件 Hook DSL（<code>.text</code> <code>0 Byte</code> 篡改，100% 原样通过 CRC32 自校验）</strong>、<strong>③ <code>CR4.TSD</code> 确定性虚拟时钟（<code>RDTSC Δ=16 cycles</code>）+ 4-KiB <code>W⊕X</code> 自修改代码（SMC）多波自动脱壳直出 <code>F6</code> 伪 C</strong>，并一键锻造可编译 C99 SDK、Python3 脚本与 <code>6.2MB</code> 最小微镜像。
+          既解决<strong>用户态 Frida 一挂就崩</strong>（<code>DR0-DR3</code> 零字节 Hook、<code>CR4.TSD</code> 虚拟时钟、<code>W⊕X</code> 多波 SMC、<code>ET_CORE</code> 零注入真机堆快照），更在 <strong>v10.0 APEX</strong> 彻底攻克<strong>连 Unidbg 都搞不定的四大对抗死穴</strong>：<strong>① 绕过 libc 的裸内联 ARM64 <code>SVC #0</code> + 三方动态一致 <code>ProcFS</code>（<code>jnivfs</code> 自动对齐包名、加载基址与 <code>TracerPid:0</code>）</strong>、<strong>② <code>MRS CNTVCT_EL0</code> 恒定步进虚拟计数器 + <code>TPIDR_EL0</code> 金丝雀 + ARM64 SMC 直跑</strong>、<strong>③ <code>jnisolve</code> 蜜罐假签名分支（<code>HONEYPOT-FAKE</code>）自动识破与模逆求解解锁真签名（<code>NXAPEX-REAL</code>）</strong>、<strong>④ 无 JVM 依赖的标准 C99 SDK / Python3 脚本 / <code>6.3MB</code> 微镜像一键锻造</strong>。
         </p>
 
         <div class="hero-cta-row">
-          <a class="btn btn-primary" id="hero-release-btn" href="https://github.com/overkazaf/nexus-re-os/releases/tag/v9.0.0" target="_blank" rel="noopener">
-            下载 v9.0.0 预编译可启动 ISO
+          <a class="btn btn-primary" id="hero-release-btn" href="https://github.com/overkazaf/nexus-re-os/releases/tag/v10.0.0" target="_blank" rel="noopener">
+            下载 v10.0.0 预编译可启动 ISO
           </a>
-          <a class="btn btn-secondary" id="hero-enterprise-btn" href="#enterprise-lab">
-            交互体验反 Frida 三大破局与 AI 产物锻造
+          <a class="btn btn-secondary" id="hero-guide-btn" href="https://github.com/overkazaf/nexus-re-os/blob/main/docs/USER_GUIDE_CN.md" target="_blank" rel="noopener">
+            阅读 7 章中文实战手册 (USER_GUIDE_CN.md)
           </a>
-          <a class="btn btn-secondary" id="hero-compare-btn" href="#comparison">
-            对比 Frida / IDA / Ghidra / Unidbg / angr
+          <a class="btn btn-secondary" id="hero-cookbook-btn" href="#cookbook">
+            查看反 Frida / 反 Unidbg 分步实操食谱
           </a>
         </div>
 
@@ -60,28 +62,28 @@
 
         <!-- LIVE ANIMATED LIGHT-THEME VECTOR HERO DIAGRAM -->
         <div class="hero-svg-stage">
-          <img class="zoomable-img" src="images/nexus_hero_banner.svg" alt="NEXUS-RE OS v9.0 HYPERION 动态架构总览横幅" />
+          <img class="zoomable-img" src="images/nexus_hero_banner.svg" alt="NEXUS-RE OS v10.0 APEX 动态架构总览横幅" />
         </div>
 
         <div class="metrics-strip">
           <div class="metric-item">
-            <div class="metric-val">0-Byte Hook</div>
-            <div class="metric-lbl">Frida 语法转 DR0-DR3 硬件陷阱 · .text CRC 零破坏</div>
+            <div class="metric-val">Anti-Unidbg 4D</div>
+            <div class="metric-lbl">裸 SVC#0 + 动态一致 ProcFS + CNTVCT + jnisolve 破蜜罐</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-val">0-Byte Frida</div>
+            <div class="metric-lbl">GumJS 转 DR0-DR3 硬件陷阱 · .text CRC 零破坏</div>
           </div>
           <div class="metric-item">
             <div class="metric-val">CR4.TSD + SMC</div>
-            <div class="metric-lbl">RDTSC Δ=16 虚拟时钟欺骗 + W⊕X 多波自修改脱壳</div>
+            <div class="metric-lbl">RDTSC Δ=16 虚拟时钟 + W⊕X 多波自修改脱壳直出伪 C</div>
           </div>
           <div class="metric-item">
-            <div class="metric-val">Live-Dump</div>
-            <div class="metric-lbl">ET_CORE / NXMD 零注入真机堆快照 + angr 求逆</div>
+            <div class="metric-val">5-Case AI + Forge</div>
+            <div class="metric-lbl">5 案例自动驾驶 + 一键输出无 JVM C99/Py/微镜像</div>
           </div>
           <div class="metric-item">
-            <div class="metric-val">AI + Forge</div>
-            <div class="metric-lbl">4 案例自动驾驶 + 一键输出 C99/Py/dlopen 库/微镜像</div>
-          </div>
-          <div class="metric-item">
-            <div class="metric-val">36 / 36</div>
+            <div class="metric-val">38 / 38</div>
             <div class="metric-lbl">双冷重启 4 核 SMP + 宿主 gcc/dlopen 全自动验证通过</div>
           </div>
         </div>
@@ -100,27 +102,32 @@
       </div>
     </section>
 
-    <!-- v9.0 HYPERION + v8.1 INTERACTIVE LAB SECTION -->
+    <!-- v10.0 APEX + v9.0 HYPERION + v8.1 INTERACTIVE LAB SECTION -->
     <section class="section" id="enterprise-lab">
       <div class="container">
         <div class="section-header">
-          <div class="section-kicker">v9.0 HYPERION · ANTI-FRIDA RING-0 STEALTH, LIVE-DUMP &amp; AI ARTIFACT FORGE</div>
-          <h2 class="section-title">交互式技术沙盘：超越用户态 Frida 的三大 Ring-0 破局架构与 AI 产物锻造</h2>
+          <div class="section-kicker">v10.0 APEX &amp; v9.0 HYPERION · ANTI-UNIDBG 4D, ANTI-FRIDA RING-0 &amp; AI ARTIFACT FORGE</div>
+          <h2 class="section-title">交互式技术沙盘：当 Frida 与 Unidbg 双双失效时的七大破局引擎</h2>
           <p class="section-desc">
-            点击下方六大引擎卡片，实时检视 NEXUS-RE OS 如何在 0 字节代码修改、恒定 16 周期虚拟时钟与零注入真机快照下攻克用户态 Frida 无法立足的重度对抗样本，并全自动锻造工程交付物。
+            点击下方七大引擎卡片，实时检视 NEXUS-RE OS 如何攻克内联 SVC #0 三方自检、CNTVCT_EL0 测时、蜜罐假签名分支、.text CRC32 自校验与多波 SMC，并全自动锻造无 JVM 依赖的 C99 工程产物。
           </p>
         </div>
 
         <div class="sim-tabs" role="tablist">
-          <button type="button" class="sim-tab-btn active" id="sim-btn-hyperion" data-sim="hyperion" style="grid-column: 1 / -1;">
-            <span class="sim-tab-tag">NEW IN v9.0 HYPERION · LIVE-DUMP + ZERO-FOOTPRINT FRIDA DSL + CR4.TSD VCLOCK &amp; W⊕X SMC</span>
+          <button type="button" class="sim-tab-btn active" id="sim-btn-antiunidbg" data-sim="antiunidbg" style="grid-column: 1 / -1;">
+            <span class="sim-tab-tag">NEW IN v10.0 APEX · RAW SVC #0 + COHERENT PROCFS + CNTVCT_EL0/SMC + JNISOLVE HONEYPOT SOLVER</span>
+            <div class="sim-tab-title">突破 Unidbg 四大死穴：裸内联 SVC #0 三方一致 ProcFS · CNTVCT_EL0 恒定计时与 SMC · jnisolve 识破蜜罐假签名解锁真签名</div>
+            <div class="sim-tab-sub">0 行手写 IOResolver 自动对齐包名/基址/TracerPid:0 · 告警默认 jnirun 误入 "HONEYPOT-FAKE-0000DEAD" · 自动求逆 0x41504558 ("APEX") 解锁 "NXAPEX-REAL-*"</div>
+          </button>
+          <button type="button" class="sim-tab-btn" id="sim-btn-hyperion" data-sim="hyperion" style="grid-column: 1 / -1;">
+            <span class="sim-tab-tag">v9.0 HYPERION · LIVE-DUMP + ZERO-FOOTPRINT FRIDA DSL + CR4.TSD VCLOCK &amp; W⊕X SMC</span>
             <div class="sim-tab-title">超越用户态 Frida 三大破局：ET_CORE 真机堆快照求逆 · DR0-DR3 零字节 Frida Hook · CR4.TSD 反测时与 SMC 多波脱壳</div>
             <div class="sim-tab-sub">0 进程内 Agent 注入 · .text IEEE CRC32=0x52748084 100% 零篡改通过 · RDTSC 恒定 Δ=16 cycles · Wave #1/#2 动态覆写层直出 F6 伪 C</div>
           </button>
           <button type="button" class="sim-tab-btn" id="sim-btn-aiforge" data-sim="aiforge" style="grid-column: 1 / -1;">
             <span class="sim-tab-tag">AI AUTONOMOUS RE-OS AGENT &amp; ARTIFACT FORGE (`make demo` / `bundle pack`)</span>
-            <div class="sim-tab-title">AI 驱动四大 DLL / .so / 反 Frida 自动化演示案例 &amp; 工程产物锻造（还原脚本 / 可 dlopen 修复库+SDK / 最小微镜像包）</div>
-            <div class="sim-tab-sub">COM1 11 项 MCP 工具总线 + COM2 免重启热加载 C++20/.rpl 插件 → 宿主机实机验证 dlopen(.so) + Win64 DLL 跨系统 gcc 重编译 + nexus-mini.iso</div>
+            <div class="sim-tab-title">AI 驱动五大 .so / .dll / 反 Frida / 反 Unidbg 自动化演示案例 &amp; 工程产物锻造（C99 SDK / Python3 / 微镜像）</div>
+            <div class="sim-tab-sub">COM1 12 项 MCP 工具总线 + COM2 免重启热加载 C++20/.rpl 插件 → 宿主机实机验证 dlopen(.so) + Win64 DLL 跨系统 gcc 重编译 + nexus-mini.iso</div>
           </button>
           <button type="button" class="sim-tab-btn" id="sim-btn-sofix" data-sim="sofix">
             <span class="sim-tab-tag">ENGINE 01 · RING-0 SOFIXER</span>
@@ -148,10 +155,86 @@
           <div class="sim-metric-list" id="sim-metric-list"></div>
           <div class="terminal-window">
             <div class="terminal-bar">
-              <span>NEXUS-RE v9.0 HYPERION &amp; AI Forge Trace</span>
+              <span>NEXUS-RE v10.0 APEX Live Trace</span>
               <span id="sim-term-cmd" style="color: var(--accent-blue);"></span>
             </div>
             <pre class="terminal-body" id="sim-term-output"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PRACTICAL STEP-BY-STEP COOKBOOK SECTION -->
+    <section class="section" id="cookbook">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-kicker">PRACTICAL HOW-TO COOKBOOKS · STEP-BY-STEP RECIPES</div>
+          <h2 class="section-title">实战操作手册：如何导入你自己的样本，以及在 Frida / Unidbg 搞不定时破局</h2>
+          <p class="section-desc">
+            复制下方命令即可直接在本地复现。需要完整 7 章操作细节、快捷键表、12 项 MCP AI 工具协议与 FAQ，请点击查看 <a href="https://github.com/overkazaf/nexus-re-os/blob/main/docs/USER_GUIDE_CN.md" target="_blank" rel="noopener" style="color: var(--accent-blue); font-weight: 700; text-decoration: underline;">《USER_GUIDE_CN.md 完整中文实战手册》</a>。
+          </p>
+        </div>
+
+        <div class="advice-grid">
+          <div class="advice-card">
+            <h3>第一步：如何把自己的 .so / .dll / coredump 放进去，并把产物导出来？</h3>
+            <p>无需重新编译内核！使用 <code>nxartifact.py mini-iso --target</code> 一秒将任意外部二进制塞入专属微镜像启动；分析完成后用 <code>disk/</code> 前缀落盘，宿主机一行 <code>make artifacts</code> 即可拉回 C99 SDK、修复后的 <code>.so</code> 与 Python 脚本：</p>
+            <pre class="terminal-body" style="margin-top:12px; font-size:0.80rem; padding:12px; border-radius:8px;"># [宿主机] 1. 将你的外部样本一键打入 6.3MB 专属分析镜像并启动
+python3 targets/tools/nxartifact.py mini-iso --target ./my_lib.so -o build/my.iso
+qemu-system-x86_64 -smp 4 -m 512M -cdrom build/my.iso \
+  -drive file=build/persist.img,format=raw,if=ide,index=0 -display none -serial stdio
+
+# [OS 内] 2. 分析并以 disk/ 前缀持久化写入 ATA NXFS 磁盘
+nexus&gt; open samples/my_lib.so
+nexus&gt; sofix dump disk/clean_my_lib.so
+nexus&gt; bundle pack disk/my_lib_sdk.tar
+nexus&gt; poweroff
+
+# [宿主机] 3. 一键导出并解包至 build/exported_artifacts/
+make artifacts</pre>
+          </div>
+
+          <div class="advice-card">
+            <h3>第二步：当 Frida 搞不定时怎么用？（CRC 自检 / RDTSC 测时 / 多波 SMC / 禁 ptrace）</h3>
+            <p>直接复用标准 Frida <code>Interceptor.attach</code> JS 脚本，内核将其编译为 <strong><code>DR0-DR3</code> 硬件执行断点（<code>.text</code> 0 字节修改）</strong>，配合 <code>CR4.TSD</code> 恒定虚拟时钟、<code>W⊕X</code> 多波 SMC 脱壳与 <code>ET_CORE</code> 零注入真机快照：</p>
+            <pre class="terminal-body" style="margin-top:12px; font-size:0.80rem; padding:12px; border-radius:8px;"># 破局 A：零注入加载真机 ELF64 ET_CORE 动态堆快照 + angr 堆密钥求逆
+nexus&gt; minidump load samples/live_heap_session.core
+nexus&gt; cont ; angr solve 0x04001051 --ret 0x054ebb8ea8102d1c
+
+# 破局 B：.text 0 字节修改跑 Frida 脚本 + RDTSC 恒定 Δ=16 + 多波 SMC 脱壳伪 C
+nexus&gt; open samples/anti_frida_smc_lab
+nexus&gt; vclock on ; vclock step 16 ; smc arm
+nexus&gt; frida load docs/demo_frida_zero_hook.js ; frida run
+nexus&gt; smc waves ; pdc smc_wave_2 ; smc dump 2 disk/smc_wave2.bin</pre>
+          </div>
+
+          <div class="advice-card">
+            <h3>第三步：当 Unidbg 也搞不定时怎么用？（裸 SVC#0 / CNTVCT_EL0 / 蜜罐假签名）</h3>
+            <p>当样本绕过 <code>libc</code> 直接内联 <code>SVC #0</code> 交叉核对 <code>/proc/self/{maps,status,cmdline}</code>、读取 <code>CNTVCT_EL0</code> 测时，或在未传入隐藏因子时<strong>不报错却静默返回假签名（<code>HONEYPOT-FAKE</code>）</strong>时，用 <code>jnivfs</code> 与 <code>jnisolve</code> 一键破局：</p>
+            <pre class="terminal-body" style="margin-top:12px; font-size:0.80rem; padding:12px; border-radius:8px;">nexus&gt; open samples/arm64_anti_unidbg_demo.so
+nexus&gt; jnivfs status ; jnivfs cat /proc/self/maps
+
+# 对比 1：普通模拟默认喂 0，样本不报错但静默落入欺骗分支返回假签名！
+nexus&gt; jnirun signWithGuard "pay=999"
+# -&gt; "HONEYPOT-FAKE-0000DEAD"  (纯模拟极易踩坑上线被封!)
+
+# 对比 2：jnisolve 自动告警蜜罐陷阱，模逆解出 0x41504558 ("APEX") 解锁真签名！
+nexus&gt; jnisolve signWithGuard "pay=999"
+# -&gt; Solved Guard = 0x41504558 ("APEX") -&gt; "NXAPEX-REAL-..."
+nexus&gt; bundle pack disk/anti_unidbg_bundle.tar</pre>
+          </div>
+
+          <div class="advice-card">
+            <h3>第四步：脱离百兆 JVM，如何在宿主机编译还原出的 C99 SDK 上线调用？</h3>
+            <p>无论是 Android/Linux <code>.so</code> 还是 <strong>Windows x64 <code>.dll</code></strong>，<code>bundle pack</code> 导出的标准 C99 算法实现均可直接用宿主机 <code>gcc -O2 -shared -fPIC</code> 编译为微秒级原生 Linux <code>.so</code>，由 Python / Go / C++ 微服务零依赖调用：</p>
+            <pre class="terminal-body" style="margin-top:12px; font-size:0.80rem; padding:12px; border-radius:8px;"># 1. 运行自动生成的零依赖 Python 3 算法还原与契约对拍脚本
+python3 build/exported_artifacts/bundles/vault_bundle/scripts/vault_repro.py
+
+# 2. 将还原出的标准 C99 源码直接编译为高性能原生共享库（无需 JVM！）
+gcc -O2 -shared -fPIC -Wall \
+  -Ibuild/exported_artifacts/bundles/vault_bundle/include \
+  build/exported_artifacts/bundles/vault_bundle/src/vault_reconstructed.c \
+  -o build/libvault_native.so</pre>
           </div>
         </div>
       </div>
@@ -162,11 +245,21 @@
       <div class="container">
         <div class="section-header">
           <div class="section-kicker">60FPS ANIMATED VECTOR ARCHITECTURE BLUEPRINTS</div>
-          <h2 class="section-title">淡色主题动态矢量架构图：反 Frida 三大破局、AI 产物锻造与全栈六层微内核</h2>
-          <p class="section-desc">全套 9 幅图表采用纯矢量 CSS + SMIL 60fps 实时动画渲染（点击任意架构图可全屏无损放大查看每一个数据流包与内存段映射）。</p>
+          <h2 class="section-title">淡色主题动态矢量架构图：反 Unidbg 四维破局、反 Frida 三大引擎与全栈六层微内核</h2>
+          <p class="section-desc">全套 10 幅图表采用纯矢量 CSS + SMIL 60fps 实时动画渲染（点击任意架构图可全屏无损放大查看每一个数据流包与内存段映射）。</p>
         </div>
 
         <div class="blueprint-grid">
+          <article class="blueprint-card full-span">
+            <div class="blueprint-img-wrap">
+              <img class="zoomable-img" src="images/nexus_anti_unidbg_architecture.svg" alt="NEXUS-RE OS v10.0 APEX 当 Frida 与 Unidbg 双双失效时的四维破局架构动态图" />
+            </div>
+            <div class="blueprint-meta">
+              <h3>v10.0 APEX：当 Frida 与 Unidbg 双双失效时的四维破局架构与实战选型矩阵（Raw SVC#0 · 动态一致 ProcFS · CNTVCT_EL0 · jnisolve 破蜜罐）</h3>
+              <p>完整呈现绕过 libc 的裸内联 ARM64 SVC #0 与三方动态一致虚拟 ProcFS（包名 == cmdline == maps 真实基址）、CNTVCT_EL0 恒定步进虚拟计数器与运行时 ARM64 SMC 同步、jnisolve 耦合代数门控求逆识破 HONEYPOT-FAKE 假签名分支，以及底部 Frida / Unidbg / NEXUS-RE OS 实战选型决策条。</p>
+            </div>
+          </article>
+
           <article class="blueprint-card full-span">
             <div class="blueprint-img-wrap">
               <img class="zoomable-img" src="images/nexus_hyperion_antifrida.svg" alt="NEXUS-RE OS v9.0 HYPERION 超越用户态 Frida 的三大 Ring-0 破局架构动态图" />
@@ -182,8 +275,8 @@
               <img class="zoomable-img" src="images/nexus_ai_artifact_pipeline.svg" alt="AI 驱动全自动 DLL / .so 逆向编排与三类工程产物锻造流水线动态图" />
             </div>
             <div class="blueprint-meta">
-              <h3>AI 驱动四大 DLL / .so / 反 Frida 自动化逆向案例与工程级产物锻造流水线 (Artifact Forge)</h3>
-              <p>展示 AI Agent 如何通过 COM1 MCP 工具调用与 COM2 免重启现场合成 C++20 .rpl 插件，全自动打通损坏 .so、ARM64 JNI .so、Win64 商业 .dll 与反 Frida 样本的分析，并导出独立 Python/C99 还原脚本、可 dlopen 修复库+SDK 头文件与单样本最小可引导微镜像 (nexus-mini.iso)。</p>
+              <h3>AI 驱动五大 .so / .dll / 反 Frida / 反 Unidbg 自动化逆向案例与工程级产物锻造流水线 (Artifact Forge)</h3>
+              <p>展示 AI Agent 如何通过 COM1 MCP 工具调用与 COM2 免重启现场合成 C++20 .rpl 插件，全自动打通损坏 .so、ARM64 JNI .so、Win64 商业 .dll、反 Frida 与反 Unidbg 样本的分析，并导出独立 Python/C99 还原脚本、可 dlopen 修复库+SDK 头文件与单样本最小可引导微镜像 (nexus-mini.iso)。</p>
             </div>
           </article>
 
@@ -199,7 +292,7 @@
 
           <article class="blueprint-card full-span">
             <div class="blueprint-img-wrap">
-              <img class="zoomable-img" src="images/nexus_architecture_blueprint.svg" alt="NEXUS-RE OS v8.0 全栈六层系统架构与 320MB 线性地址空间动态拓扑图" />
+              <img class="zoomable-img" src="images/nexus_architecture_blueprint.svg" alt="NEXUS-RE OS 全栈六层系统架构与 320MB 线性地址空间动态拓扑图" />
             </div>
             <div class="blueprint-meta">
               <h3>全栈六层裸机微内核架构与 320 MiB 零跳板线性地址空间</h3>
@@ -209,7 +302,7 @@
 
           <article class="blueprint-card">
             <div class="blueprint-img-wrap">
-              <img class="zoomable-img" src="images/nexus_enterprise_scaling.svg" alt="v8.0 商业级大型应用六大扩容架构动态图" />
+              <img class="zoomable-img" src="images/nexus_enterprise_scaling.svg" alt="商业级大型应用六大扩容架构动态图" />
             </div>
             <div class="blueprint-meta">
               <h3>从 KB 小样本到商业级无符号大软件的六大扩容架构</h3>
@@ -237,7 +330,7 @@
           <div class="section-kicker">ACCESSIBLE STEP-BY-STEP WORKFLOWS</div>
           <h2 class="section-title">不同层次的人如何 3 分钟快速上手？点选你的角色立即体验</h2>
           <p class="section-desc">
-            开机自带 14 个覆盖从入门密码锁到损坏 .so、ARM64 JNI 与千函数无符号商业程序的实战样本——点击左侧步骤即可查看右侧真实终端输出与通俗解析。
+            开机自带 16 个覆盖从入门密码锁到损坏 .so、反 Frida SMC、反 Unidbg 蜜罐 .so 与千函数无符号商业程序的实战样本——点击左侧步骤即可查看右侧真实终端输出与通俗解析。
           </p>
         </div>
 
@@ -255,7 +348,7 @@
           </button>
           <button type="button" class="tier-btn" id="tier-btn-practitioner" data-tier="practitioner">
             <span class="tier-badge">LEVEL 02 · SECURITY ENGINEER</span>
-            <div class="tier-name">进阶安全工程师 · .so 脱壳、免补环境 JNI 与 Fuzz</div>
+            <div class="tier-name">进阶安全工程师 · 反 Frida / 反 Unidbg 与 .so 脱壳</div>
             <div class="tier-audience">移动/二进制安全研究员、固件审计、CTF 选手</div>
           </button>
           <button type="button" class="tier-btn" id="tier-btn-architect" data-tier="architect">
@@ -296,9 +389,9 @@
       <div class="container">
         <div class="section-header">
           <div class="section-kicker">INDUSTRY BENCHMARK &amp; POSITIONING</div>
-          <h2 class="section-title">与 IDA Pro、Ghidra、Frida + Unidbg 及主流平台的全景对比</h2>
+          <h2 class="section-title">与 IDA Pro、Ghidra、Frida、Unidbg 及主流平台的全景对比</h2>
           <p class="section-desc">
-            NEXUS-RE OS 将<strong>静态反编译 IDE、Frida 级无感内存脱壳 + SoFixer 节表重建、Unidbg 级跨架构 JNI 免补环境沙箱、SMT 求解与灰盒 Fuzzer</strong> 融合进一张 6MB 裸机光盘镜像。
+            NEXUS-RE OS 将<strong>静态反编译 IDE、超越 Frida 的零字节硬件 Hook/SMC 脱壳、超越 Unidbg 的内联 SVC#0 一致 ProcFS 与蜜罐求逆器、灰盒 Fuzzer 与无 JVM C99 产物锻造</strong> 融合进一张 ~6.9MB 裸机光盘镜像。
           </p>
         </div>
 
@@ -309,9 +402,9 @@
         </div>
 
         <div class="filter-pills" role="tablist" aria-label="对比维度筛选">
-          <button type="button" class="filter-pill active" id="filter-all" data-cat="all">全部对比维度 (12)</button>
-          <button type="button" class="filter-pill" id="filter-mobile" data-cat="mobile">.so 脱壳修复与 JNI 免补环境</button>
-          <button type="button" class="filter-pill" id="filter-runtime" data-cat="runtime">部署形态与硬件沙箱</button>
+          <button type="button" class="filter-pill active" id="filter-all" data-cat="all">全部对比维度 (14)</button>
+          <button type="button" class="filter-pill" id="filter-mobile" data-cat="mobile">反 Frida / 反 Unidbg / .so 脱壳</button>
+          <button type="button" class="filter-pill" id="filter-runtime" data-cat="runtime">部署形态与无 JVM 产物交付</button>
           <button type="button" class="filter-pill" id="filter-analysis" data-cat="analysis">大样本索引、伪 C 与反混淆</button>
           <button type="button" class="filter-pill" id="filter-security" data-cat="security">SMT 求解、Fuzz 与合规审计</button>
         </div>
@@ -321,7 +414,7 @@
             <thead>
               <tr>
                 <th>对比维度</th>
-                <th class="col-nexus">NEXUS-RE OS v8.0</th>
+                <th class="col-nexus">NEXUS-RE OS v10.0 APEX</th>
                 <th>IDA Pro 9 + Hex-Rays</th>
                 <th>Ghidra 11</th>
                 <th>Frida + Unidbg</th>
@@ -330,6 +423,24 @@
               </tr>
             </thead>
             <tbody id="comp-tbody">
+              <tr data-cat="mobile">
+                <td><strong>反 Frida (.text CRC32 自检 + RDTSC 测时 + 多波 SMC)</strong></td>
+                <td class="col-nexus">DR0-DR3 零字节 Frida DSL + CR4.TSD 恒定虚拟时钟 + W⊕X 多波 SMC 脱壳</td>
+                <td>静态为主，需配外部内核调试器防检测</td>
+                <td>无动态硬件隐身与反测时沙箱</td>
+                <td>Inline Hook 改写 .text 触发 CRC 闪退，用户态拦不住 RDTSC</td>
+                <td>无动态硬件反测时与多波 SMC 沙箱</td>
+                <td>多波自修改代码纯符号执行极易状态爆炸</td>
+              </tr>
+              <tr data-cat="mobile">
+                <td><strong>反 Unidbg (裸 SVC #0 + 三方一致 ProcFS + 蜜罐假签名识破)</strong></td>
+                <td class="col-nexus">原生 SVC #0 + 包名/基址一致动态 ProcFS + CNTVCT 恒定计时 + jnisolve 破蜜罐</td>
+                <td>无跨架构系统调用模拟与蜜罐对比求解</td>
+                <td>无 Android 运行时与虚拟 ProcFS</td>
+                <td>Unidbg 需手写 Syscall/IOResolver，且默认入参极易静默跑出假签名</td>
+                <td>无 ARM64 Android Bionic/SVC 沙箱</td>
+                <td>需大量手写 SimProcedures 与虚拟文件系统</td>
+              </tr>
               <tr data-cat="mobile">
                 <td><strong>损坏 .so 内存脱壳与节表修复</strong></td>
                 <td class="col-nexus">内核零 Hook 跑完 .init_array + 内置 PT_DYNAMIC SoFixer</td>
@@ -348,6 +459,15 @@
                 <td>无 Android JNI 虚拟环境</td>
                 <td>angr 可欠约束符号执行，但无现成 236 槽 JNI 人格</td>
               </tr>
+              <tr data-cat="runtime">
+                <td><strong>无 JVM 工程级产物锻造与交付</strong></td>
+                <td class="col-nexus">一键导出可 gcc 编译 C99 .c/.h SDK、Python3 脚本、可 dlopen .so 与 6.3MB 微镜像</td>
+                <td>可导出伪 C，无法直接编译为独立生产库</td>
+                <td>可导出伪 C，无法直接编译</td>
+                <td>Unidbg 强依赖百兆 JVM，高并发微服务化成本高</td>
+                <td>可导出 HLIL，无运行包与微镜像打包</td>
+                <td>无开箱 C99 SDK 与可引导微镜像生成</td>
+              </tr>
               <tr data-cat="analysis">
                 <td><strong>无符号 Strip 大型商业软件恢复</strong></td>
                 <td class="col-nexus">.eh_frame/.pdata 恢复千级无栈帧函数 + 65K O(1) 哈希</td>
@@ -359,7 +479,7 @@
               </tr>
               <tr data-cat="runtime">
                 <td><strong>运行形态与宿主依赖</strong></td>
-                <td class="col-nexus">独立裸机 OS (~6.5MB ISO，零宿主依赖)</td>
+                <td class="col-nexus">独立裸机 OS (~6.9MB ISO，零宿主依赖)</td>
                 <td>重型桌面软件 (需 Win/Mac/Linux)</td>
                 <td>桌面软件 (依赖大型 Java JVM)</td>
                 <td>需 Root 真机/模拟器 + Java/Maven 开发环境</td>
@@ -404,7 +524,7 @@
               </tr>
               <tr data-cat="security">
                 <td><strong>符号执行 &amp; 位向量 SMT 求解</strong></td>
-                <td class="col-nexus">内置 symexec 一键求解并自动回灌沙箱验证</td>
+                <td class="col-nexus">内置 symexec / angr / jnisolve 一键求解并自动回灌验证</td>
                 <td>需安装第三方插件（依赖外部 Z3）</td>
                 <td>需自行编写脚本桥接 Z3</td>
                 <td>需手写 Kingfisher / Z3 桥接脚本</td>
@@ -429,28 +549,8 @@
                 <td>需付费订阅 Sidekick / 企业插件</td>
                 <td>无统一开箱 SARIF 报告生成</td>
               </tr>
-              <tr data-cat="runtime">
-                <td><strong>开源协议、透明性与成本</strong></td>
-                <td class="col-nexus">100% 开源免费 · 从引导扇区到反编译器全透明</td>
-                <td>商业闭源（全套数千至上万美元/年）</td>
-                <td>开源免费（Apache 2.0，近百万行 Java/C++）</td>
-                <td>开源免费（但多工具链割裂）</td>
-                <td>商业闭源（$300 ~ $2000+）</td>
-                <td>开源免费</td>
-              </tr>
             </tbody>
           </table>
-        </div>
-
-        <div class="advice-grid">
-          <div class="advice-card">
-            <h3>如何与 IDA Pro / Ghidra 形成黄金互补？</h3>
-            <p>当样本节表被蓄意抹除（<code>e_shoff = 0xDEAD...</code>）或代码段经 <code>.init_array</code> 加密导致 IDA / Ghidra 无法正常打开时，直接放入 <strong>NEXUS-RE OS</strong> 执行 <code>sofix dump repaired.so</code> 完成零 Hook 内存脱壳与标准节表重建，既可在系统内直接按 <code>F6</code> 查看伪 C，也可将修复后的 <code>.so</code> 无缝拖入 IDA Pro 9 / Ghidra 11 深度协作。</p>
-          </div>
-          <div class="advice-card">
-            <h3>为什么类 Unidbg 免补环境沙箱能大幅提效？</h3>
-            <p>传统模拟执行最大的耗时在于反复遭遇未知的 <code>JNIEnv</code> 调用链与系统属性校验而停机写桩代码。NEXUS-RE OS 的 <code>unidbg_jni.rpl</code> 通过<strong>惰性代理句柄铸造 + 欠约束符号执行（UC-SymExec）自动反解风控分支</strong>，无需手写一行 Java/C 补环境即可一步跑出核心算法结果与完整 <code>[ENV-TRACE]</code> 环境访问审计表。</p>
-          </div>
         </div>
       </div>
     </section>
@@ -461,11 +561,11 @@
         <div class="section-header">
           <div class="section-kicker">EXTENSIBLE RING-0 .RPL PLUGIN ECOSYSTEM</div>
           <h2 class="section-title">内置 16 款动态重定位插件 · 支持实时搜索与串口免重启热注入</h2>
-          <p class="section-desc">所有插件均通过标准 ELF64 可重定位目标文件 (.rpl) 编译，开机自动链接至 0x03000000 竞技场，你也可以在宿主机用 20 行 C++20 随时热打入新能力。</p>
+          <p class="section-desc">所有插件均通过标准 ELF64 可重定位目标文件 (.rpl) 编译，开机自动链接至 0x03000000 竞技场，你也可以在宿主机用 20 行 C++20 或 GumJS 随时热打入新能力。</p>
         </div>
 
         <div class="search-bar-row">
-          <input type="search" id="plugin-search-input" class="search-input" placeholder="搜索插件或命令，例如：jnirun、wstrings、exports、fuzz、smt、deflat..." aria-label="搜索插件或命令" />
+          <input type="search" id="plugin-search-input" class="search-input" placeholder="搜索插件或命令，例如：jnisolve、jnivfs、jnirun、wstrings、exports、fuzz、smt、deflat..." aria-label="搜索插件或命令" />
         </div>
 
         <div class="plugin-grid" id="plugin-grid"></div>
@@ -476,12 +576,13 @@
   <footer class="site-footer">
     <div class="container footer-inner">
       <div>
-        <strong>NEXUS-RE OS v8.0 ENTERPRISE</strong> · Pure Freestanding C/C++20 &amp; Multi-Arch Assembly Bare-Metal Reverse Engineering OS
+        <strong>NEXUS-RE OS v10.0 APEX</strong> · Pure Freestanding C/C++20 &amp; Multi-Arch Assembly Bare-Metal Reverse Engineering OS
       </div>
       <div style="display:flex;gap:20px;">
+        <a href="https://github.com/overkazaf/nexus-re-os/blob/main/docs/USER_GUIDE_CN.md" target="_blank" rel="noopener" id="footer-guide-link">中文实战手册 (USER_GUIDE_CN.md)</a>
         <a href="https://github.com/overkazaf/nexus-re-os" target="_blank" rel="noopener" id="footer-repo-link">GitHub Repository</a>
         <a href="https://github.com/overkazaf/nexus-re-os/releases" target="_blank" rel="noopener" id="footer-releases-link">Releases &amp; ISO</a>
-        <a href="https://github.com/overkazaf/nexus-re-os/actions" target="_blank" rel="noopener" id="footer-ci-link">28-Check QEMU CI</a>
+        <a href="https://github.com/overkazaf/nexus-re-os/actions" target="_blank" rel="noopener" id="footer-ci-link">38-Check QEMU CI</a>
       </div>
     </div>
   </footer>

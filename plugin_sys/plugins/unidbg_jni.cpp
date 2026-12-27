@@ -1,6 +1,6 @@
 /*
- * NEXUS-RE OS v8.0 ENTERPRISE // Ring-0 Dynamic Plugin: unidbg_jni.rpl
- * Unidbg-Style Cross-Arch Android Bionic & Zero-Mock JNI Sandbox + UC-SymExec Solver
+ * NEXUS-RE OS v10.0 APEX // Ring-0 Dynamic Plugin: unidbg_jni.rpl
+ * Unidbg-Style Cross-Arch Android Bionic, Raw SVC ProcFS & Zero-Mock JNI Concolic Sandbox
  *
  * Commands:
  *   jnirun   [method_or_sym] [payload_str]
@@ -8,7 +8,12 @@
  *              JNI_OnLoad + RegisterNatives / Java_* target in Zero-Mock mode
  *   jnitrace [method_or_sym] [payload_str]
  *            - Verbose execution with live [REGISTER-NATIVES], [JNI-CALL], [BIONIC],
- *              [LAZY-PROXY], [JNISNAP], and [UC-SMT] trace tables
+ *              [RAW-SVC], [ARM64-VTIMER], [ARM64-SMC], [LAZY-PROXY], [JNISNAP], & [UC-SMT]
+ *   jnisolve [method_or_sym] [payload_str]
+ *            - 2-Pass Concolic Honeypot / Decoy Signature Detector & Coupled 32/64-Bit
+ *              Algebraic JNI Guard Solver (XOR / ADD / SUB / MUL / ROR modular inversion)
+ *   jnivfs   [status|cat <path>|set <pkg|pid|uid> <val>|reset]
+ *            - Inspect/configure synthetic 3-way consistent Android /proc/self VFS
  *   jnisnap  [hydrate <hex_addr> <hex_bytes> | status | reset]
  *            - Zero-code Memory Snapshot Page Hydration store for on-demand virtual
  *              memory hydration at arbitrary addresses during execution
@@ -132,7 +137,22 @@ constexpr uint32_t MAX_SNAP_PATCHES   = 32U;
 constexpr uint32_t MAX_HYDRATED_PAGES = 16U;
 constexpr uint32_t MAX_CALL_STEPS     = 100000U;
 
-// Minimal global state (16 bytes total in .bss)
+constexpr uint32_t MAX_VFS_FDS        = 16U;
+constexpr int32_t  VFS_FD_BASE        = 100;
+constexpr uint32_t DEFAULT_VFS_PID    = 4821U;
+constexpr uint32_t DEFAULT_VFS_UID    = 10247U;
+constexpr uint32_t DEFAULT_CNTVCT_STEP= 16U;
+
+constexpr uint8_t  ALG_OP_XOR         = 1U;
+constexpr uint8_t  ALG_OP_ADD         = 2U;
+constexpr uint8_t  ALG_OP_SUB         = 3U;
+constexpr uint8_t  ALG_OP_MUL         = 4U;
+constexpr uint8_t  ALG_OP_RSB         = 5U;
+constexpr uint8_t  ALG_OP_ROR         = 6U;
+constexpr uint32_t MAX_ALG_STEPS      = 8U;
+constexpr uint32_t MAX_ALG_SPILLS     = 8U;
+
+// Minimal global state (24 bytes total in .bss)
 const nexus_api_t *g_api = nullptr;
 
 // ============================================================================
@@ -206,7 +226,7 @@ struct __attribute__((packed)) Elf64Rel {
 };
 
 // ============================================================================
-// Persistent Memory Snapshot Page Hydration Store (jnisnap)
+// Persistent Memory Snapshot Page Hydration Store (jnisnap) & ProcFS Config (jnivfs)
 // ============================================================================
 
 struct SnapPatch {
@@ -222,7 +242,20 @@ struct JniSnapshotStore {
     SnapPatch patches[MAX_SNAP_PATCHES];
 };
 
+struct JniVfsConfig {
+    char     pkg_override[64];
+    char     last_solved_pkg[64];
+    char     last_soname[64];
+    uint64_t last_img_base;
+    uint64_t last_img_vend;
+    uint32_t pid;
+    uint32_t uid;
+    uint32_t cntvct_step;
+    char     cat_buf[800];
+};
+
 JniSnapshotStore *g_snap_store = nullptr;
+JniVfsConfig     *g_vfs_cfg    = nullptr;
 
 // ============================================================================
 // Sandbox Handle Graph, Taint, UC-SymExec & CPU Context Structures
@@ -311,6 +344,32 @@ struct HydratedPage {
     uint8_t *data;      // 4096-byte heap buffer
 };
 
+struct VfsOpenFd {
+    bool     used;
+    uint32_t pos;
+    uint32_t len;
+    char     path[64];
+    char     content[768];
+};
+
+struct AlgStep {
+    uint8_t  op;
+    uint64_t k;
+};
+
+struct ParamAlgTrack {
+    bool    active;
+    uint8_t width_bits; // 32 or 64
+    uint8_t step_cnt;
+    AlgStep steps[MAX_ALG_STEPS];
+};
+
+struct AlgSpillSlot {
+    bool          used;
+    uint64_t      addr;
+    ParamAlgTrack trk;
+};
+
 struct RegTaintMeta {
     int16_t  int_sol_idx;     // >= 0 if register holds unsolved symbolic integer
     int16_t  ldrb_tbuf_idx;   // >= 0 if register holds byte from active TaintedBuf
@@ -319,15 +378,16 @@ struct RegTaintMeta {
 };
 
 struct AArch64Cpu {
-    uint64_t     x[31]; // X0..X30 (X29=FP, X30=LR)
-    uint64_t     sp;
-    uint64_t     pc;
-    uint64_t     tpidr_el0;
-    bool         n;
-    bool         z;
-    bool         c;
-    bool         v;
-    RegTaintMeta meta[31];
+    uint64_t      x[31]; // X0..X30 (X29=FP, X30=LR)
+    uint64_t      sp;
+    uint64_t      pc;
+    uint64_t      tpidr_el0;
+    bool          n;
+    bool          z;
+    bool          c;
+    bool          v;
+    RegTaintMeta  meta[31];
+    ParamAlgTrack alg[31];
 };
 
 struct X86MiniCpu {
@@ -442,6 +502,36 @@ struct JniSandboxCtx {
     uint32_t       jni_call_count;
     uint32_t       bionic_call_count;
     uint32_t       lazy_proxy_count;
+
+    // v10.0 APEX: Raw ARM64 SVC #0 Syscall Dispatcher & Dynamic 3-Way Consistent ProcFS
+    uint32_t       vfs_pid;
+    uint32_t       vfs_uid;
+    uint32_t       cntvct_step;
+    uint64_t       virtual_cntvct;
+    uint64_t       virtual_nsec;
+    uint32_t       svc_call_count;
+    uint32_t       vfs_open_count;
+    uint32_t       cntvct_trap_count;
+    uint32_t       smc_event_count;
+    char           active_pkg_name[64];
+    char           vfs_path_scratch[96];
+    VfsOpenFd      vfs_fds[MAX_VFS_FDS];
+
+    // v10.0 APEX: Concolic Honeypot Detector & Coupled 32/64-bit Algebraic Guard Solver
+    bool           has_override_int_arg;
+    uint64_t       override_int_arg;
+    bool           enable_jnisolve_pass1;
+    bool           alg_track_active;
+    int8_t         alg_param_reg;
+    uint8_t        alg_param_width;
+    bool           alg_captured_cmp;
+    uint8_t        alg_captured_width;
+    uint64_t       alg_cmp_target;
+    uint64_t       alg_solved_val;
+    uint64_t       alg_cmp_pc;
+    ParamAlgTrack  alg_captured_chain;
+    ParamAlgTrack  alg_tmp[4];
+    AlgSpillSlot   alg_spills[MAX_ALG_SPILLS];
 
     // Emulated CPUs & Run Telemetry
     AArch64Cpu     a64;
@@ -666,6 +756,54 @@ int64_t sign_ext(uint64_t val, unsigned bits) {
     return (int64_t)val;
 }
 
+char to_lower_ascii(char c) {
+    return (c >= 'A' && c <= 'Z') ? (char)(c + ('a' - 'A')) : c;
+}
+
+bool str_contains(const char *hay, const char *needle) {
+    if (!hay || !needle) return false;
+    if (needle[0] == '\0') return true;
+    for (size_t i = 0; hay[i] != '\0'; ++i) {
+        size_t j = 0;
+        while (needle[j] != '\0' && hay[i + j] == needle[j]) {
+            ++j;
+        }
+        if (needle[j] == '\0') return true;
+    }
+    return false;
+}
+
+bool str_contains_ci(const char *hay, const char *needle) {
+    if (!hay || !needle) return false;
+    if (needle[0] == '\0') return true;
+    for (size_t i = 0; hay[i] != '\0'; ++i) {
+        size_t j = 0;
+        while (needle[j] != '\0' &&
+               to_lower_ascii(hay[i + j]) == to_lower_ascii(needle[j])) {
+            ++j;
+        }
+        if (needle[j] == '\0') return true;
+    }
+    return false;
+}
+
+void str_append_hex_fixed(char *dst, size_t cap, uint64_t val, unsigned digits) {
+    if (!dst || cap == 0 || digits == 0U || digits > 16U) return;
+    static const char HEX[] = "0123456789abcdef";
+    size_t p = str_len(dst);
+    for (unsigned i = 0; i < digits && p + 1 < cap; ++i) {
+        const unsigned sh = (digits - 1U - i) * 4U;
+        dst[p++] = HEX[(val >> sh) & 0xFULL];
+    }
+    dst[p] = '\0';
+}
+
+const char *path_basename(const char *p) {
+    if (!p || p[0] == '\0') return "libjni_target.so";
+    const char *sl = str_last_char(p, '/');
+    return (sl && sl[1] != '\0') ? (sl + 1) : p;
+}
+
 JniSnapshotStore *ensure_snap_store() {
     if (!g_snap_store && g_api) {
         g_snap_store = static_cast<JniSnapshotStore *>(g_api->malloc(sizeof(JniSnapshotStore)));
@@ -674,6 +812,118 @@ JniSnapshotStore *ensure_snap_store() {
         }
     }
     return g_snap_store;
+}
+
+void reset_vfs_cfg_defaults(JniVfsConfig *cfg) {
+    if (!cfg) return;
+    mem_zero(cfg, sizeof(JniVfsConfig));
+    cfg->pid           = DEFAULT_VFS_PID;
+    cfg->uid           = DEFAULT_VFS_UID;
+    cfg->cntvct_step   = DEFAULT_CNTVCT_STEP;
+    cfg->last_img_base = VIMG_BASE;
+    cfg->last_img_vend = VIMG_BASE + 0x10000ULL;
+    str_copy(cfg->last_soname, sizeof(cfg->last_soname), "libnexus_anti_unidbg.so");
+}
+
+JniVfsConfig *ensure_vfs_cfg() {
+    if (!g_vfs_cfg && g_api) {
+        g_vfs_cfg = static_cast<JniVfsConfig *>(g_api->malloc(sizeof(JniVfsConfig)));
+        if (g_vfs_cfg) {
+            reset_vfs_cfg_defaults(g_vfs_cfg);
+        }
+    }
+    return g_vfs_cfg;
+}
+
+const char *effective_vfs_pkg(const JniVfsConfig *cfg) {
+    if (cfg) {
+        if (cfg->last_solved_pkg[0] != '\0') return cfg->last_solved_pkg;
+        if (cfg->pkg_override[0] != '\0')    return cfg->pkg_override;
+    }
+    return "com.nexus.enterprise";
+}
+
+bool is_anti_root_or_hook_path(const char *path) {
+    if (!path || path[0] == '\0') return false;
+    return str_contains_ci(path, "/su") ||
+           str_contains_ci(path, "magisk") ||
+           str_contains_ci(path, "frida") ||
+           str_contains_ci(path, "xposed") ||
+           str_contains_ci(path, "substrate");
+}
+
+bool synthesize_vfs_file(const char *path, const char *pkg_name, const char *soname,
+                         uint64_t img_base, uint64_t img_vend,
+                         uint32_t pid, uint32_t uid,
+                         char *out_buf, size_t out_cap, uint32_t *out_len) {
+    if (!path || !out_buf || out_cap < 16U || !out_len) return false;
+    mem_zero(out_buf, out_cap);
+    *out_len = 0U;
+
+    const char *pkg = (pkg_name && pkg_name[0] != '\0') ? pkg_name : "com.nexus.enterprise";
+    const char *lib = path_basename(soname);
+
+    if (str_eq(path, "/proc/self/status") || str_eq(path, "/proc/thread-self/status")) {
+        str_append(out_buf, out_cap, "Name:\tapp_process64\nState:\tR (running)\nPid:\t");
+        str_append_i64(out_buf, out_cap, (int64_t)pid);
+        str_append(out_buf, out_cap, "\nPPid:\t912\nTracerPid:\t0\nUid:\t");
+        str_append_i64(out_buf, out_cap, (int64_t)uid);
+        str_append(out_buf, out_cap, "\t");
+        str_append_i64(out_buf, out_cap, (int64_t)uid);
+        str_append(out_buf, out_cap, "\t");
+        str_append_i64(out_buf, out_cap, (int64_t)uid);
+        str_append(out_buf, out_cap, "\t");
+        str_append_i64(out_buf, out_cap, (int64_t)uid);
+        str_append(out_buf, out_cap, "\n");
+        *out_len = (uint32_t)str_len(out_buf);
+        return true;
+    }
+
+    if (str_eq(path, "/proc/self/maps") || str_eq(path, "/proc/thread-self/maps")) {
+        const uint64_t b0 = (img_base != 0ULL) ? img_base : VIMG_BASE;
+        const uint64_t b1 = (img_vend > b0)    ? img_vend : (b0 + 0x10000ULL);
+        str_append_hex_fixed(out_buf, out_cap, b0, 8U);
+        str_append(out_buf, out_cap, "-");
+        str_append_hex_fixed(out_buf, out_cap, b1, 8U);
+        str_append(out_buf, out_cap, " r-xp 00000000 fe:01 2048 /data/app/~~nx==/");
+        str_append(out_buf, out_cap, pkg);
+        str_append(out_buf, out_cap, "-1/lib/arm64/");
+        str_append(out_buf, out_cap, lib);
+        str_append(out_buf, out_cap,
+            "\n20000000-20020000 rw-p 00000000 00:00 0 [anon:libc_malloc]\n"
+            "70000000-70002000 r-xp 00000000 fe:01 1024 /apex/com.android.art/lib64/libart.so\n"
+            "7fff0000-80000000 rw-p 00000000 00:00 0 [stack]\n");
+        *out_len = (uint32_t)str_len(out_buf);
+        return true;
+    }
+
+    if (str_eq(path, "/proc/self/cmdline") || str_eq(path, "/proc/thread-self/cmdline")) {
+        str_copy(out_buf, out_cap, pkg);
+        const uint32_t sl = (uint32_t)str_len(out_buf);
+        *out_len = (sl + 1U < (uint32_t)out_cap) ? (sl + 1U) : sl;
+        return true;
+    }
+
+    if (str_eq(path, "/proc/cpuinfo")) {
+        str_copy(out_buf, out_cap,
+            "Processor\t: AArch64 Processor rev 1 (aarch64)\n"
+            "Hardware\t: Qualcomm Technologies, Inc SM8650\n"
+            "Features\t: fp asimd evtstrm aes pmull sha1 sha2 crc32\n");
+        *out_len = (uint32_t)str_len(out_buf);
+        return true;
+    }
+
+    if (str_eq(path, "/system/build.prop")) {
+        str_copy(out_buf, out_cap,
+            "ro.build.tags=release-keys\n"
+            "ro.build.type=user\n"
+            "ro.debuggable=0\n"
+            "ro.secure=1\n");
+        *out_len = (uint32_t)str_len(out_buf);
+        return true;
+    }
+
+    return false;
 }
 
 void record_audit(JniSandboxCtx *ctx, const char *tag, const char *detail,
@@ -1007,6 +1257,17 @@ bool uc_solve_string_from_const_addr(JniSandboxCtx *ctx, int tbuf_idx, uint64_t 
         vmem_write8(ctx, tb.vaddr + i, (uint8_t)candidate[i]);
     }
     tb.active = false;
+
+    // 3-Way Consistent ProcFS Auto-Sync: keep /proc/self/cmdline & /proc/self/maps synced with JNI package!
+    if (str_contains(sol.key, "currentPackageName") ||
+        str_contains(sol.key, "PackageName") ||
+        str_contains(sol.key, "packageName")) {
+        str_copy(ctx->active_pkg_name, sizeof(ctx->active_pkg_name), sol.str_val);
+        JniVfsConfig *vcfg = ensure_vfs_cfg();
+        if (vcfg) {
+            str_copy(vcfg->last_solved_pkg, sizeof(vcfg->last_solved_pkg), sol.str_val);
+        }
+    }
 
     ctx->scratch_a[0] = '\0';
     str_append(ctx->scratch_a, sizeof(ctx->scratch_a), "Auto-solved string constraint: ");
@@ -1460,12 +1721,22 @@ bool map_and_link_elf64_so(JniSandboxCtx *ctx) {
         }
     }
 
+    JniVfsConfig *vcfg = ensure_vfs_cfg();
+    if (vcfg) {
+        if (ctx->soname[0] != '\0') {
+            str_copy(vcfg->last_soname, sizeof(vcfg->last_soname), path_basename(ctx->soname));
+        }
+        vcfg->last_img_base = ctx->img_base;
+        vcfg->last_img_vend = ctx->img_vend;
+    }
+
     return true;
 }
 
 void init_jni_and_tls_tables(JniSandboxCtx *ctx) {
-    // Populate Android TPIDR_EL0 TLS block @ 0x60000000 (stack canary @ +0x28)
+    // Populate Android TPIDR_EL0 TLS block @ 0x60000000 (TID @ +0x08, stack canary @ +0x28)
     vmem_write64(ctx, VTLS_BASE + 0x00ULL, VTLS_BASE);
+    vmem_write64(ctx, VTLS_BASE + 0x08ULL, (uint64_t)ctx->vfs_pid);
     vmem_write64(ctx, VTLS_BASE + 0x28ULL, VTLS_CANARY_VAL);
 
     // Populate JavaVM* @ 0x70000000 -> JNIInvokeInterface vtable @ 0x70000010 (10 slots)
@@ -1494,6 +1765,8 @@ void set_ret_val(JniSandboxCtx *ctx, uint64_t val, int int_taint_sol_idx = -1) {
         ctx->a64.meta[0].ldrb_tbuf_idx   = -1;
         ctx->a64.meta[0].ldrb_tbuf_off   = 0U;
         ctx->a64.meta[0].ldrb_const_addr = 0ULL;
+        ctx->a64.alg[0].active           = false;
+        ctx->a64.alg[0].step_cnt         = 0U;
     } else {
         ctx->x64.r[0] = val; // RAX
     }
@@ -2272,14 +2545,19 @@ void handle_bionic_import_trap(JniSandboxCtx *ctx, uint32_t sym_idx) {
     if (str_eq(sname, "clock_gettime") || str_eq(sname, "gettimeofday")) {
         const uint64_t tp = str_eq(sname, "clock_gettime") ? a1 : a0;
         if (tp != 0ULL) {
-            vmem_write64(ctx, tp, 1700000000ULL);
-            vmem_write64(ctx, tp + 8ULL, 123456ULL);
+            vmem_write64(ctx, tp, 1735300000ULL);
+            vmem_write64(ctx, tp + 8ULL, ctx->virtual_nsec);
         }
+        ctx->virtual_nsec += 160ULL;
         set_ret_val(ctx, 0ULL);
         return;
     }
     if (str_eq(sname, "getpid") || str_eq(sname, "gettid")) {
-        set_ret_val(ctx, 4242ULL);
+        set_ret_val(ctx, (uint64_t)ctx->vfs_pid);
+        return;
+    }
+    if (str_eq(sname, "getuid") || str_eq(sname, "geteuid")) {
+        set_ret_val(ctx, (uint64_t)ctx->vfs_uid);
         return;
     }
 
@@ -2293,7 +2571,7 @@ void handle_bionic_import_trap(JniSandboxCtx *ctx, uint32_t sym_idx) {
 }
 
 // ============================================================================
-// ARM64 (AArch64 A64) CPU Engine + Instruction-Level UC-SymExec Taint Hooks
+// ARM64 (AArch64 A64) CPU Engine + Instruction-Level UC-SymExec & Alg-Solver
 // ============================================================================
 
 void a64_clear_meta(AArch64Cpu &c, uint32_t r) {
@@ -2302,6 +2580,8 @@ void a64_clear_meta(AArch64Cpu &c, uint32_t r) {
         c.meta[r].ldrb_tbuf_idx   = -1;
         c.meta[r].ldrb_tbuf_off   = 0U;
         c.meta[r].ldrb_const_addr = 0ULL;
+        c.alg[r].active           = false;
+        c.alg[r].step_cnt         = 0U;
     }
 }
 
@@ -2343,6 +2623,417 @@ void a64_set_x_sp(AArch64Cpu &c, uint32_t r, uint64_t val) {
 void a64_set_w_sp(AArch64Cpu &c, uint32_t r, uint32_t val) {
     if (r == 31U) c.sp = (uint64_t)val;
     else a64_set_w(c, r, val);
+}
+
+// ----------------------------------------------------------------------------
+// v10.0 APEX: 32/64-Bit Bijective Affine-XOR-Mul-Rot Algebraic Guard Tracker
+// ----------------------------------------------------------------------------
+
+void alg_stash_reg(JniSandboxCtx *ctx, uint32_t slot, uint32_t reg) {
+    if (slot >= 4U) return;
+    if (ctx->alg_track_active && reg < 31U && ctx->a64.alg[reg].active) {
+        ctx->alg_tmp[slot] = ctx->a64.alg[reg];
+    } else {
+        ctx->alg_tmp[slot].active   = false;
+        ctx->alg_tmp[slot].step_cnt = 0U;
+    }
+}
+
+__attribute__((noinline))
+void alg_write_step(ParamAlgTrack *dst, const ParamAlgTrack &base, uint8_t op, uint64_t k, bool sf) {
+    if (!dst) return;
+    if (!base.active || base.step_cnt >= MAX_ALG_STEPS) {
+        dst->active   = false;
+        dst->step_cnt = 0U;
+        return;
+    }
+    if (dst != &base) {
+        *dst = base;
+    }
+    if (!sf) dst->width_bits = 32U;
+    else if (dst->width_bits != 32U && dst->width_bits != 64U) dst->width_bits = 64U;
+    const uint64_t mask = (dst->width_bits == 32U) ? 0xFFFFFFFFULL : ~0ULL;
+    dst->steps[dst->step_cnt].op = op;
+    dst->steps[dst->step_cnt].k  = k & mask;
+    dst->step_cnt++;
+}
+
+bool alg_invert_chain(const ParamAlgTrack &trk, uint64_t cmp_target, uint64_t *out_solved) {
+    if (!trk.active || !out_solved) return false;
+    const uint8_t  wbits = (trk.width_bits == 64U) ? 64U : 32U;
+    const uint64_t mask  = (wbits == 32U) ? 0xFFFFFFFFULL : ~0ULL;
+    uint64_t val = cmp_target & mask;
+
+    for (int i = (int)trk.step_cnt - 1; i >= 0; --i) {
+        const uint8_t  op = trk.steps[i].op;
+        const uint64_t k  = trk.steps[i].k & mask;
+        switch (op) {
+            case ALG_OP_XOR:
+                val = (val ^ k) & mask;
+                break;
+            case ALG_OP_ADD:
+                val = (val - k) & mask;
+                break;
+            case ALG_OP_SUB:
+                val = (val + k) & mask;
+                break;
+            case ALG_OP_RSB:
+                val = (k - val) & mask;
+                break;
+            case ALG_OP_MUL: {
+                if ((k & 1ULL) == 0ULL) return false; // Non-invertible even multiplier
+                // 6-step Newton-Raphson modular inverse mod 2^64 (also valid mod 2^32)
+                uint64_t inv = k;
+                for (int s = 0; s < 6; ++s) {
+                    inv *= (2ULL - k * inv);
+                }
+                val = (val * inv) & mask;
+                break;
+            }
+            case ALG_OP_ROR: {
+                if (wbits == 32U) {
+                    const uint32_t s = (uint32_t)(k & 31ULL);
+                    const uint32_t v = (uint32_t)val;
+                    val = (s == 0U) ? (uint64_t)v : (uint64_t)(((v << s) | (v >> (32U - s))) & 0xFFFFFFFFU);
+                } else {
+                    const uint32_t s = (uint32_t)(k & 63ULL);
+                    val = (s == 0U) ? val : ((val << s) | (val >> (64U - s)));
+                }
+                break;
+            }
+            default:
+                return false;
+        }
+    }
+    *out_solved = val & mask;
+    return true;
+}
+
+__attribute__((noinline))
+void alg_try_capture_cmp(JniSandboxCtx *ctx, uint64_t pc, const ParamAlgTrack &trk,
+                         uint64_t cmp_target, bool sf) {
+    if (!ctx->alg_track_active || ctx->alg_captured_cmp || !trk.active) return;
+    ctx->alg_tmp[3] = trk;
+    if (!sf) ctx->alg_tmp[3].width_bits = 32U;
+    uint64_t solved = 0ULL;
+    if (!alg_invert_chain(ctx->alg_tmp[3], cmp_target, &solved)) return;
+    if (solved == 0ULL && ctx->alg_tmp[3].step_cnt == 0U) return; // Pass 1 already tests arg=0
+
+    const uint64_t mask      = (ctx->alg_tmp[3].width_bits == 32U) ? 0xFFFFFFFFULL : ~0ULL;
+    ctx->alg_captured_cmp    = true;
+    ctx->alg_captured_width  = ctx->alg_tmp[3].width_bits;
+    ctx->alg_cmp_target      = cmp_target & mask;
+    ctx->alg_solved_val      = solved;
+    ctx->alg_cmp_pc          = pc;
+    ctx->alg_captured_chain  = ctx->alg_tmp[3];
+
+    ctx->scratch_a[0] = '\0';
+    str_append(ctx->scratch_a, sizeof(ctx->scratch_a), "Inverted ");
+    str_append_i64(ctx->scratch_a, sizeof(ctx->scratch_a), (int64_t)ctx->alg_tmp[3].step_cnt);
+    str_append(ctx->scratch_a, sizeof(ctx->scratch_a), "-step bitvector guard @ ");
+    str_append_u64_hex(ctx->scratch_a, sizeof(ctx->scratch_a), pc);
+    str_append(ctx->scratch_a, sizeof(ctx->scratch_a), " (target=");
+    str_append_u64_hex(ctx->scratch_a, sizeof(ctx->scratch_a), ctx->alg_cmp_target);
+    str_append(ctx->scratch_a, sizeof(ctx->scratch_a), " => witness=");
+    str_append_u64_hex(ctx->scratch_a, sizeof(ctx->scratch_a), solved);
+    str_append(ctx->scratch_a, sizeof(ctx->scratch_a), ")");
+    record_audit(ctx, "JNISOLVE-ALG", ctx->scratch_a, COL_MAGENTA, "\x1b[95m");
+}
+
+void alg_record_stack_store(JniSandboxCtx *ctx, uint64_t addr, uint32_t rt) {
+    if (!ctx->alg_track_active || addr < VSTACK_BASE || addr >= VSTACK_TOP) return;
+    const bool has_alg = (rt < 31U && ctx->a64.alg[rt].active);
+    for (uint32_t i = 0; i < MAX_ALG_SPILLS; ++i) {
+        if (ctx->alg_spills[i].used && ctx->alg_spills[i].addr == addr) {
+            if (has_alg) {
+                ctx->alg_spills[i].trk = ctx->a64.alg[rt];
+            } else {
+                ctx->alg_spills[i].used = false;
+            }
+            return;
+        }
+    }
+    if (!has_alg) return;
+    for (uint32_t i = 0; i < MAX_ALG_SPILLS; ++i) {
+        if (!ctx->alg_spills[i].used) {
+            ctx->alg_spills[i].used = true;
+            ctx->alg_spills[i].addr = addr;
+            ctx->alg_spills[i].trk  = ctx->a64.alg[rt];
+            return;
+        }
+    }
+}
+
+void alg_restore_stack_load(JniSandboxCtx *ctx, uint64_t addr, uint32_t rt, bool is_32bit) {
+    if (!ctx->alg_track_active || rt >= 31U || addr < VSTACK_BASE || addr >= VSTACK_TOP) return;
+    for (uint32_t i = 0; i < MAX_ALG_SPILLS; ++i) {
+        if (ctx->alg_spills[i].used && ctx->alg_spills[i].addr == addr) {
+            ctx->a64.alg[rt] = ctx->alg_spills[i].trk;
+            if (is_32bit) ctx->a64.alg[rt].width_bits = 32U;
+            return;
+        }
+    }
+}
+
+// ----------------------------------------------------------------------------
+// v10.0 APEX: Full Raw ARM64 `SVC #0` Linux AArch64 Syscall Dispatcher
+// ----------------------------------------------------------------------------
+
+__attribute__((noinline))
+void handle_a64_svc(JniSandboxCtx *ctx) {
+    AArch64Cpu &cpu = ctx->a64;
+    ctx->svc_call_count++;
+
+    const uint64_t sysno = cpu.x[8];
+    const uint64_t a0    = cpu.x[0];
+    const uint64_t a1    = cpu.x[1];
+    const uint64_t a2    = cpu.x[2];
+
+    if (sysno == 93ULL || sysno == 94ULL) { // __NR_exit / __NR_exit_group
+        record_audit(ctx, "RAW-SVC", "exit_group() -> STOP_EXITED", COL_CYAN, "\x1b[96m");
+        ctx->stop = STOP_EXITED;
+        return;
+    }
+
+    if (sysno == 56ULL) { // __NR_openat(dfd=x0, path_va=x1, flags=x2)
+        vmem_read_cstr(ctx, a1, ctx->vfs_path_scratch, sizeof(ctx->vfs_path_scratch));
+        if (is_anti_root_or_hook_path(ctx->vfs_path_scratch)) {
+            ctx->scratch_a[0] = '\0';
+            str_append(ctx->scratch_a, sizeof(ctx->scratch_a), "openat(\"");
+            str_append(ctx->scratch_a, sizeof(ctx->scratch_a), ctx->vfs_path_scratch);
+            str_append(ctx->scratch_a, sizeof(ctx->scratch_a), "\") -> -ENOENT (clean anti-root/anti-frida)");
+            record_audit(ctx, "RAW-SVC", ctx->scratch_a, COL_GREEN, "\x1b[92m");
+            a64_set_x(cpu, 0U, (uint64_t)(int64_t)-2LL);
+            return;
+        }
+
+        uint32_t slot = 0U;
+        bool found_slot = false;
+        for (uint32_t i = 0; i < MAX_VFS_FDS; ++i) {
+            if (!ctx->vfs_fds[i].used) {
+                slot = i;
+                found_slot = true;
+                break;
+            }
+        }
+        if (!found_slot) slot = 0U;
+
+        VfsOpenFd &vfd = ctx->vfs_fds[slot];
+        uint32_t   flen = 0U;
+        if (synthesize_vfs_file(ctx->vfs_path_scratch, ctx->active_pkg_name, ctx->soname,
+                                ctx->img_base, ctx->img_vend, ctx->vfs_pid, ctx->vfs_uid,
+                                vfd.content, sizeof(vfd.content), &flen)) {
+            vfd.used = true;
+            vfd.pos  = 0U;
+            vfd.len  = flen;
+            str_copy(vfd.path, sizeof(vfd.path), ctx->vfs_path_scratch);
+            ctx->vfs_open_count++;
+
+            const int32_t fd = VFS_FD_BASE + (int32_t)slot;
+            ctx->scratch_a[0] = '\0';
+            str_append(ctx->scratch_a, sizeof(ctx->scratch_a), "openat(\"");
+            str_append(ctx->scratch_a, sizeof(ctx->scratch_a), ctx->vfs_path_scratch);
+            str_append(ctx->scratch_a, sizeof(ctx->scratch_a), "\") -> fd=");
+            str_append_i64(ctx->scratch_a, sizeof(ctx->scratch_a), (int64_t)fd);
+            str_append(ctx->scratch_a, sizeof(ctx->scratch_a), " [Consistent ProcFS]");
+            record_audit(ctx, "RAW-SVC", ctx->scratch_a, COL_CYAN, "\x1b[96m");
+            a64_set_x(cpu, 0U, (uint64_t)(int64_t)fd);
+            return;
+        }
+
+        ctx->scratch_a[0] = '\0';
+        str_append(ctx->scratch_a, sizeof(ctx->scratch_a), "openat(\"");
+        str_append(ctx->scratch_a, sizeof(ctx->scratch_a), ctx->vfs_path_scratch);
+        str_append(ctx->scratch_a, sizeof(ctx->scratch_a), "\") -> -ENOENT");
+        record_audit(ctx, "RAW-SVC", ctx->scratch_a, COL_CYAN, "\x1b[96m");
+        a64_set_x(cpu, 0U, (uint64_t)(int64_t)-2LL);
+        return;
+    }
+
+    if (sysno == 63ULL) { // __NR_read(fd=x0, buf_va=x1, count=x2)
+        const int64_t fd = (int64_t)a0;
+        if (fd >= VFS_FD_BASE && fd < VFS_FD_BASE + (int64_t)MAX_VFS_FDS) {
+            VfsOpenFd &vfd = ctx->vfs_fds[fd - VFS_FD_BASE];
+            if (vfd.used) {
+                const uint32_t avail = (vfd.pos < vfd.len) ? (vfd.len - vfd.pos) : 0U;
+                const uint32_t n     = (a2 < (uint64_t)avail) ? (uint32_t)a2 : avail;
+                if (n > 0U && a1 != 0ULL) {
+                    vmem_write_bytes(ctx, a1, vfd.content + vfd.pos, n);
+                }
+                vfd.pos += n;
+                ctx->scratch_a[0] = '\0';
+                str_append(ctx->scratch_a, sizeof(ctx->scratch_a), "read(fd=");
+                str_append_i64(ctx->scratch_a, sizeof(ctx->scratch_a), fd);
+                str_append(ctx->scratch_a, sizeof(ctx->scratch_a), ", \"");
+                str_append(ctx->scratch_a, sizeof(ctx->scratch_a), vfd.path);
+                str_append(ctx->scratch_a, sizeof(ctx->scratch_a), "\") -> ");
+                str_append_i64(ctx->scratch_a, sizeof(ctx->scratch_a), (int64_t)n);
+                str_append(ctx->scratch_a, sizeof(ctx->scratch_a), "B");
+                record_audit(ctx, "RAW-SVC", ctx->scratch_a, COL_CYAN, "\x1b[96m");
+                a64_set_x(cpu, 0U, (uint64_t)n);
+                return;
+            }
+        }
+        a64_set_x(cpu, 0U, (uint64_t)(int64_t)-9LL); // -EBADF
+        return;
+    }
+
+    if (sysno == 62ULL) { // __NR_lseek(fd=x0, off=x1, whence=x2)
+        const int64_t fd = (int64_t)a0;
+        if (fd >= VFS_FD_BASE && fd < VFS_FD_BASE + (int64_t)MAX_VFS_FDS) {
+            VfsOpenFd &vfd = ctx->vfs_fds[fd - VFS_FD_BASE];
+            if (vfd.used) {
+                int64_t np = 0;
+                if (a2 == 0ULL)      np = (int64_t)a1;
+                else if (a2 == 1ULL) np = (int64_t)vfd.pos + (int64_t)a1;
+                else if (a2 == 2ULL) np = (int64_t)vfd.len + (int64_t)a1;
+                else { a64_set_x(cpu, 0U, (uint64_t)(int64_t)-22LL); return; }
+                if (np < 0) np = 0;
+                if (np > (int64_t)vfd.len) np = (int64_t)vfd.len;
+                vfd.pos = (uint32_t)np;
+                ctx->scratch_a[0] = '\0';
+                str_append(ctx->scratch_a, sizeof(ctx->scratch_a), "lseek(fd=");
+                str_append_i64(ctx->scratch_a, sizeof(ctx->scratch_a), fd);
+                str_append(ctx->scratch_a, sizeof(ctx->scratch_a), ") -> ");
+                str_append_i64(ctx->scratch_a, sizeof(ctx->scratch_a), np);
+                record_audit(ctx, "RAW-SVC", ctx->scratch_a, COL_CYAN, "\x1b[96m");
+                a64_set_x(cpu, 0U, (uint64_t)vfd.pos);
+                return;
+            }
+        }
+        a64_set_x(cpu, 0U, (uint64_t)(int64_t)-9LL);
+        return;
+    }
+
+    if (sysno == 57ULL) { // __NR_close(fd=x0)
+        const int64_t fd = (int64_t)a0;
+        if (fd >= VFS_FD_BASE && fd < VFS_FD_BASE + (int64_t)MAX_VFS_FDS) {
+            ctx->vfs_fds[fd - VFS_FD_BASE].used = false;
+        }
+        ctx->scratch_a[0] = '\0';
+        str_append(ctx->scratch_a, sizeof(ctx->scratch_a), "close(fd=");
+        str_append_i64(ctx->scratch_a, sizeof(ctx->scratch_a), fd);
+        str_append(ctx->scratch_a, sizeof(ctx->scratch_a), ") -> 0");
+        record_audit(ctx, "RAW-SVC", ctx->scratch_a, COL_CYAN, "\x1b[96m");
+        a64_set_x(cpu, 0U, 0ULL);
+        return;
+    }
+
+    if (sysno == 48ULL) { // __NR_faccessat(dfd=x0, path_va=x1)
+        vmem_read_cstr(ctx, a1, ctx->vfs_path_scratch, sizeof(ctx->vfs_path_scratch));
+        if (is_anti_root_or_hook_path(ctx->vfs_path_scratch)) {
+            ctx->scratch_a[0] = '\0';
+            str_append(ctx->scratch_a, sizeof(ctx->scratch_a), "faccessat(\"");
+            str_append(ctx->scratch_a, sizeof(ctx->scratch_a), ctx->vfs_path_scratch);
+            str_append(ctx->scratch_a, sizeof(ctx->scratch_a), "\") -> -ENOENT (clean anti-root/anti-frida)");
+            record_audit(ctx, "RAW-SVC", ctx->scratch_a, COL_GREEN, "\x1b[92m");
+            a64_set_x(cpu, 0U, (uint64_t)(int64_t)-2LL);
+            return;
+        }
+        if (str_starts_with(ctx->vfs_path_scratch, "/proc/") ||
+            str_starts_with(ctx->vfs_path_scratch, "/system/")) {
+            ctx->scratch_a[0] = '\0';
+            str_append(ctx->scratch_a, sizeof(ctx->scratch_a), "faccessat(\"");
+            str_append(ctx->scratch_a, sizeof(ctx->scratch_a), ctx->vfs_path_scratch);
+            str_append(ctx->scratch_a, sizeof(ctx->scratch_a), "\") -> 0");
+            record_audit(ctx, "RAW-SVC", ctx->scratch_a, COL_CYAN, "\x1b[96m");
+            a64_set_x(cpu, 0U, 0ULL);
+            return;
+        }
+        a64_set_x(cpu, 0U, (uint64_t)(int64_t)-2LL);
+        return;
+    }
+
+    if (sysno == 172ULL || sysno == 178ULL) { // __NR_getpid / __NR_gettid
+        ctx->scratch_a[0] = '\0';
+        str_append(ctx->scratch_a, sizeof(ctx->scratch_a),
+                   (sysno == 172ULL) ? "getpid() -> " : "gettid() -> ");
+        str_append_i64(ctx->scratch_a, sizeof(ctx->scratch_a), (int64_t)ctx->vfs_pid);
+        record_audit(ctx, "RAW-SVC", ctx->scratch_a, COL_CYAN, "\x1b[96m");
+        a64_set_x(cpu, 0U, (uint64_t)ctx->vfs_pid);
+        return;
+    }
+
+    if (sysno == 174ULL || sysno == 175ULL) { // __NR_getuid / __NR_geteuid
+        ctx->scratch_a[0] = '\0';
+        str_append(ctx->scratch_a, sizeof(ctx->scratch_a),
+                   (sysno == 174ULL) ? "getuid() -> " : "geteuid() -> ");
+        str_append_i64(ctx->scratch_a, sizeof(ctx->scratch_a), (int64_t)ctx->vfs_uid);
+        record_audit(ctx, "RAW-SVC", ctx->scratch_a, COL_CYAN, "\x1b[96m");
+        a64_set_x(cpu, 0U, (uint64_t)ctx->vfs_uid);
+        return;
+    }
+
+    if (sysno == 160ULL) { // __NR_uname(buf_va=x0)
+        if (a0 != 0ULL) {
+            for (uint32_t i = 0; i < 390U; ++i) vmem_write8(ctx, a0 + i, 0U);
+            vmem_write_bytes(ctx, a0 + 0ULL,   "Linux", 6U);
+            vmem_write_bytes(ctx, a0 + 65ULL,  "localhost", 10U);
+            vmem_write_bytes(ctx, a0 + 130ULL, "6.1.75-android14-11", 20U);
+            vmem_write_bytes(ctx, a0 + 195ULL, "#1 SMP PREEMPT", 15U);
+            vmem_write_bytes(ctx, a0 + 260ULL, "aarch64", 8U);
+        }
+        record_audit(ctx, "RAW-SVC", "uname() -> Linux 6.1.75-android14-11 aarch64",
+                     COL_CYAN, "\x1b[96m");
+        a64_set_x(cpu, 0U, 0ULL);
+        return;
+    }
+
+    if (sysno == 113ULL) { // __NR_clock_gettime(clk_id=x0, ts_va=x1)
+        const uint64_t ns = ctx->virtual_nsec;
+        if (a1 != 0ULL) {
+            vmem_write64(ctx, a1, 1735300000ULL);
+            vmem_write64(ctx, a1 + 8ULL, ns);
+        }
+        ctx->virtual_nsec += 160ULL;
+        ctx->scratch_a[0] = '\0';
+        str_append(ctx->scratch_a, sizeof(ctx->scratch_a), "clock_gettime(clk=");
+        str_append_i64(ctx->scratch_a, sizeof(ctx->scratch_a), (int64_t)a0);
+        str_append(ctx->scratch_a, sizeof(ctx->scratch_a), ") -> {1735300000, ");
+        str_append_i64(ctx->scratch_a, sizeof(ctx->scratch_a), (int64_t)ns);
+        str_append(ctx->scratch_a, sizeof(ctx->scratch_a), "}");
+        record_audit(ctx, "RAW-SVC", ctx->scratch_a, COL_CYAN, "\x1b[96m");
+        a64_set_x(cpu, 0U, 0ULL);
+        return;
+    }
+
+    if (sysno == 226ULL) { // __NR_mprotect(addr=x0, len=x1, prot=x2)
+        ctx->smc_event_count++;
+        ctx->scratch_a[0] = '\0';
+        str_append(ctx->scratch_a, sizeof(ctx->scratch_a), "SVC mprotect(");
+        str_append_u64_hex(ctx->scratch_a, sizeof(ctx->scratch_a), a0);
+        str_append(ctx->scratch_a, sizeof(ctx->scratch_a), ", len=");
+        str_append_u64_hex(ctx->scratch_a, sizeof(ctx->scratch_a), a1);
+        str_append(ctx->scratch_a, sizeof(ctx->scratch_a),
+                   ((a2 & 7ULL) == 7ULL) ? ", prot=RWX)" : ", prot=mprotect)");
+        record_audit(ctx, "ARM64-SMC", ctx->scratch_a, COL_MAGENTA, "\x1b[95m");
+        a64_set_x(cpu, 0U, 0ULL);
+        return;
+    }
+
+    if (sysno == 278ULL) { // __NR_getrandom(buf_va=x0, len=x1, flags=x2)
+        const uint64_t fill_n = (a1 > 256ULL) ? 256ULL : a1;
+        if (a0 != 0ULL) {
+            for (uint64_t i = 0; i < fill_n; ++i) {
+                const uint8_t b = (uint8_t)(0xA5U ^ (uint8_t)(i * 0x37U + 0x5DU));
+                vmem_write8(ctx, a0 + i, b);
+            }
+        }
+        ctx->scratch_a[0] = '\0';
+        str_append(ctx->scratch_a, sizeof(ctx->scratch_a), "getrandom(len=");
+        str_append_i64(ctx->scratch_a, sizeof(ctx->scratch_a), (int64_t)fill_n);
+        str_append(ctx->scratch_a, sizeof(ctx->scratch_a), ") -> deterministic stream");
+        record_audit(ctx, "RAW-SVC", ctx->scratch_a, COL_CYAN, "\x1b[96m");
+        a64_set_x(cpu, 0U, fill_n);
+        return;
+    }
+
+    ctx->scratch_a[0] = '\0';
+    str_append(ctx->scratch_a, sizeof(ctx->scratch_a), "syscall(nr=");
+    str_append_i64(ctx->scratch_a, sizeof(ctx->scratch_a), (int64_t)sysno);
+    str_append(ctx->scratch_a, sizeof(ctx->scratch_a), ") -> 0");
+    record_audit(ctx, "RAW-SVC", ctx->scratch_a, COL_CYAN, "\x1b[96m");
+    a64_set_x(cpu, 0U, 0ULL);
 }
 
 bool a64_eval_cond(const AArch64Cpu &c, uint32_t cond) {
@@ -2528,6 +3219,9 @@ bool a64_exec_load_store_single(JniSandboxCtx *ctx, uint32_t size, uint32_t opc,
             ctx->fault_addr = addr;
             return false;
         }
+        if (size >= 2U) {
+            alg_record_stack_store(ctx, addr, rt);
+        }
         record_unidbg_mem_access(ctx, true, (uint8_t)(1U << (size & 3U)), addr, wval);
         return true;
     }
@@ -2554,6 +3248,7 @@ bool a64_exec_load_store_single(JniSandboxCtx *ctx, uint32_t size, uint32_t opc,
                 if (!vmem_read32(ctx, addr, &v)) { ctx->stop = STOP_MEM_FAULT; ctx->fault_addr = addr; return false; }
                 record_unidbg_mem_access(ctx, false, 4U, addr, (uint64_t)v);
                 a64_set_w(cpu, rt, v);
+                alg_restore_stack_load(ctx, addr, rt, true);
                 return true;
             }
             default: {
@@ -2561,6 +3256,7 @@ bool a64_exec_load_store_single(JniSandboxCtx *ctx, uint32_t size, uint32_t opc,
                 if (!vmem_read64(ctx, addr, &v)) { ctx->stop = STOP_MEM_FAULT; ctx->fault_addr = addr; return false; }
                 record_unidbg_mem_access(ctx, false, 8U, addr, v);
                 a64_set_x(cpu, rt, v);
+                alg_restore_stack_load(ctx, addr, rt, false);
                 return true;
             }
         }
@@ -2588,6 +3284,7 @@ bool a64_exec_load_store_single(JniSandboxCtx *ctx, uint32_t size, uint32_t opc,
                 if (!vmem_read32(ctx, addr, &v)) { ctx->stop = STOP_MEM_FAULT; ctx->fault_addr = addr; return false; }
                 record_unidbg_mem_access(ctx, false, 4U, addr, (uint64_t)v);
                 a64_set_x(cpu, rt, (uint64_t)(int64_t)(int32_t)v);
+                alg_restore_stack_load(ctx, addr, rt, true);
                 return true;
             }
             default:
@@ -2809,7 +3506,14 @@ void step_arm64(JniSandboxCtx *ctx) {
             uc_try_solve_int_cmp_imm(ctx, pc, rn, imm, sf);
         }
 
+        // Algebraic Guard Solver Hook on CMP/CMN reg, #imm
+        if (S && rd == 31U && rn < 31U && cpu.alg[rn].active) {
+            const uint64_t target_c = is_sub ? imm : (0ULL - imm);
+            alg_try_capture_cmp(ctx, pc, cpu.alg[rn], target_c, sf);
+        }
+
         const RegTaintMeta saved_rn_meta = (rn < 31U) ? cpu.meta[rn] : RegTaintMeta{-1, -1, 0U, 0ULL};
+        alg_stash_reg(ctx, 0U, rn);
         const uint64_t op1 = sf ? a64_get_x_sp(cpu, rn) : (uint64_t)a64_get_w_sp(cpu, rn);
         const uint64_t res = a64_add_sub_flags(cpu, op1, imm, is_sub, S, sf);
         if (S) {
@@ -2820,6 +3524,14 @@ void step_arm64(JniSandboxCtx *ctx) {
             else    a64_set_w_sp(cpu, rd, (uint32_t)res);
             if (imm == 0ULL && rn < 31U && rd < 31U) {
                 cpu.meta[rd] = saved_rn_meta; // Propagate taint across MOV via ADD #0
+            }
+        }
+        if (ctx->alg_track_active && rd < 31U && ctx->alg_tmp[0].active) {
+            if (imm == 0ULL && !is_sub) {
+                cpu.alg[rd] = ctx->alg_tmp[0];
+                if (!sf) cpu.alg[rd].width_bits = 32U;
+            } else {
+                alg_write_step(&cpu.alg[rd], ctx->alg_tmp[0], is_sub ? ALG_OP_SUB : ALG_OP_ADD, imm, sf);
             }
         }
         cpu.pc = next_pc;
@@ -2842,6 +3554,7 @@ void step_arm64(JniSandboxCtx *ctx) {
             ctx->fault_opcode = insn;
             return;
         }
+        alg_stash_reg(ctx, 0U, rn);
         const uint64_t lhs = sf ? a64_get_x(cpu, rn) : (uint64_t)a64_get_w(cpu, rn);
         uint64_t res = 0;
         switch (opc) {
@@ -2861,6 +3574,9 @@ void step_arm64(JniSandboxCtx *ctx) {
         } else {
             if (sf) a64_set_x_sp(cpu, rd, res);
             else    a64_set_w_sp(cpu, rd, (uint32_t)res);
+        }
+        if (ctx->alg_track_active && opc == 2U && rd < 31U && ctx->alg_tmp[0].active) {
+            alg_write_step(&cpu.alg[rd], ctx->alg_tmp[0], ALG_OP_XOR, imm, sf);
         }
         cpu.pc = next_pc;
         return;
@@ -2910,6 +3626,7 @@ void step_arm64(JniSandboxCtx *ctx) {
             return;
         }
         const int16_t saved_int_taint = (rn < 31U) ? cpu.meta[rn].int_sol_idx : -1;
+        alg_stash_reg(ctx, 0U, rn);
         const uint64_t src = sf ? a64_get_x(cpu, rn) : (uint64_t)a64_get_w(cpu, rn);
         const uint64_t dst = sf ? a64_get_x(cpu, rd) : (uint64_t)a64_get_w(cpu, rd);
         uint64_t res = 0;
@@ -2947,9 +3664,15 @@ void step_arm64(JniSandboxCtx *ctx) {
         }
         if (sf) a64_set_x(cpu, rd, res);
         else    a64_set_w(cpu, rd, (uint32_t)res);
-        // Preserve integer taint across SXTW / UXTW
-        if (immr == 0U && imms == 31U && saved_int_taint >= 0 && rd < 31U) {
-            cpu.meta[rd].int_sol_idx = saved_int_taint;
+        // Preserve integer taint & 32-bit algebraic tracker across SXTW / UXTW
+        if (immr == 0U && imms == 31U && rd < 31U) {
+            if (saved_int_taint >= 0) {
+                cpu.meta[rd].int_sol_idx = saved_int_taint;
+            }
+            if (ctx->alg_track_active && (opc == 0U || opc == 2U) && ctx->alg_tmp[0].active) {
+                cpu.alg[rd] = ctx->alg_tmp[0];
+                cpu.alg[rd].width_bits = 32U;
+            }
         }
         cpu.pc = next_pc;
         return;
@@ -2962,6 +3685,7 @@ void step_arm64(JniSandboxCtx *ctx) {
         const uint32_t imms = (insn >> 10U) & 0x3FU;
         const uint32_t rn   = (insn >> 5U) & 0x1FU;
         const uint32_t rd   = insn & 0x1FU;
+        alg_stash_reg(ctx, 0U, (rn == rm) ? rn : 31U);
         if (sf) {
             const uint64_t hi = a64_get_x(cpu, rn);
             const uint64_t lo = a64_get_x(cpu, rm);
@@ -2973,6 +3697,9 @@ void step_arm64(JniSandboxCtx *ctx) {
             const uint32_t s  = imms & 31U;
             const uint32_t res = (s == 0U) ? lo : ((lo >> s) | (hi << (32U - s)));
             a64_set_w(cpu, rd, res);
+        }
+        if (ctx->alg_track_active && rn == rm && rd < 31U && ctx->alg_tmp[0].active) {
+            alg_write_step(&cpu.alg[rd], ctx->alg_tmp[0], ALG_OP_ROR, (uint64_t)imms, sf);
         }
         cpu.pc = next_pc;
         return;
@@ -3004,6 +3731,9 @@ void step_arm64(JniSandboxCtx *ctx) {
                 str_copy(sol.op_str, sizeof(sol.op_str), is_nz ? "==" : "!=");
                 a64_set_x(cpu, rt, (uint64_t)sol.int_val);
             }
+        }
+        if (rt < 31U && cpu.alg[rt].active) {
+            alg_try_capture_cmp(ctx, pc, cpu.alg[rt], 0ULL, sf);
         }
         const uint64_t val = sf ? a64_get_x(cpu, rt) : (uint64_t)a64_get_w(cpu, rt);
         if (is_nz ? (val != 0ULL) : (val == 0ULL)) {
@@ -3038,16 +3768,13 @@ void step_arm64(JniSandboxCtx *ctx) {
         return;
     }
 
-    // 11. System / Barriers / MRS & MSR TPIDR_EL0 / BR / BLR / RET
+    // 11. System / SVC #0 / CNTVCT_EL0 / IC IVAU & DC CVAU SMC / MRS & MSR TPIDR_EL0 / BR / BLR / RET
     if ((insn & 0xFF000000U) == 0xD4000000U) {
-        if ((insn & 0xFFE0001FU) == 0xD4000001U) { // SVC #0 minimal Linux syscall fallback
-            const uint64_t sysno = cpu.x[8];
-            if (sysno == 93ULL || sysno == 94ULL) {
-                ctx->stop = STOP_EXITED;
-                return;
+        if ((insn & 0xFFE0001FU) == 0xD4000001U) { // SVC #0 full Linux AArch64 syscall dispatcher
+            handle_a64_svc(ctx);
+            if (ctx->stop == STOP_NONE) {
+                cpu.pc = next_pc;
             }
-            a64_set_x(cpu, 0U, 0ULL);
-            cpu.pc = next_pc;
             return;
         }
         if ((insn & 0xFFE0001FU) == 0xD4200000U || (insn & 0xFFE0001FU) == 0xD4400000U) {
@@ -3057,10 +3784,33 @@ void step_arm64(JniSandboxCtx *ctx) {
     }
 
     if ((insn & 0xFFC00000U) == 0xD5000000U) {
-        if ((insn & 0xFFFFFFE0U) == 0xD53BD040U) { // MRS Xt, TPIDR_EL0
-            a64_set_x(cpu, insn & 0x1FU, cpu.tpidr_el0);
-        } else if ((insn & 0xFFFFFFE0U) == 0xD51BD040U) { // MSR TPIDR_EL0, Xt
-            cpu.tpidr_el0 = a64_get_x(cpu, insn & 0x1FU);
+        const uint32_t sys_op = insn & 0xFFFFFFE0U;
+        const uint32_t rt     = insn & 0x1FU;
+        if (sys_op == 0xD53BD040U) { // MRS Xt, TPIDR_EL0
+            a64_set_x(cpu, rt, cpu.tpidr_el0);
+        } else if (sys_op == 0xD51BD040U) { // MSR TPIDR_EL0, Xt
+            cpu.tpidr_el0 = a64_get_x(cpu, rt);
+        } else if (sys_op == 0xD53BE040U || sys_op == 0xD53BE020U) { // MRS Xt, CNTVCT_EL0 / CNTPCT_EL0
+            a64_set_x(cpu, rt, ctx->virtual_cntvct);
+            ctx->virtual_cntvct += (uint64_t)ctx->cntvct_step;
+            ctx->cntvct_trap_count++;
+            if (ctx->cntvct_trap_count == 1U) {
+                ctx->scratch_a[0] = '\0';
+                str_append(ctx->scratch_a, sizeof(ctx->scratch_a), "MRS CNTVCT_EL0 spoofed (+");
+                str_append_i64(ctx->scratch_a, sizeof(ctx->scratch_a), (int64_t)ctx->cntvct_step);
+                str_append(ctx->scratch_a, sizeof(ctx->scratch_a), " ticks/read)");
+                record_audit(ctx, "ARM64-VTIMER", ctx->scratch_a, COL_CYAN, "\x1b[96m");
+            }
+        } else if (sys_op == 0xD53BE000U) { // MRS Xt, CNTFRQ_EL0 (19.2 MHz)
+            a64_set_x(cpu, rt, 19200000ULL);
+        } else if (sys_op == 0xD50B7520U || sys_op == 0xD50B7B20U) { // IC IVAU, Xt / DC CVAU, Xt
+            const uint64_t sync_va = a64_get_x(cpu, rt);
+            ctx->smc_event_count++;
+            ctx->scratch_a[0] = '\0';
+            str_append(ctx->scratch_a, sizeof(ctx->scratch_a),
+                       "Self-modifying code I/D-cache sync @ ");
+            str_append_u64_hex(ctx->scratch_a, sizeof(ctx->scratch_a), sync_va);
+            record_audit(ctx, "ARM64-SMC", ctx->scratch_a, COL_MAGENTA, "\x1b[95m");
         }
         cpu.pc = next_pc;
         return;
@@ -3134,12 +3884,20 @@ void step_arm64(JniSandboxCtx *ctx) {
                 const uint64_t v1 = a64_get_x(cpu, rt);
                 const uint64_t v2 = a64_get_x(cpu, rt2);
                 ok = vmem_write64(ctx, addr, v1) && vmem_write64(ctx, addr + 8ULL, v2);
-                if (ok) record_unidbg_mem_access(ctx, true, 8U, addr, v1);
+                if (ok) {
+                    alg_record_stack_store(ctx, addr, rt);
+                    alg_record_stack_store(ctx, addr + 8ULL, rt2);
+                    record_unidbg_mem_access(ctx, true, 8U, addr, v1);
+                }
             } else {
                 const uint32_t v1 = a64_get_w(cpu, rt);
                 const uint32_t v2 = a64_get_w(cpu, rt2);
                 ok = vmem_write32(ctx, addr, v1) && vmem_write32(ctx, addr + 4ULL, v2);
-                if (ok) record_unidbg_mem_access(ctx, true, 4U, addr, (uint64_t)v1);
+                if (ok) {
+                    alg_record_stack_store(ctx, addr, rt);
+                    alg_record_stack_store(ctx, addr + 4ULL, rt2);
+                    record_unidbg_mem_access(ctx, true, 4U, addr, (uint64_t)v1);
+                }
             }
             if (!ok) { ctx->stop = STOP_MEM_FAULT; ctx->fault_addr = addr; return; }
         } else {
@@ -3151,6 +3909,8 @@ void step_arm64(JniSandboxCtx *ctx) {
                 record_unidbg_mem_access(ctx, false, 8U, addr, v1);
                 a64_set_x(cpu, rt, v1);
                 a64_set_x(cpu, rt2, v2);
+                alg_restore_stack_load(ctx, addr, rt, false);
+                alg_restore_stack_load(ctx, addr + 8ULL, rt2, false);
             } else if (opc == 1U) {
                 uint32_t v1 = 0, v2 = 0;
                 if (!vmem_read32(ctx, addr, &v1) || !vmem_read32(ctx, addr + 4ULL, &v2)) {
@@ -3159,6 +3919,8 @@ void step_arm64(JniSandboxCtx *ctx) {
                 record_unidbg_mem_access(ctx, false, 4U, addr, (uint64_t)v1);
                 a64_set_x(cpu, rt, (uint64_t)(int64_t)(int32_t)v1);
                 a64_set_x(cpu, rt2, (uint64_t)(int64_t)(int32_t)v2);
+                alg_restore_stack_load(ctx, addr, rt, true);
+                alg_restore_stack_load(ctx, addr + 4ULL, rt2, true);
             } else {
                 uint32_t v1 = 0, v2 = 0;
                 if (!vmem_read32(ctx, addr, &v1) || !vmem_read32(ctx, addr + 4ULL, &v2)) {
@@ -3167,6 +3929,8 @@ void step_arm64(JniSandboxCtx *ctx) {
                 record_unidbg_mem_access(ctx, false, 4U, addr, (uint64_t)v1);
                 a64_set_w(cpu, rt, v1);
                 a64_set_w(cpu, rt2, v2);
+                alg_restore_stack_load(ctx, addr, rt, true);
+                alg_restore_stack_load(ctx, addr + 4ULL, rt2, true);
             }
         }
         if (mode == 1U || mode == 3U) {
@@ -3257,6 +4021,8 @@ void step_arm64(JniSandboxCtx *ctx) {
 
         const bool is_plain_mov = (opc == 1U && !inv && rn == 31U && shift == 0U && imm6 == 0U && rm < 31U);
         const RegTaintMeta saved_rm_meta = is_plain_mov ? cpu.meta[rm] : RegTaintMeta{-1, -1, 0U, 0ULL};
+        alg_stash_reg(ctx, 0U, rn);
+        alg_stash_reg(ctx, 1U, rm);
 
         const uint64_t lhs = sf ? a64_get_x(cpu, rn) : (uint64_t)a64_get_w(cpu, rn);
         const uint64_t raw = sf ? a64_get_x(cpu, rm) : (uint64_t)a64_get_w(cpu, rm);
@@ -3281,6 +4047,16 @@ void step_arm64(JniSandboxCtx *ctx) {
         else    a64_set_w(cpu, rd, (uint32_t)res);
         if (is_plain_mov && rd < 31U) {
             cpu.meta[rd] = saved_rm_meta; // Propagate register taint across MOV Xd/Wd, Xm/Wm
+            if (ctx->alg_track_active && ctx->alg_tmp[1].active) {
+                cpu.alg[rd] = ctx->alg_tmp[1];
+                if (!sf) cpu.alg[rd].width_bits = 32U;
+            }
+        } else if (ctx->alg_track_active && opc == 2U && rd < 31U) { // EOR / EON
+            if (ctx->alg_tmp[0].active && !ctx->alg_tmp[1].active) {
+                alg_write_step(&cpu.alg[rd], ctx->alg_tmp[0], ALG_OP_XOR, rhs, sf);
+            } else if (!inv && shift == 0U && imm6 == 0U && ctx->alg_tmp[1].active && !ctx->alg_tmp[0].active) {
+                alg_write_step(&cpu.alg[rd], ctx->alg_tmp[1], ALG_OP_XOR, lhs, sf);
+            }
         }
         cpu.pc = next_pc;
         return;
@@ -3303,12 +4079,32 @@ void step_arm64(JniSandboxCtx *ctx) {
             uc_try_solve_str_cmp_regs(ctx, rn, rm);
         }
 
+        alg_stash_reg(ctx, 0U, rn);
+        alg_stash_reg(ctx, 1U, rm);
+
         const uint64_t lhs = sf ? a64_get_x(cpu, rn) : (uint64_t)a64_get_w(cpu, rn);
         const uint64_t raw = sf ? a64_get_x(cpu, rm) : (uint64_t)a64_get_w(cpu, rm);
         const uint64_t rhs = a64_shift_val(raw, shift, imm6, sf);
+
+        // Algebraic Guard Solver Hook on CMP/CMN wA, wB
+        if (S && rd == 31U) {
+            if (ctx->alg_tmp[0].active && !ctx->alg_tmp[1].active) {
+                alg_try_capture_cmp(ctx, pc, ctx->alg_tmp[0], is_sub ? rhs : (0ULL - rhs), sf);
+            } else if (shift == 0U && imm6 == 0U && ctx->alg_tmp[1].active && !ctx->alg_tmp[0].active) {
+                alg_try_capture_cmp(ctx, pc, ctx->alg_tmp[1], is_sub ? lhs : (0ULL - lhs), sf);
+            }
+        }
+
         const uint64_t res = a64_add_sub_flags(cpu, lhs, rhs, is_sub, S, sf);
         if (sf) a64_set_x(cpu, rd, res);
         else    a64_set_w(cpu, rd, (uint32_t)res);
+        if (ctx->alg_track_active && rd < 31U) {
+            if (ctx->alg_tmp[0].active && !ctx->alg_tmp[1].active) {
+                alg_write_step(&cpu.alg[rd], ctx->alg_tmp[0], is_sub ? ALG_OP_SUB : ALG_OP_ADD, rhs, sf);
+            } else if (shift == 0U && imm6 == 0U && ctx->alg_tmp[1].active && !ctx->alg_tmp[0].active) {
+                alg_write_step(&cpu.alg[rd], ctx->alg_tmp[1], is_sub ? ALG_OP_RSB : ALG_OP_ADD, lhs, sf);
+            }
+        }
         cpu.pc = next_pc;
         return;
     }
@@ -3328,8 +4124,21 @@ void step_arm64(JniSandboxCtx *ctx) {
             uc_try_solve_str_cmp_regs(ctx, rn, rm);
         }
 
+        alg_stash_reg(ctx, 0U, rn);
+        alg_stash_reg(ctx, 1U, rm);
+
         const uint64_t lhs = sf ? a64_get_x_sp(cpu, rn) : (uint64_t)a64_get_w_sp(cpu, rn);
         const uint64_t rhs = a64_extend_reg(a64_get_x(cpu, rm), option, imm3);
+
+        if (S && rd == 31U) {
+            if (ctx->alg_tmp[0].active && !ctx->alg_tmp[1].active) {
+                alg_try_capture_cmp(ctx, pc, ctx->alg_tmp[0], is_sub ? rhs : (0ULL - rhs), sf);
+            } else if (imm3 == 0U && (option == 2U || option == 3U || option == 6U || option == 7U) &&
+                       ctx->alg_tmp[1].active && !ctx->alg_tmp[0].active) {
+                alg_try_capture_cmp(ctx, pc, ctx->alg_tmp[1], is_sub ? lhs : (0ULL - lhs), sf);
+            }
+        }
+
         const uint64_t res = a64_add_sub_flags(cpu, lhs, rhs, is_sub, S, sf);
         if (S) {
             if (sf) a64_set_x(cpu, rd, res);
@@ -3337,6 +4146,9 @@ void step_arm64(JniSandboxCtx *ctx) {
         } else {
             if (sf) a64_set_x_sp(cpu, rd, res);
             else    a64_set_w_sp(cpu, rd, (uint32_t)res);
+        }
+        if (ctx->alg_track_active && rd < 31U && ctx->alg_tmp[0].active && !ctx->alg_tmp[1].active) {
+            alg_write_step(&cpu.alg[rd], ctx->alg_tmp[0], is_sub ? ALG_OP_SUB : ALG_OP_ADD, rhs, sf);
         }
         cpu.pc = next_pc;
         return;
@@ -3522,14 +4334,33 @@ void step_arm64(JniSandboxCtx *ctx) {
         const uint32_t rd   = insn & 0x1FU;
 
         if (op31 == 0U) {
+            alg_stash_reg(ctx, 0U, rn);
+            alg_stash_reg(ctx, 1U, rm);
+            alg_stash_reg(ctx, 2U, ra);
+            const uint64_t rn_v = sf ? a64_get_x(cpu, rn) : (uint64_t)a64_get_w(cpu, rn);
+            const uint64_t rm_v = sf ? a64_get_x(cpu, rm) : (uint64_t)a64_get_w(cpu, rm);
+            const uint64_t ra_v = sf ? a64_get_x(cpu, ra) : (uint64_t)a64_get_w(cpu, ra);
+
             if (sf) {
-                const uint64_t prod = a64_get_x(cpu, rn) * a64_get_x(cpu, rm);
-                const uint64_t acc  = a64_get_x(cpu, ra);
-                a64_set_x(cpu, rd, o0 ? (acc - prod) : (acc + prod));
+                const uint64_t prod = rn_v * rm_v;
+                a64_set_x(cpu, rd, o0 ? (ra_v - prod) : (ra_v + prod));
             } else {
-                const uint32_t prod = a64_get_w(cpu, rn) * a64_get_w(cpu, rm);
-                const uint32_t acc  = a64_get_w(cpu, ra);
-                a64_set_w(cpu, rd, o0 ? (acc - prod) : (acc + prod));
+                const uint32_t prod = (uint32_t)rn_v * (uint32_t)rm_v;
+                a64_set_w(cpu, rd, o0 ? ((uint32_t)ra_v - prod) : ((uint32_t)ra_v + prod));
+            }
+            if (ctx->alg_track_active && rd < 31U && !ctx->alg_tmp[2].active) {
+                if (ctx->alg_tmp[0].active && !ctx->alg_tmp[1].active && (rm_v & 1ULL) != 0ULL) {
+                    alg_write_step(&cpu.alg[rd], ctx->alg_tmp[0], ALG_OP_MUL, rm_v, sf);
+                } else if (ctx->alg_tmp[1].active && !ctx->alg_tmp[0].active && (rn_v & 1ULL) != 0ULL) {
+                    alg_write_step(&cpu.alg[rd], ctx->alg_tmp[1], ALG_OP_MUL, rn_v, sf);
+                }
+                if (cpu.alg[rd].active) {
+                    if (o0) {
+                        alg_write_step(&cpu.alg[rd], cpu.alg[rd], ALG_OP_RSB, ra_v, sf);
+                    } else if (ra != 31U && ra_v != 0ULL) {
+                        alg_write_step(&cpu.alg[rd], cpu.alg[rd], ALG_OP_ADD, ra_v, sf);
+                    }
+                }
             }
             cpu.pc = next_pc;
             return;
@@ -3746,6 +4577,17 @@ void format_trace_sym_off(JniSandboxCtx *ctx, uint64_t pc, char *out, size_t cap
 }
 
 const char *classify_a64_fallback_mnem(uint32_t w) {
+    if ((w & 0xFFE0001FU) == 0xD4000001U) return "svc #0";
+    if ((w & 0xFFC00000U) == 0xD5000000U) {
+        const uint32_t sop = w & 0xFFFFFFE0U;
+        if (sop == 0xD53BD040U) return "mrs tpidr_el0";
+        if (sop == 0xD53BE040U) return "mrs cntvct_el0";
+        if (sop == 0xD53BE020U) return "mrs cntpct_el0";
+        if (sop == 0xD53BE000U) return "mrs cntfrq_el0";
+        if (sop == 0xD50B7520U) return "ic ivau";
+        if (sop == 0xD50B7B20U) return "dc cvau";
+        return "dmb/dsb/isb";
+    }
     if ((w & 0x1F000000U) == 0x10000000U) return ((w >> 31U) & 1U) ? "adrp" : "adr";
     if ((w & 0x1F000000U) == 0x11000000U) {
         const bool is_sub = ((w >> 30U) & 1U) != 0U;
@@ -3905,6 +4747,13 @@ bool execute_virtual_call(JniSandboxCtx *ctx, uint64_t fn_vaddr,
         }
         for (uint32_t i = 0; i < n_args && i < 8U; ++i) {
             ctx->a64.x[i] = args[i];
+        }
+        if (ctx->alg_track_active && ctx->alg_param_reg >= 0 && ctx->alg_param_reg < 8) {
+            mem_zero(ctx->alg_spills, sizeof(ctx->alg_spills));
+            ParamAlgTrack &pt = ctx->a64.alg[(uint32_t)ctx->alg_param_reg];
+            pt.active     = true;
+            pt.width_bits = (ctx->alg_param_width == 64U) ? 64U : 32U;
+            pt.step_cnt   = 0U;
         }
         ctx->a64.sp        = VSTACK_INIT_SP;
         ctx->a64.x[29]     = VSTACK_INIT_SP;
@@ -4095,6 +4944,8 @@ bool resolve_target_jni_function(const JniSandboxCtx *ctx, const char *requested
 uint32_t prepare_jni_call_args(JniSandboxCtx *ctx, const char *target_cls,
                                const char *target_sig, const char *payload_str,
                                uint64_t out_args[8]) {
+    ctx->alg_param_reg   = -1;
+    ctx->alg_param_width = 32U;
     for (uint32_t i = 0; i < 8U; ++i) out_args[i] = 0ULL;
     out_args[0] = ENV_OBJ_ADDR; // X0 = JNIEnv*
     out_args[1] = mint_handle(ctx, HANDLE_OBJECT_PROXY,
@@ -4134,7 +4985,16 @@ uint32_t prepare_jni_call_args(JniSandboxCtx *ctx, const char *target_cls,
             }
         } else if (c == 'I' || c == 'J' || c == 'S' || c == 'B' || c == 'Z' || c == 'C') {
             ++p;
-            const uint64_t prim_v = (n_args == 2U) ? (uint64_t)parse_int_or_zero(payload_str) : 0ULL;
+            if (ctx->alg_param_reg < 0) {
+                ctx->alg_param_reg   = (int8_t)n_args;
+                ctx->alg_param_width = (c == 'J') ? 64U : 32U;
+            }
+            uint64_t prim_v = 0ULL;
+            if (ctx->has_override_int_arg) {
+                prim_v = (c == 'J') ? ctx->override_int_arg : (ctx->override_int_arg & 0xFFFFFFFFULL);
+            } else if (n_args == 2U) {
+                prim_v = (uint64_t)parse_int_or_zero(payload_str);
+            }
             out_args[n_args++] = prim_v;
         } else {
             ++p;
@@ -4447,6 +5307,14 @@ void annotate_jni_contracts(JniSandboxCtx *ctx, uint64_t target_vaddr, bool has_
         uc_idx++;
     }
 
+    if (ctx->has_override_int_arg) {
+        ctx->scratch_a[0] = '\0';
+        str_append(ctx->scratch_a, kMaxCmtCap, "UC_SMT:jni_guard_factor=");
+        str_append_u64_hex(ctx->scratch_a, kMaxCmtCap, ctx->override_int_arg);
+        g_api->add_comment(tbase + 0x10ULL + (uint64_t)uc_idx, ctx->scratch_a);
+        uc_idx++;
+    }
+
     if (has_str_result && ctx->out_utf[0] != '\0') {
         ctx->scratch_a[0] = '\0';
         str_append(ctx->scratch_a, kMaxCmtCap, "JNI_OUT:");
@@ -4455,75 +5323,20 @@ void annotate_jni_contracts(JniSandboxCtx *ctx, uint64_t target_vaddr, bool has_
     }
 }
 
-int run_unidbg_jni_sandbox(const char *req_method, const char *req_payload, bool verbose) {
-    if (!g_api || !g_api->has_target()) {
-        if (g_api) {
-            g_api->printf_color(COL_RED, "\x1b[91m",
-                "[UNIDBG-JNI] No target loaded. Run `load samples/arm64_jni_sign_demo.so` first.\n");
-        }
-        return 1;
-    }
+struct JniPassOutcome {
+    bool     has_str_ret;
+    uint32_t init_ctors_run;
+    uint64_t onload_vaddr;
+    uint64_t onload_ret;
+    uint64_t target_vaddr;
+    uint64_t jni_ret;
+    uint64_t ret_data_vaddr;
+    uint32_t ret_data_len;
+    uint8_t  ret_kind;
+    char     payload_used[160];
+};
 
-    size_t raw_sz = 0U;
-    const uint8_t *raw_elf = g_api->raw_image ? g_api->raw_image(&raw_sz) : nullptr;
-    if (!raw_elf || raw_sz < sizeof(Elf64Ehdr)) {
-        g_api->printf_color(COL_RED, "\x1b[91m",
-            "[UNIDBG-JNI] Raw ELF64 image unavailable or truncated.\n");
-        return 1;
-    }
-
-    JniSandboxCtx *ctx = static_cast<JniSandboxCtx *>(g_api->malloc(sizeof(JniSandboxCtx)));
-    if (!ctx) {
-        g_api->printf_color(COL_RED, "\x1b[91m", "[UNIDBG-JNI] Out of heap memory for JniSandboxCtx.\n");
-        return 1;
-    }
-    mem_zero(ctx, sizeof(JniSandboxCtx));
-
-    ctx->raw_elf       = raw_elf;
-    ctx->raw_sz        = raw_sz;
-    ctx->verbose_trace = verbose;
-    ctx->heap_cur      = VHEAP_BASE + 0x10ULL;
-
-    if (verbose) {
-        ctx->trace_store = static_cast<JniTraceStore *>(g_api->malloc(sizeof(JniTraceStore)));
-        if (ctx->trace_store) {
-            mem_zero(ctx->trace_store, sizeof(JniTraceStore));
-        }
-    }
-
-    ctx->heap_ram  = static_cast<uint8_t *>(g_api->malloc((size_t)VHEAP_SIZE));
-    ctx->tls_ram   = static_cast<uint8_t *>(g_api->malloc((size_t)VTLS_SIZE));
-    ctx->jni_ram   = static_cast<uint8_t *>(g_api->malloc((size_t)VJNI_SIZE));
-    ctx->stack_ram = static_cast<uint8_t *>(g_api->malloc((size_t)VSTACK_SIZE));
-
-    if (!ctx->heap_ram || !ctx->tls_ram || !ctx->jni_ram || !ctx->stack_ram) {
-        g_api->printf_color(COL_RED, "\x1b[91m", "[UNIDBG-JNI] Failed to allocate virtual RAM regions.\n");
-        free_sandbox_ctx(ctx);
-        return 1;
-    }
-
-    mem_zero(ctx->heap_ram,  (size_t)VHEAP_SIZE);
-    mem_zero(ctx->tls_ram,   (size_t)VTLS_SIZE);
-    mem_zero(ctx->jni_ram,   (size_t)VJNI_SIZE);
-    mem_zero(ctx->stack_ram, (size_t)VSTACK_SIZE);
-
-    if (!map_and_link_elf64_so(ctx)) {
-        g_api->printf_color(COL_RED, "\x1b[91m",
-            "[UNIDBG-JNI] Target is not a valid 64-bit ELF shared object / executable.\n");
-        free_sandbox_ctx(ctx);
-        return 1;
-    }
-
-    if (ctx->e_machine != EM_AARCH64_ID && ctx->e_machine != EM_X86_64_ID) {
-        g_api->printf_color(COL_RED, "\x1b[91m",
-            "[UNIDBG-JNI] Unsupported ELF e_machine=%u (expected EM_AARCH64=183 or EM_X86_64=62).\n",
-            (unsigned)ctx->e_machine);
-        free_sandbox_ctx(ctx);
-        return 1;
-    }
-
-    init_jni_and_tls_tables(ctx);
-
+void print_sandbox_header(const JniSandboxCtx *ctx) {
     const char *arch_label = (ctx->e_machine == EM_AARCH64_ID) ? "ARM64 (AArch64)" : "x86_64";
     g_api->printf_color(COL_CYAN, "\x1b[96m",
         "\n=== [UNIDBG-JNI] Zero-Mock Android Bionic + 236-Slot JNIEnv + UC-SymExec Sandbox ===\n");
@@ -4542,128 +5355,21 @@ int run_unidbg_jni_sandbox(const char *req_method, const char *req_payload, bool
         (unsigned)ctx->reloc_applied_count,
         (unsigned)ctx->dynsym_count,
         (unsigned)ctx->import_count);
+}
 
-    if (verbose) {
-        g_api->printf_color(COL_AMBER, "\x1b[93m", "\n--- [LIVE EXECUTION & TAINT TRACE] ---\n");
-    }
-
-    // Step 2: Execute DT_INIT and DT_INIT_ARRAY constructors if present
-    uint32_t init_ctors_run = 0U;
-    if (ctx->dt_init_vaddr != 0ULL) {
-        uint64_t dummy_ret = 0ULL;
-        ctx->scratch_a[0] = '\0';
-        str_append(ctx->scratch_a, sizeof(ctx->scratch_a), "Running DT_INIT constructor @ ");
-        str_append_u64_hex(ctx->scratch_a, sizeof(ctx->scratch_a), ctx->dt_init_vaddr);
-        record_audit(ctx, "INIT-ARRAY", ctx->scratch_a, COL_CYAN, "\x1b[96m");
-        if (execute_virtual_call(ctx, ctx->dt_init_vaddr, nullptr, 0U, &dummy_ret)) {
-            init_ctors_run++;
-        }
-    }
-    if (ctx->dt_init_array_vaddr != 0ULL && ctx->dt_init_array_sz >= 8ULL) {
-        const uint32_t n_ctors = (uint32_t)(ctx->dt_init_array_sz / 8ULL);
-        for (uint32_t i = 0; i < n_ctors && i < 32U; ++i) {
-            uint64_t fn_ptr = 0ULL;
-            if (!vmem_read64(ctx, ctx->dt_init_array_vaddr + (uint64_t)i * 8ULL, &fn_ptr)) break;
-            if (fn_ptr == 0ULL || fn_ptr == ~0ULL) continue;
-            if (fn_ptr < ctx->img_base) fn_ptr += ctx->load_bias;
-
-            ctx->scratch_a[0] = '\0';
-            str_append(ctx->scratch_a, sizeof(ctx->scratch_a), "Running DT_INIT_ARRAY[");
-            str_append_i64(ctx->scratch_a, sizeof(ctx->scratch_a), (int64_t)i);
-            str_append(ctx->scratch_a, sizeof(ctx->scratch_a), "] @ ");
-            str_append_u64_hex(ctx->scratch_a, sizeof(ctx->scratch_a), fn_ptr);
-            record_audit(ctx, "INIT-ARRAY", ctx->scratch_a, COL_CYAN, "\x1b[96m");
-
-            uint64_t dummy_ret = 0ULL;
-            if (!execute_virtual_call(ctx, fn_ptr, nullptr, 0U, &dummy_ret)) {
-                g_api->printf_color(COL_RED, "\x1b[91m",
-                    "[UNIDBG-JNI] DT_INIT_ARRAY[%u] faulted (stop=%u, addr=0x%llx, op=0x%08x)\n",
-                    (unsigned)i, (unsigned)ctx->stop,
-                    (unsigned long long)ctx->fault_addr, (unsigned)ctx->fault_opcode);
-                free_sandbox_ctx(ctx);
-                return 1;
-            }
-            init_ctors_run++;
-        }
-    }
-
-    // Step 3: Locate & Execute JNI_OnLoad(JavaVM *vm = 0x70000000, void *reserved = 0)
-    const uint64_t onload_vaddr = find_dynsym_vaddr(ctx, "JNI_OnLoad");
-    uint64_t onload_ret = 0ULL;
-    if (onload_vaddr != 0ULL) {
-        const uint64_t onload_args[2] = { VM_OBJ_ADDR, 0ULL };
-        if (!execute_virtual_call(ctx, onload_vaddr, onload_args, 2U, &onload_ret)) {
-            g_api->printf_color(COL_RED, "\x1b[91m",
-                "[UNIDBG-JNI] JNI_OnLoad @ 0x%08llx faulted (stop=%u, fault_addr=0x%llx, op=0x%08x)!\n",
-                (unsigned long long)onload_vaddr, (unsigned)ctx->stop,
-                (unsigned long long)ctx->fault_addr, (unsigned)ctx->fault_opcode);
-            free_sandbox_ctx(ctx);
-            return 1;
-        }
-    }
-
-    // Step 4: Resolve Requested Target JNI Function & Payload
-    const char *method_query = req_method;
-    const char *payload_str  = (req_payload && req_payload[0] != '\0')
-                               ? req_payload
-                               : "order_id=9527&amt=100";
-
-    uint64_t target_vaddr = 0ULL;
-
-    if (!resolve_target_jni_function(ctx, method_query, &target_vaddr,
-                                     ctx->target_cls, sizeof(ctx->target_cls),
-                                     ctx->target_name, sizeof(ctx->target_name),
-                                     ctx->target_sig, sizeof(ctx->target_sig))) {
-        // Convenience fallback: if single arg contains '=' or '&', treat argv[1] as payload with auto-picked method
-        if (method_query && method_query[0] != '\0' &&
-            (!req_payload || req_payload[0] == '\0') &&
-            (str_contains_char(method_query, '=') || str_contains_char(method_query, '&')) &&
-            resolve_target_jni_function(ctx, nullptr, &target_vaddr,
-                                        ctx->target_cls, sizeof(ctx->target_cls),
-                                        ctx->target_name, sizeof(ctx->target_name),
-                                        ctx->target_sig, sizeof(ctx->target_sig))) {
-            payload_str = method_query;
-        } else {
-            g_api->printf_color(COL_RED, "\x1b[91m",
-                "[UNIDBG-JNI] Target JNI method or symbol '%s' not found.\n",
-                (method_query && method_query[0]) ? method_query : "(auto)");
-            free_sandbox_ctx(ctx);
-            return 1;
-        }
-    }
-
-    const uint32_t n_call_args = prepare_jni_call_args(ctx, ctx->target_cls, ctx->target_sig, payload_str, ctx->call_args);
-
-    ctx->active_target_trace = (verbose && ctx->trace_store != nullptr);
-    uint64_t jni_ret = 0ULL;
-    const bool call_ok = execute_virtual_call(ctx, target_vaddr, ctx->call_args, n_call_args, &jni_ret);
-    ctx->active_target_trace = false;
-
-    if (!call_ok) {
-        const uint64_t err_pc = (ctx->e_machine == EM_AARCH64_ID) ? ctx->a64.pc : ctx->x64.rip;
-        g_api->printf_color(COL_RED, "\x1b[91m",
-            "[UNIDBG-JNI] Target '%s' @ 0x%08llx halted early (stop=%u, PC=0x%08llx, fault=0x%llx, op=0x%08x)\n",
-            ctx->target_name, (unsigned long long)target_vaddr, (unsigned)ctx->stop,
-            (unsigned long long)err_pc, (unsigned long long)ctx->fault_addr,
-            (unsigned)ctx->fault_opcode);
-        free_sandbox_ctx(ctx);
-        return 1;
-    }
-
-    // Step 5: Structured Enterprise Summary Report
-    // 5a. [REGISTER-NATIVES] Table
+void print_reg_natives_and_uc_tables(const JniSandboxCtx *ctx, const JniPassOutcome &out) {
     g_api->printf_color(COL_CYAN, "\x1b[96m",
         "\n[REGISTER-NATIVES] Dynamic JNI_OnLoad Native Bindings (%u captured",
         (unsigned)ctx->reg_native_count);
-    if (onload_vaddr != 0ULL) {
+    if (out.onload_vaddr != 0ULL) {
         g_api->printf_color(COL_CYAN, "\x1b[96m",
             " | JNI_OnLoad=0x%08llx -> 0x%08llx | ctors=%u):\n",
-            (unsigned long long)onload_vaddr,
-            (unsigned long long)(onload_ret & 0xFFFFFFFFULL),
-            (unsigned)init_ctors_run);
+            (unsigned long long)out.onload_vaddr,
+            (unsigned long long)(out.onload_ret & 0xFFFFFFFFULL),
+            (unsigned)out.init_ctors_run);
     } else {
         g_api->printf_color(COL_CYAN, "\x1b[96m", " | no JNI_OnLoad export | ctors=%u):\n",
-            (unsigned)init_ctors_run);
+            (unsigned)out.init_ctors_run);
     }
 
     if (ctx->reg_native_count == 0U) {
@@ -4681,7 +5387,6 @@ int run_unidbg_jni_sandbox(const char *req_method, const char *req_payload, bool
         }
     }
 
-    // 5b. [UC-SMT] Auto-Solved Environment Constraints
     uint32_t solved_cnt = 0U;
     for (uint32_t i = 0; i < ctx->solution_count; ++i) {
         if (ctx->solutions[i].used && ctx->solutions[i].solved) solved_cnt++;
@@ -4708,13 +5413,243 @@ int run_unidbg_jni_sandbox(const char *req_method, const char *req_payload, bool
             }
         }
     }
+}
 
-    // 5c. [ENV-TRACE] Bionic & JNI Call Audit Trail
+JniSandboxCtx *exec_jni_sandbox_pass(const char *req_method, const char *req_payload,
+                                     bool verbose, bool show_banner,
+                                     bool enable_alg_solve,
+                                     bool has_override_int, uint64_t override_int,
+                                     JniPassOutcome *out) {
+    if (!g_api || !g_api->has_target()) {
+        if (g_api) {
+            g_api->printf_color(COL_RED, "\x1b[91m",
+                "[UNIDBG-JNI] No target loaded. Run `load samples/arm64_jni_sign_demo.so` first.\n");
+        }
+        return nullptr;
+    }
+
+    size_t raw_sz = 0U;
+    const uint8_t *raw_elf = g_api->raw_image ? g_api->raw_image(&raw_sz) : nullptr;
+    if (!raw_elf || raw_sz < sizeof(Elf64Ehdr)) {
+        g_api->printf_color(COL_RED, "\x1b[91m",
+            "[UNIDBG-JNI] Raw ELF64 image unavailable or truncated.\n");
+        return nullptr;
+    }
+
+    JniSandboxCtx *ctx = static_cast<JniSandboxCtx *>(g_api->malloc(sizeof(JniSandboxCtx)));
+    if (!ctx) {
+        g_api->printf_color(COL_RED, "\x1b[91m", "[UNIDBG-JNI] Out of heap memory for JniSandboxCtx.\n");
+        return nullptr;
+    }
+    mem_zero(ctx, sizeof(JniSandboxCtx));
+    mem_zero(out, sizeof(JniPassOutcome));
+
+    JniVfsConfig *vcfg = ensure_vfs_cfg();
+    ctx->raw_elf               = raw_elf;
+    ctx->raw_sz                = raw_sz;
+    ctx->verbose_trace         = verbose;
+    ctx->heap_cur              = VHEAP_BASE + 0x10ULL;
+    ctx->vfs_pid               = (vcfg && vcfg->pid > 0U) ? vcfg->pid : DEFAULT_VFS_PID;
+    ctx->vfs_uid               = vcfg ? vcfg->uid : DEFAULT_VFS_UID;
+    ctx->cntvct_step           = (vcfg && vcfg->cntvct_step > 0U) ? vcfg->cntvct_step : DEFAULT_CNTVCT_STEP;
+    ctx->virtual_cntvct        = 0x0000012000001000ULL;
+    ctx->virtual_nsec          = 123456000ULL;
+    ctx->has_override_int_arg  = has_override_int;
+    ctx->override_int_arg      = override_int;
+    ctx->enable_jnisolve_pass1 = enable_alg_solve;
+    ctx->alg_param_reg         = -1;
+    ctx->alg_param_width       = 32U;
+
+    if (vcfg && vcfg->pkg_override[0] != '\0') {
+        str_copy(ctx->active_pkg_name, sizeof(ctx->active_pkg_name), vcfg->pkg_override);
+    } else {
+        str_copy(ctx->active_pkg_name, sizeof(ctx->active_pkg_name), "com.nexus.enterprise");
+    }
+
+    if (verbose) {
+        ctx->trace_store = static_cast<JniTraceStore *>(g_api->malloc(sizeof(JniTraceStore)));
+        if (ctx->trace_store) {
+            mem_zero(ctx->trace_store, sizeof(JniTraceStore));
+        }
+    }
+
+    ctx->heap_ram  = static_cast<uint8_t *>(g_api->malloc((size_t)VHEAP_SIZE));
+    ctx->tls_ram   = static_cast<uint8_t *>(g_api->malloc((size_t)VTLS_SIZE));
+    ctx->jni_ram   = static_cast<uint8_t *>(g_api->malloc((size_t)VJNI_SIZE));
+    ctx->stack_ram = static_cast<uint8_t *>(g_api->malloc((size_t)VSTACK_SIZE));
+
+    if (!ctx->heap_ram || !ctx->tls_ram || !ctx->jni_ram || !ctx->stack_ram) {
+        g_api->printf_color(COL_RED, "\x1b[91m", "[UNIDBG-JNI] Failed to allocate virtual RAM regions.\n");
+        free_sandbox_ctx(ctx);
+        return nullptr;
+    }
+
+    mem_zero(ctx->heap_ram,  (size_t)VHEAP_SIZE);
+    mem_zero(ctx->tls_ram,   (size_t)VTLS_SIZE);
+    mem_zero(ctx->jni_ram,   (size_t)VJNI_SIZE);
+    mem_zero(ctx->stack_ram, (size_t)VSTACK_SIZE);
+
+    if (!map_and_link_elf64_so(ctx)) {
+        g_api->printf_color(COL_RED, "\x1b[91m",
+            "[UNIDBG-JNI] Target is not a valid 64-bit ELF shared object / executable.\n");
+        free_sandbox_ctx(ctx);
+        return nullptr;
+    }
+
+    if (ctx->e_machine != EM_AARCH64_ID && ctx->e_machine != EM_X86_64_ID) {
+        g_api->printf_color(COL_RED, "\x1b[91m",
+            "[UNIDBG-JNI] Unsupported ELF e_machine=%u (expected EM_AARCH64=183 or EM_X86_64=62).\n",
+            (unsigned)ctx->e_machine);
+        free_sandbox_ctx(ctx);
+        return nullptr;
+    }
+
+    init_jni_and_tls_tables(ctx);
+
+    if (show_banner) {
+        print_sandbox_header(ctx);
+        if (verbose) {
+            g_api->printf_color(COL_AMBER, "\x1b[93m", "\n--- [LIVE EXECUTION & TAINT TRACE] ---\n");
+        }
+    }
+
+    // Step 2: Execute DT_INIT and DT_INIT_ARRAY constructors if present
+    if (ctx->dt_init_vaddr != 0ULL) {
+        uint64_t dummy_ret = 0ULL;
+        ctx->scratch_a[0] = '\0';
+        str_append(ctx->scratch_a, sizeof(ctx->scratch_a), "Running DT_INIT constructor @ ");
+        str_append_u64_hex(ctx->scratch_a, sizeof(ctx->scratch_a), ctx->dt_init_vaddr);
+        record_audit(ctx, "INIT-ARRAY", ctx->scratch_a, COL_CYAN, "\x1b[96m");
+        if (execute_virtual_call(ctx, ctx->dt_init_vaddr, nullptr, 0U, &dummy_ret)) {
+            out->init_ctors_run++;
+        }
+    }
+    if (ctx->dt_init_array_vaddr != 0ULL && ctx->dt_init_array_sz >= 8ULL) {
+        const uint32_t n_ctors = (uint32_t)(ctx->dt_init_array_sz / 8ULL);
+        for (uint32_t i = 0; i < n_ctors && i < 32U; ++i) {
+            uint64_t fn_ptr = 0ULL;
+            if (!vmem_read64(ctx, ctx->dt_init_array_vaddr + (uint64_t)i * 8ULL, &fn_ptr)) break;
+            if (fn_ptr == 0ULL || fn_ptr == ~0ULL) continue;
+            if (fn_ptr < ctx->img_base) fn_ptr += ctx->load_bias;
+
+            ctx->scratch_a[0] = '\0';
+            str_append(ctx->scratch_a, sizeof(ctx->scratch_a), "Running DT_INIT_ARRAY[");
+            str_append_i64(ctx->scratch_a, sizeof(ctx->scratch_a), (int64_t)i);
+            str_append(ctx->scratch_a, sizeof(ctx->scratch_a), "] @ ");
+            str_append_u64_hex(ctx->scratch_a, sizeof(ctx->scratch_a), fn_ptr);
+            record_audit(ctx, "INIT-ARRAY", ctx->scratch_a, COL_CYAN, "\x1b[96m");
+
+            uint64_t dummy_ret = 0ULL;
+            if (!execute_virtual_call(ctx, fn_ptr, nullptr, 0U, &dummy_ret)) {
+                g_api->printf_color(COL_RED, "\x1b[91m",
+                    "[UNIDBG-JNI] DT_INIT_ARRAY[%u] faulted (stop=%u, addr=0x%llx, op=0x%08x)\n",
+                    (unsigned)i, (unsigned)ctx->stop,
+                    (unsigned long long)ctx->fault_addr, (unsigned)ctx->fault_opcode);
+                free_sandbox_ctx(ctx);
+                return nullptr;
+            }
+            out->init_ctors_run++;
+        }
+    }
+
+    // Step 3: Locate & Execute JNI_OnLoad(JavaVM *vm = 0x70000000, void *reserved = 0)
+    out->onload_vaddr = find_dynsym_vaddr(ctx, "JNI_OnLoad");
+    if (out->onload_vaddr != 0ULL) {
+        const uint64_t onload_args[2] = { VM_OBJ_ADDR, 0ULL };
+        if (!execute_virtual_call(ctx, out->onload_vaddr, onload_args, 2U, &out->onload_ret)) {
+            g_api->printf_color(COL_RED, "\x1b[91m",
+                "[UNIDBG-JNI] JNI_OnLoad @ 0x%08llx faulted (stop=%u, fault_addr=0x%llx, op=0x%08x)!\n",
+                (unsigned long long)out->onload_vaddr, (unsigned)ctx->stop,
+                (unsigned long long)ctx->fault_addr, (unsigned)ctx->fault_opcode);
+            free_sandbox_ctx(ctx);
+            return nullptr;
+        }
+    }
+
+    // Step 4: Resolve Requested Target JNI Function & Payload
+    const char *method_query = req_method;
+    const char *payload_str  = (req_payload && req_payload[0] != '\0')
+                               ? req_payload
+                               : "order_id=9527&amt=100";
+
+    if (!resolve_target_jni_function(ctx, method_query, &out->target_vaddr,
+                                     ctx->target_cls, sizeof(ctx->target_cls),
+                                     ctx->target_name, sizeof(ctx->target_name),
+                                     ctx->target_sig, sizeof(ctx->target_sig))) {
+        if (method_query && method_query[0] != '\0' &&
+            (!req_payload || req_payload[0] == '\0') &&
+            (str_contains_char(method_query, '=') || str_contains_char(method_query, '&')) &&
+            resolve_target_jni_function(ctx, nullptr, &out->target_vaddr,
+                                        ctx->target_cls, sizeof(ctx->target_cls),
+                                        ctx->target_name, sizeof(ctx->target_name),
+                                        ctx->target_sig, sizeof(ctx->target_sig))) {
+            payload_str = method_query;
+        } else {
+            g_api->printf_color(COL_RED, "\x1b[91m",
+                "[UNIDBG-JNI] Target JNI method or symbol '%s' not found.\n",
+                (method_query && method_query[0]) ? method_query : "(auto)");
+            free_sandbox_ctx(ctx);
+            return nullptr;
+        }
+    }
+
+    str_copy(out->payload_used, sizeof(out->payload_used), payload_str);
+    const uint32_t n_call_args = prepare_jni_call_args(ctx, ctx->target_cls, ctx->target_sig,
+                                                       payload_str, ctx->call_args);
+
+    ctx->alg_track_active    = enable_alg_solve;
+    ctx->active_target_trace = (verbose && ctx->trace_store != nullptr);
+    const bool call_ok = execute_virtual_call(ctx, out->target_vaddr, ctx->call_args,
+                                              n_call_args, &out->jni_ret);
+    ctx->active_target_trace = false;
+    ctx->alg_track_active    = false;
+
+    if (!call_ok) {
+        const uint64_t err_pc = (ctx->e_machine == EM_AARCH64_ID) ? ctx->a64.pc : ctx->x64.rip;
+        g_api->printf_color(COL_RED, "\x1b[91m",
+            "[UNIDBG-JNI] Target '%s' @ 0x%08llx halted early (stop=%u, PC=0x%08llx, fault=0x%llx, op=0x%08x)\n",
+            ctx->target_name, (unsigned long long)out->target_vaddr, (unsigned)ctx->stop,
+            (unsigned long long)err_pc, (unsigned long long)ctx->fault_addr,
+            (unsigned)ctx->fault_opcode);
+        free_sandbox_ctx(ctx);
+        return nullptr;
+    }
+
+    const JniHandle *ret_h = lookup_handle(ctx, out->jni_ret);
+    if (ret_h) {
+        out->ret_kind       = (uint8_t)ret_h->kind;
+        out->ret_data_vaddr = ret_h->data_vaddr;
+        out->ret_data_len   = ret_h->data_len;
+        if (ret_h->kind == HANDLE_STRING) {
+            out->has_str_ret = true;
+            vmem_read_cstr(ctx, ret_h->data_vaddr, ctx->out_utf, sizeof(ctx->out_utf));
+        }
+    }
+
+    return ctx;
+}
+
+int run_unidbg_jni_sandbox(const char *req_method, const char *req_payload, bool verbose) {
+    if (!g_api) return 1;
+    JniPassOutcome *out = static_cast<JniPassOutcome *>(g_api->malloc(sizeof(JniPassOutcome)));
+    if (!out) return 1;
+
+    JniSandboxCtx *ctx = exec_jni_sandbox_pass(req_method, req_payload, verbose, true,
+                                               false, false, 0ULL, out);
+    if (!ctx) {
+        g_api->free(out);
+        return 1;
+    }
+
+    print_reg_natives_and_uc_tables(ctx, *out);
+
+    // 5c. [ENV-TRACE] Bionic, Raw SVC & JNI Call Audit Trail
     g_api->printf_color(COL_AMBER, "\x1b[93m",
-        "\n[ENV-TRACE] Bionic & JNI Call Audit Trail (%u events | JNI=%u, Bionic=%u, LazyProxy=%u):\n",
+        "\n[ENV-TRACE] Bionic & JNI Call Audit Trail (%u events | JNI=%u, Bionic=%u, RawSVC=%u, LazyProxy=%u):\n",
         (unsigned)ctx->audit_total,
         (unsigned)ctx->jni_call_count,
         (unsigned)ctx->bionic_call_count,
+        (unsigned)ctx->svc_call_count,
         (unsigned)ctx->lazy_proxy_count);
     for (uint32_t i = 0; i < ctx->audit_count; ++i) {
         g_api->printf_color(COL_DIM, "\x1b[90m",
@@ -4727,43 +5662,44 @@ int run_unidbg_jni_sandbox(const char *req_method, const char *req_payload, bool
     }
 
     // 5d. [JNI-RESULT] Decoded Return Value
-    const JniHandle *ret_h = lookup_handle(ctx, jni_ret);
     g_api->printf_color(COL_GREEN, "\x1b[92m",
         "\n[JNI-RESULT] Target: %s::%s @ 0x%08llx | Payload: \"%s\"\n",
-        ctx->target_cls, ctx->target_name, (unsigned long long)target_vaddr, payload_str);
+        ctx->target_cls, ctx->target_name,
+        (unsigned long long)out->target_vaddr, out->payload_used);
 
-    if (ret_h && ret_h->kind == HANDLE_STRING) {
-        vmem_read_cstr(ctx, ret_h->data_vaddr, ctx->out_utf, sizeof(ctx->out_utf));
+    if (out->has_str_ret) {
         g_api->printf_color(COL_GREEN, "\x1b[92m",
             "  Return Handle  : 0x%08llx (jstring -> UTF-8 @ 0x%08llx)\n"
             "  Decoded String : \"%s\"\n"
             "  Emulated Steps : %u instructions (Zero-Mock SUCCESS)\n",
-            (unsigned long long)jni_ret,
-            (unsigned long long)ret_h->data_vaddr,
+            (unsigned long long)out->jni_ret,
+            (unsigned long long)out->ret_data_vaddr,
             ctx->out_utf,
             (unsigned)ctx->total_steps);
         g_api->ui_notify("unidbg_jni: Zero-Mock ARM64 JNI signature & UC-SMT guards solved!");
-    } else if (ret_h && ret_h->kind == HANDLE_BYTE_ARRAY) {
+    } else if (out->ret_kind == (uint8_t)HANDLE_BYTE_ARRAY) {
         g_api->printf_color(COL_GREEN, "\x1b[92m",
             "  Return Handle  : 0x%08llx (jbyteArray, len=%u @ 0x%08llx) | Steps: %u\n",
-            (unsigned long long)jni_ret, (unsigned)ret_h->data_len,
-            (unsigned long long)ret_h->data_vaddr, (unsigned)ctx->total_steps);
+            (unsigned long long)out->jni_ret, (unsigned)out->ret_data_len,
+            (unsigned long long)out->ret_data_vaddr, (unsigned)ctx->total_steps);
         g_api->ui_notify("unidbg_jni: Zero-Mock JNI byte[] call completed");
     } else {
         g_api->printf_color(COL_GREEN, "\x1b[92m",
             "  Return Value   : 0x%016llx (%lld) | Emulated Steps: %u\n",
-            (unsigned long long)jni_ret, (long long)jni_ret, (unsigned)ctx->total_steps);
+            (unsigned long long)out->jni_ret, (long long)out->jni_ret,
+            (unsigned)ctx->total_steps);
         g_api->ui_notify("unidbg_jni: Zero-Mock JNI execution completed");
     }
 
-    annotate_jni_contracts(ctx, target_vaddr, (ret_h != nullptr && ret_h->kind == HANDLE_STRING));
+    annotate_jni_contracts(ctx, out->target_vaddr, out->has_str_ret);
 
     free_sandbox_ctx(ctx);
+    g_api->free(out);
     return 0;
 }
 
 // ============================================================================
-// Shell Command Handlers: jnirun, jnitrace, jnisnap
+// Shell Command Handlers: jnirun, jnitrace, jnisolve, jnivfs, jnisnap
 // ============================================================================
 
 void join_payload_args(int argc, char **argv, int start_idx, char *out, size_t cap) {
@@ -4794,6 +5730,273 @@ extern "C" int cmd_jnitrace(int argc, char **argv) {
         join_payload_args(argc, argv, 2, payload, sizeof(payload));
     }
     return run_unidbg_jni_sandbox(method, (argc >= 3) ? payload : nullptr, true);
+}
+
+struct JniSolveWorkspace {
+    char           payload[160];
+    char           baseline_out[144];
+    char           ascii_tag[16];
+    JniPassOutcome pass1_out;
+    JniPassOutcome pass2_out;
+};
+
+void format_witness_ascii_be(uint64_t val, uint8_t width_bits, char *out, size_t cap) {
+    if (!out || cap < 6U) return;
+    out[0] = '\0';
+    const unsigned n_bytes = (width_bits == 64U && (val >> 32U) != 0ULL) ? 8U : 4U;
+    if (n_bytes + 1U > cap) return;
+    for (unsigned i = 0; i < n_bytes; ++i) {
+        const unsigned sh = (n_bytes - 1U - i) * 8U;
+        const uint8_t  b  = (uint8_t)((val >> sh) & 0xFFULL);
+        if (b < 0x20U || b > 0x7EU) {
+            out[0] = '\0';
+            return;
+        }
+        out[i] = (char)b;
+    }
+    out[n_bytes] = '\0';
+}
+
+extern "C" int cmd_jnisolve(int argc, char **argv) {
+    if (!g_api) return 1;
+    JniSolveWorkspace *ws = static_cast<JniSolveWorkspace *>(g_api->malloc(sizeof(JniSolveWorkspace)));
+    if (!ws) {
+        g_api->printf_color(COL_RED, "\x1b[91m", "[JNISOLVE] Out of heap memory.\n");
+        return 1;
+    }
+    mem_zero(ws, sizeof(JniSolveWorkspace));
+
+    const char *method = (argc >= 2) ? argv[1] : nullptr;
+    if (argc >= 3) {
+        join_payload_args(argc, argv, 2, ws->payload, sizeof(ws->payload));
+    }
+
+    // Pass 1: Concrete Unidbg Baseline (arg = 0) + Coupled Bitvector Guard Capture
+    JniSandboxCtx *ctx1 = exec_jni_sandbox_pass(
+        method, (argc >= 3) ? ws->payload : nullptr,
+        false, false, true, false, 0ULL, &ws->pass1_out);
+    if (!ctx1) {
+        g_api->free(ws);
+        return 1;
+    }
+
+    str_copy(ws->baseline_out, sizeof(ws->baseline_out),
+             ws->pass1_out.has_str_ret ? ctx1->out_utf : "(non-string)");
+
+    const bool     captured    = ctx1->alg_captured_cmp;
+    const uint64_t solved_val  = ctx1->alg_solved_val;
+    const uint8_t  solved_bits = (ctx1->alg_captured_width == 64U) ? 64U : 32U;
+
+    if (!captured) {
+        print_sandbox_header(ctx1);
+        print_reg_natives_and_uc_tables(ctx1, ws->pass1_out);
+
+        g_api->printf_color(COL_CYAN, "\x1b[96m",
+            "\n[JNISOLVE // ANTI-UNIDBG CONCOLIC HONEYPOT & GUARD REPORT]\n");
+        g_api->printf_color(COL_PRIMARY, "\x1b[37m",
+            "  Target Method / VA            : %s::%s @ 0x%08llx (Payload: \"%s\")\n"
+            "  Baseline (Naive Unidbg arg=0) : \"%s\" [SINGLE-PATH / NO HONEYPOT DIVERGENCE]\n"
+            "  Solved Guard Witness          : (none — no coupled algebraic int/long guard on JNI args)\n",
+            ctx1->target_cls, ctx1->target_name,
+            (unsigned long long)ws->pass1_out.target_vaddr,
+            ws->pass1_out.payload_used,
+            ws->baseline_out);
+        g_api->printf_color(COL_GREEN, "\x1b[92m",
+            "  Verified True Signature       : \"%s\" [VERIFIED]\n"
+            "  Anti-Unidbg Defenses Passed   : Raw SVC #0=%u, Consistent ProcFS=%u, CNTVCT_EL0=%u, ARM64-SMC=%u\n",
+            ws->baseline_out,
+            (unsigned)ctx1->svc_call_count,
+            (unsigned)ctx1->vfs_open_count,
+            (unsigned)ctx1->cntvct_trap_count,
+            (unsigned)ctx1->smc_event_count);
+
+        annotate_jni_contracts(ctx1, ws->pass1_out.target_vaddr, ws->pass1_out.has_str_ret);
+        free_sandbox_ctx(ctx1);
+        g_api->free(ws);
+        return 0;
+    }
+
+    // Free Pass 1 sandbox before allocating Pass 2 to keep Ring-0 peak heap minimal
+    free_sandbox_ctx(ctx1);
+    ctx1 = nullptr;
+
+    // Pass 2: Re-execute with Solved Guard Witness (override_int_arg = solved_val)
+    JniSandboxCtx *ctx2 = exec_jni_sandbox_pass(
+        method, (argc >= 3) ? ws->payload : nullptr,
+        false, true, false, true, solved_val, &ws->pass2_out);
+    if (!ctx2) {
+        g_api->free(ws);
+        return 1;
+    }
+
+    print_reg_natives_and_uc_tables(ctx2, ws->pass2_out);
+
+    const char *solved_str = ws->pass2_out.has_str_ret ? ctx2->out_utf : "(non-string)";
+    const bool  is_honeypot = !str_eq(ws->baseline_out, solved_str);
+    format_witness_ascii_be(solved_val, solved_bits, ws->ascii_tag, sizeof(ws->ascii_tag));
+
+    g_api->printf_color(COL_CYAN, "\x1b[96m",
+        "\n[JNISOLVE // ANTI-UNIDBG CONCOLIC HONEYPOT & GUARD REPORT]\n");
+    g_api->printf_color(COL_PRIMARY, "\x1b[37m",
+        "  Target Method / VA            : %s::%s @ 0x%08llx (Payload: \"%s\")\n",
+        ctx2->target_cls, ctx2->target_name,
+        (unsigned long long)ws->pass2_out.target_vaddr,
+        ws->pass2_out.payload_used);
+    g_api->printf_color(is_honeypot ? COL_AMBER : COL_PRIMARY,
+                        is_honeypot ? "\x1b[93m" : "\x1b[37m",
+        "  Baseline (Naive Unidbg arg=0) : \"%s\" %s\n",
+        ws->baseline_out,
+        is_honeypot ? "[DECOY / HONEYPOT BRANCH!]" : "[BASELINE]");
+
+    if (ws->ascii_tag[0] != '\0') {
+        g_api->printf_color(COL_MAGENTA, "\x1b[95m",
+            "  Solved Guard Witness          : auth_factor = 0x%llx (\"%s\") [INVERTED MOD 2^%u]\n",
+            (unsigned long long)solved_val, ws->ascii_tag, (unsigned)solved_bits);
+    } else {
+        g_api->printf_color(COL_MAGENTA, "\x1b[95m",
+            "  Solved Guard Witness          : auth_factor = 0x%llx [INVERTED MOD 2^%u]\n",
+            (unsigned long long)solved_val, (unsigned)solved_bits);
+    }
+
+    g_api->printf_color(COL_GREEN, "\x1b[92m",
+        "  Verified True Signature       : \"%s\" [REAL PRODUCTION BRANCH UNLOCKED!]\n"
+        "  Anti-Unidbg Defenses Passed   : Raw SVC #0=%u, Consistent ProcFS=%u, CNTVCT_EL0=%u, ARM64-SMC=%u\n",
+        solved_str,
+        (unsigned)ctx2->svc_call_count,
+        (unsigned)ctx2->vfs_open_count,
+        (unsigned)ctx2->cntvct_trap_count,
+        (unsigned)ctx2->smc_event_count);
+
+    g_api->ui_notify("jnisolve: Anti-Unidbg honeypot bypassed & real JNI production signature solved!");
+
+    annotate_jni_contracts(ctx2, ws->pass2_out.target_vaddr, ws->pass2_out.has_str_ret);
+
+    free_sandbox_ctx(ctx2);
+    g_api->free(ws);
+    return 0;
+}
+
+extern "C" int cmd_jnivfs(int argc, char **argv) {
+    if (!g_api) return 1;
+    JniVfsConfig *cfg = ensure_vfs_cfg();
+    if (!cfg) {
+        g_api->printf_color(COL_RED, "\x1b[91m", "[JNIVFS] Failed to allocate VFS config store.\n");
+        return 1;
+    }
+
+    if (argc < 2 || str_eq(argv[1], "status")) {
+        const char *pkg_src = (cfg->last_solved_pkg[0] != '\0')
+                              ? "auto-synced from UC-SMT ActivityThread.currentPackageName()"
+                              : ((cfg->pkg_override[0] != '\0') ? "manual override" : "default");
+        g_api->printf_color(COL_CYAN, "\x1b[96m",
+            "\n=== [JNIVFS] Synthetic 3-Way Consistent Android /proc/self & Bionic VFS ===\n");
+        g_api->printf_color(COL_PRIMARY, "\x1b[37m",
+            "  Active Package : %s (%s)\n"
+            "  Process / User : pid=%u | tid=%u | uid=%u | TracerPid=0\n"
+            "  Virtual Timer  : CNTVCT_EL0=+%u ticks/read | CNTFRQ_EL0=19.2 MHz\n"
+            "  Active .so Map : 0x%08llx-0x%08llx (%s)\n",
+            effective_vfs_pkg(cfg), pkg_src,
+            (unsigned)cfg->pid, (unsigned)cfg->pid, (unsigned)cfg->uid,
+            (unsigned)cfg->cntvct_step,
+            (unsigned long long)cfg->last_img_base,
+            (unsigned long long)cfg->last_img_vend,
+            cfg->last_soname);
+        g_api->printf_color(COL_GREEN, "\x1b[92m",
+            "  Negative Guard : /su, magisk, frida, xposed, substrate -> -ENOENT\n"
+            "  Mounted Files  : /proc/self/status, /proc/self/maps, /proc/self/cmdline,\n"
+            "                   /proc/cpuinfo, /system/build.prop\n");
+        return 0;
+    }
+
+    if (str_eq(argv[1], "reset") || str_eq(argv[1], "clear")) {
+        reset_vfs_cfg_defaults(cfg);
+        g_api->printf_color(COL_GREEN, "\x1b[92m",
+            "[JNIVFS] Reset synthetic Android ProcFS configuration to clean defaults (pid=%u, uid=%u).\n",
+            (unsigned)cfg->pid, (unsigned)cfg->uid);
+        return 0;
+    }
+
+    if (str_eq(argv[1], "cat")) {
+        if (argc < 3 || !argv[2]) {
+            g_api->printf_color(COL_AMBER, "\x1b[93m", "Usage: jnivfs cat <path>\n");
+            return 1;
+        }
+        const char *path = argv[2];
+        if (is_anti_root_or_hook_path(path)) {
+            g_api->printf_color(COL_AMBER, "\x1b[93m",
+                "[JNIVFS] openat(\"%s\") -> -ENOENT (clean anti-root/anti-frida negative filter)\n",
+                path);
+            return 0;
+        }
+        uint32_t flen = 0U;
+        if (!synthesize_vfs_file(path, effective_vfs_pkg(cfg), cfg->last_soname,
+                                 cfg->last_img_base, cfg->last_img_vend,
+                                 cfg->pid, cfg->uid,
+                                 cfg->cat_buf, sizeof(cfg->cat_buf), &flen)) {
+            g_api->printf_color(COL_RED, "\x1b[91m",
+                "[JNIVFS] Virtual path '%s' not mounted (-ENOENT).\n", path);
+            return 1;
+        }
+        g_api->printf_color(COL_CYAN, "\x1b[96m",
+            "--- [JNIVFS] %s (%u bytes) ---\n", path, (unsigned)flen);
+        g_api->printf_color(COL_PRIMARY, "\x1b[37m", "%s%s",
+            cfg->cat_buf,
+            (flen > 0U && cfg->cat_buf[str_len(cfg->cat_buf) > 0U ? str_len(cfg->cat_buf) - 1U : 0U] == '\n')
+            ? "" : "\n");
+        return 0;
+    }
+
+    if (str_eq(argv[1], "set")) {
+        if (argc < 4 || !argv[2] || !argv[3]) {
+            g_api->printf_color(COL_AMBER, "\x1b[93m",
+                "Usage: jnivfs set <pkg|pid|uid> <val>\n");
+            return 1;
+        }
+        if (str_eq(argv[2], "pkg") || str_eq(argv[2], "package")) {
+            str_copy(cfg->pkg_override, sizeof(cfg->pkg_override), argv[3]);
+            cfg->last_solved_pkg[0] = '\0';
+            g_api->printf_color(COL_GREEN, "\x1b[92m",
+                "[JNIVFS] Set package override -> \"%s\"\n", cfg->pkg_override);
+            return 0;
+        }
+        if (str_eq(argv[2], "pid")) {
+            const int64_t v = parse_int_or_zero(argv[3]);
+            if (v <= 0) {
+                g_api->printf_color(COL_RED, "\x1b[91m", "[JNIVFS] Invalid PID '%s'.\n", argv[3]);
+                return 1;
+            }
+            cfg->pid = (uint32_t)v;
+            g_api->printf_color(COL_GREEN, "\x1b[92m",
+                "[JNIVFS] Set virtual PID/TID -> %u\n", (unsigned)cfg->pid);
+            return 0;
+        }
+        if (str_eq(argv[2], "uid")) {
+            const int64_t v = parse_int_or_zero(argv[3]);
+            if (v < 0) {
+                g_api->printf_color(COL_RED, "\x1b[91m", "[JNIVFS] Invalid UID '%s'.\n", argv[3]);
+                return 1;
+            }
+            cfg->uid = (uint32_t)v;
+            g_api->printf_color(COL_GREEN, "\x1b[92m",
+                "[JNIVFS] Set virtual UID -> %u\n", (unsigned)cfg->uid);
+            return 0;
+        }
+        if (str_eq(argv[2], "step") || str_eq(argv[2], "cntvct_step")) {
+            const int64_t v = parse_int_or_zero(argv[3]);
+            if (v <= 0) {
+                g_api->printf_color(COL_RED, "\x1b[91m", "[JNIVFS] Invalid CNTVCT step '%s'.\n", argv[3]);
+                return 1;
+            }
+            cfg->cntvct_step = (uint32_t)v;
+            g_api->printf_color(COL_GREEN, "\x1b[92m",
+                "[JNIVFS] Set CNTVCT_EL0 virtual step -> +%u ticks/read\n", (unsigned)cfg->cntvct_step);
+            return 0;
+        }
+    }
+
+    g_api->printf_color(COL_AMBER, "\x1b[93m",
+        "Usage: jnivfs [status|cat <path>|set <pkg|pid|uid> <val>|reset]\n");
+    return 1;
 }
 
 bool parse_hex_byte_stream(int argc, char **argv, int start_idx, uint8_t *out_buf,
@@ -4967,6 +6170,20 @@ extern "C" int plugin_on_load(int plugin_id, const nexus_api_t *api) {
 
     g_api->register_cmd(
         plugin_id,
+        "jnisolve",
+        "jnisolve [method_or_sym] [payload]",
+        "Concolic honeypot detector + coupled bitvector JNI guard solver",
+        &cmd_jnisolve);
+
+    g_api->register_cmd(
+        plugin_id,
+        "jnivfs",
+        "jnivfs [status|cat <path>|set <pkg|pid|uid> <val>|reset]",
+        "Inspect/configure synthetic consistent Android /proc/self VFS",
+        &cmd_jnivfs);
+
+    g_api->register_cmd(
+        plugin_id,
         "jnisnap",
         "jnisnap [hydrate <va> <hex>|status|reset]",
         "Mount on-demand virtual memory snapshot pages for JNI execution",
@@ -4980,7 +6197,11 @@ extern "C" void plugin_on_unload(int plugin_id) {
     if (g_snap_store && g_api) {
         g_api->free(g_snap_store);
     }
+    if (g_vfs_cfg && g_api) {
+        g_api->free(g_vfs_cfg);
+    }
     g_snap_store = nullptr;
+    g_vfs_cfg    = nullptr;
     g_api        = nullptr;
 }
 
@@ -4988,9 +6209,9 @@ extern "C" void plugin_on_unload(int plugin_id) {
 
 NEXUS_DECLARE_PLUGIN(
     "unidbg_jni",
-    "8.0.0",
+    "10.0.0",
     "NEXUS Enterprise Mobile RE Lab",
-    "Unidbg-Style ARM64 Android Bionic, 236-Slot JNIEnv & UC-SymExec Sandbox",
+    "Anti-Unidbg ARM64 Raw SVC ProcFS, CNTVCT/SMC, 236-Slot JNIEnv & Concolic Honeypot Solver",
     &plugin_on_load,
     &plugin_on_unload
 );

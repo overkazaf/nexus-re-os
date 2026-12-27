@@ -193,6 +193,18 @@ REOS_AI_TOOLS_SCHEMA: List[Dict[str, Any]] = [
             "required": [],
         },
     },
+    {
+        "name": "reos_anti_unidbg_jnisolve",
+        "description": "Run ARM64 Anti-Unidbg 4D Sandbox (Raw inline SVC #0 + 3-way coherent synthetic ProcFS + CNTVCT_EL0 virtual clock + runtime ARM64 SMC) and detect/invert honeypot fake-signature algebraic guards via jnisolve.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "method_name": {"type": "string"},
+                "payload": {"type": "string"},
+            },
+            "required": ["method_name", "payload"],
+        },
+    },
 ]
 
 
@@ -427,7 +439,7 @@ def run_showcase(selected_case: str) -> int:
     print(
         f"\n{C_CYAN}{C_BOLD}"
         "====================================================================================\n"
-        "  NEXUS-RE OS v9.0 HYPERION // AI-DRIVEN 4-CASE ANTI-FRIDA & ARTIFACT PIPELINE\n"
+        "  NEXUS-RE OS v10.0 APEX // AI-DRIVEN 5-CASE ANTI-FRIDA, ANTI-UNIDBG & FORGE SUITE\n"
         "===================================================================================="
         f"{C_RESET}"
     )
@@ -435,12 +447,12 @@ def run_showcase(selected_case: str) -> int:
     t0 = time.monotonic()
     bridge = ReOsAiBridge(ISO_PATH, DEMO_DISK, COM2_SOCK)
     report_sections: List[str] = [
-        "# NEXUS-RE OS v9.0 HYPERION — AI-Driven Autonomous 4-Case Reverse-Engineering Report\n",
+        "# NEXUS-RE OS v10.0 APEX — AI-Driven Autonomous 5-Case Reverse-Engineering Report\n",
         "Generated automatically by `targets/tools/ai_re_agent.py` driving bare-metal `NEXUS-RE OS` inside QEMU (`-smp 4 -m 512M`).\n",
     ]
 
     try:
-        log_ai("BOOT", C_CYAN, "Booting 4-Core SMP NEXUS-RE OS v8.1 in QEMU with COM1 + COM2 + 16MB NXFS...")
+        log_ai("BOOT", C_CYAN, "Booting 4-Core SMP NEXUS-RE OS v10.0 APEX in QEMU with COM1 + COM2 + 16MB NXFS...")
         bridge.boot()
         log_ai("READY", C_GREEN, "Kernel online (COM1 AI command channel + COM2 live .rpl plugin injection bus ready).")
 
@@ -586,6 +598,43 @@ def run_showcase(selected_case: str) -> int:
                 "- **CR4.TSD Virtual Clock & W^X SMC Unpacker**: Spoofed dual-`RDTSC` anti-DBI timing check (`delta=16 <= 128`), captured both self-modifying code waves (`smc_wave_1` + `smc_wave_2`), and decompiled `smc_wave_2` to Pseudo-C.\n"
             )
 
+        # ----------------------------------------------------------------------
+        # CASE 05: v10.0 APEX Anti-Unidbg 4D (Raw SVC #0 + Coherent ProcFS + CNTVCT_EL0/SMC + jnisolve)
+        # ----------------------------------------------------------------------
+        if selected_case in ("all", "antiunidbg"):
+            print(f"\n{C_MAG}{C_BOLD}>>> CASE 05: v10.0 APEX Anti-Unidbg 4D & Honeypot Solver (`samples/arm64_anti_unidbg_demo.so`){C_RESET}")
+            vfs_out = bridge.exec_cmd(
+                'open samples/arm64_anti_unidbg_demo.so; '
+                'jnivfs status; '
+                'jnirun signWithGuard "pay=999"'
+            )
+            assert "HONEYPOT-FAKE-0000DEAD" in vfs_out
+            log_ai(
+                "AI-OBSERVE",
+                C_AMBER,
+                'Naive emulation (`jnirun` with default guard=0) passed Raw SVC #0 & CNTVCT_EL0 but fell into decoy branch -> "HONEYPOT-FAKE-0000DEAD"!',
+            )
+
+            log_ai("AI-TOOL-CALL", C_BLUE, 'reos_anti_unidbg_jnisolve("signWithGuard", "pay=999") -> bundle pack')
+            apex_out = bridge.exec_cmd(
+                'jnisolve signWithGuard "pay=999"; '
+                'bundle pack disk/anti_unidbg_bundle.tar'
+            )
+            assert "41504558" in apex_out.lower()
+            assert "NXAPEX-REAL-9C576F0BFE295662" in apex_out
+            assert "anti_unidbg_bundle.tar" in apex_out
+            log_ai(
+                "AI-SOLVED",
+                C_GREEN,
+                'jnisolve inverted BV32 guard -> auth_factor = 0x41504558 ("APEX") & unlocked true signature "NXAPEX-REAL-9C576F0BFE295662"!',
+            )
+            report_sections.append(
+                "## Case 05 — v10.0 APEX Anti-Unidbg 4D & Honeypot Guard Solver (`samples/arm64_anti_unidbg_demo.so`)\n"
+                "- **Anti-Unidbg Defenses Neutralized**: Handled 12 raw inline ARM64 `SVC #0` syscalls (`openat`, `read`, `getpid`, `mprotect`) against 3-way coherent synthetic `ProcFS` (`com.nexus.apex` == `/proc/self/cmdline` == `/proc/self/maps` `04000000-`, `TracerPid: 0`), `MRS CNTVCT_EL0` (`+16 ticks`), `TPIDR_EL0` stack canary, and runtime ARM64 SMC (`IC IVAU`/`DC CVAU`).\n"
+                "- **Honeypot Detection & BV32 Guard Inversion**: Caught baseline `jnirun` decoy `\"HONEYPOT-FAKE-0000DEAD\"`, inverted `((w3 ^ 0x13572468) * 0x045d9f3b) == 0x8b803610 (mod 2^32)` -> `0x41504558 (\"APEX\")`, and unlocked `\"NXAPEX-REAL-9C576F0BFE295662\"`.\n"
+                "- **Deliverable Package**: `anti_unidbg_bundle.tar`.\n"
+            )
+
         bridge.shutdown()
 
         # ----------------------------------------------------------------------
@@ -654,7 +703,7 @@ def run_showcase(selected_case: str) -> int:
         report_path.write_text("\n".join(report_sections), encoding="utf-8")
         dt = time.monotonic() - t0
         print(
-            f"\n{C_GREEN}{C_BOLD}[SUCCESS] AI Autonomous 4-Case HYPERION Showcase completed in {dt:.2f}s! "
+            f"\n{C_GREEN}{C_BOLD}[SUCCESS] AI Autonomous 5-Case APEX Showcase completed in {dt:.2f}s! "
             f"Deliverables ready in: {DEMO_OUT}{C_RESET}\n"
         )
         return 0
@@ -663,8 +712,8 @@ def run_showcase(selected_case: str) -> int:
 
 
 def main() -> int:
-    p = argparse.ArgumentParser(description="NEXUS-RE OS v9.0 HYPERION AI-Driven Autonomous RE Agent & Demo Runner")
-    p.add_argument("--case", choices=["all", "sofix", "jni", "dll", "hyperion"], default="all")
+    p = argparse.ArgumentParser(description="NEXUS-RE OS v10.0 APEX AI-Driven Autonomous RE Agent & Demo Runner")
+    p.add_argument("--case", choices=["all", "sofix", "jni", "dll", "hyperion", "antiunidbg"], default="all")
     p.add_argument("--dump-tools", action="store_true", help="Print MCP / LLM Function-Calling JSON Tool Schema")
     args = p.parse_args()
 
