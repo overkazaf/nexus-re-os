@@ -125,15 +125,15 @@
       <circle cx="54" cy="56" r="5.5" fill="#059669" opacity="0.28" class="pulse-ring"/>
       <circle cx="54" cy="56" r="3.5" fill="#059669"/>
     </g>
-<text x="68" y="61" class="mono" font-size="11.2" font-weight="700" letter-spacing="0.3" fill="#059669">ANTI-FRIDA RING-0 · ANTI-UNIDBG 4D · SOFIXER · ANGR · C99 ARTIFACT FORGE · v10.1</text>
+<text x="68" y="61" class="mono" font-size="11.2" font-weight="700" letter-spacing="0.3" fill="#059669">ANTI-FRIDA RING-0 · ANTI-UNIDBG 4D · SOFIXER · ANGR · C99 CODE EXPORT · v10.1</text>
 <text x="46" y="114" class="sans" font-size="40" font-weight="800" letter-spacing="-0.8" fill="#0F172A">NEXUS-RE OS</text>
 
     <g>
       <rect x="334" y="84" width="142" height="30" rx="15" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
       <text x="405.0" y="103.5" text-anchor="middle" class="mono" font-size="12.5" font-weight="700" fill="#2563EB">v10.1 APEX</text>
     </g>
-<text x="46" y="156" class="sans" font-size="17.2" font-weight="600" fill="#334155">反 Frida 零字节隐身 · 反 Unidbg 蜜罐求逆 · .so/DLL 脱壳 · C99 锻造裸机 OS</text>
-<text x="46" y="188" class="sans" font-size="13" fill="#64748B">突破 CRC32/RDTSC/SMC 与内联 SVC#0/蜜罐假签名 · 一键输出无 JVM 原生 C99 SDK 与微镜像</text>
+<text x="46" y="156" class="sans" font-size="17.2" font-weight="600" fill="#334155">硬件断点零字节插桩 · ARM64 系统调用模拟 · ELF 重建与 C99 导出微内核</text>
+<text x="46" y="188" class="sans" font-size="13" fill="#64748B">处理 CRC32/RDTSC/SMC 与内联 SVC#0/伪造分支 · 导出独立 C99 源码、Python 脚本与裁剪微镜像</text>
 
     <g>
       <rect x="46" y="214" width="186" height="30" rx="15" fill="#F0F9FF" stroke="#BAE6FD" stroke-width="1"/>
@@ -152,7 +152,7 @@
 
     <g>
       <rect x="46" y="254" width="186" height="30" rx="15" fill="#F0FDFA" stroke="#99F6E4" stroke-width="1"/>
-      <text x="139.0" y="273.5" text-anchor="middle" class="sans" font-size="12.5" font-weight="600" fill="#0D9488">无 JVM 锻造: C99/Py/微镜像</text>
+      <text x="139.0" y="273.5" text-anchor="middle" class="sans" font-size="12.5" font-weight="600" fill="#0D9488">独立导出: C99/Py/微镜像</text>
     </g>
 
     <g>
@@ -176,7 +176,7 @@
 <g class="float-slow" filter="url(#card-shadow)">
   <rect x="668" y="44" width="564" height="82" rx="14" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.5"/>
   <rect x="668" y="44" width="8" height="82" rx="4" fill="#2563EB"/>
-  <text x="692" y="72" class="sans" font-size="15" font-weight="700" fill="#0F172A">1280×800 工作台 · 12 项 MCP 自动驾驶 · 产物锻造总线</text>
+  <text x="692" y="72" class="sans" font-size="15" font-weight="700" fill="#0F172A">1280x800 图形工作台 · 双串口 MCP 接口 · C99 产物导出</text>
   <text x="692" y="96" class="mono" font-size="11.5" fill="#475569">jnisolve · frida · vclock · smc · sofix · angr · bundle pack</text>
 
     <g>
@@ -187,16 +187,16 @@
 <g class="float-mid" filter="url(#card-shadow)">
   <rect x="668" y="176" width="272" height="90" rx="14" fill="#FFFFFF" stroke="#A7F3D0" stroke-width="1.5"/>
   <rect x="668" y="176" width="8" height="90" rx="4" fill="#059669"/>
-  <text x="690" y="204" class="sans" font-size="14.5" font-weight="700" fill="#0F172A">反 Unidbg 4D &amp; 蜜罐求逆</text>
+  <text x="690" y="204" class="sans" font-size="14.5" font-weight="700" fill="#0F172A">ARM64 内联 SVC 与门控求逆</text>
   <text x="690" y="226" class="mono" font-size="11.5" fill="#059669">Raw SVC#0 · ProcFS · jnisolve</text>
-  <text x="690" y="246" class="sans" font-size="12" fill="#64748B">236 槽 JNIEnv + 破除假签名欺骗分支</text>
+  <text x="690" y="246" class="sans" font-size="12" fill="#64748B">236 槽 JNIEnv + 伪造签名分支检测</text>
 </g>
 <g class="float-mid" filter="url(#card-shadow)">
   <rect x="960" y="176" width="272" height="90" rx="14" fill="#FFFFFF" stroke="#FECDD3" stroke-width="1.5"/>
   <rect x="960" y="176" width="8" height="90" rx="4" fill="#E11D48"/>
-  <text x="982" y="204" class="sans" font-size="14.5" font-weight="700" fill="#0F172A">反 Frida Ring-0 &amp; C99 锻造</text>
+  <text x="982" y="204" class="sans" font-size="14.5" font-weight="700" fill="#0F172A">Ring-0 硬件断点与 C99 导出</text>
   <text x="982" y="226" class="mono" font-size="11.5" fill="#E11D48">DR0-DR3 · CR4.TSD · W⊕X SMC</text>
-  <text x="982" y="246" class="sans" font-size="12" fill="#64748B">.text 0 修改过 CRC + 无 JVM C99 SDK</text>
+  <text x="982" y="246" class="sans" font-size="12" fill="#64748B">代码段 0 字节写入 + 标准 C99 源码</text>
 </g>
 <g class="float-fast" filter="url(#card-shadow)">
   <rect x="668" y="308" width="564" height="76" rx="14" fill="#FFFFFF" stroke="#FDE68A" stroke-width="1.5"/>

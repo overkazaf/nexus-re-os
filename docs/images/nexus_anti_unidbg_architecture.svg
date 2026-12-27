@@ -91,7 +91,7 @@
     <circle cx="44" cy="40" r="5.5" fill="#2563EB" opacity="0.28" class="pulse-ring"/>
     <circle cx="44" cy="40" r="3.5" fill="#2563EB"/>
 
-    <text x="60" y="45" class="sans" font-size="18.5" font-weight="800" fill="#0F172A">NEXUS-RE OS v10.0 APEX // 当 Frida 与 Unidbg 双双失效时的四维破局架构</text>
+    <text x="60" y="45" class="sans" font-size="18.5" font-weight="800" fill="#0F172A">NEXUS-RE OS // ARM64 内联系统调用、动态一致 ProcFS 与伪造分支求逆架构</text>
     <text x="60" y="70" class="sans" font-size="11.6" fill="#64748B">原生内联 SVC #0 与三方一致合成 ProcFS  ·  ARM64 CNTVCT_EL0 虚拟时钟与 SMC 脱壳  ·  jnisolve 蜜罐假签名识破与位向量求逆</text>
 
     <rect x="892" y="24" width="132" height="24" rx="12" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
@@ -117,7 +117,7 @@
   <g filter="url(#card-shadow)">
     <rect x="20" y="102" width="278" height="410" rx="16" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.5"/>
     <rect x="20" y="102" width="278" height="50" rx="16" fill="url(#blue-soft)"/>
-    <text x="34" y="122" class="sans" font-size="11.2" font-weight="800" fill="#1D4ED8">突破 Unidbg 死穴 ①：</text>
+    <text x="34" y="122" class="sans" font-size="11.2" font-weight="800" fill="#1D4ED8">模块 01 · 系统调用层</text>
     <rect x="216" y="109" width="70" height="18" rx="9" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1"/>
     <text x="251" y="122" text-anchor="middle" class="mono" font-size="9.2" font-weight="700" fill="#2563EB">RAW SVC#0</text>
     <text x="34" y="142" class="sans" font-size="12" font-weight="800" fill="#0F172A">内联 SVC #0 + 动态一致 ProcFS</text>
@@ -164,7 +164,7 @@
   <g filter="url(#card-shadow)">
     <rect x="314" y="102" width="278" height="410" rx="16" fill="#FFFFFF" stroke="#DDD6FE" stroke-width="1.5"/>
     <rect x="314" y="102" width="278" height="50" rx="16" fill="url(#purple-soft)"/>
-    <text x="328" y="122" class="sans" font-size="11.2" font-weight="800" fill="#6D28D9">突破 Unidbg 死穴 ②：</text>
+    <text x="328" y="122" class="sans" font-size="11.2" font-weight="800" fill="#6D28D9">模块 02 · 寄存器与代码层</text>
     <rect x="510" y="109" width="70" height="18" rx="9" fill="#FFFFFF" stroke="#DDD6FE" stroke-width="1"/>
     <text x="545" y="122" text-anchor="middle" class="mono" font-size="9.2" font-weight="700" fill="#7C3AED">ARM64 EL0</text>
     <text x="328" y="142" class="sans" font-size="11.8" font-weight="800" fill="#0F172A">CNTVCT_EL0 虚拟计时 + TLS/SMC</text>
@@ -211,7 +211,7 @@
   <g filter="url(#card-shadow)">
     <rect x="608" y="102" width="278" height="410" rx="16" fill="#FFFFFF" stroke="#FECDD3" stroke-width="1.5"/>
     <rect x="608" y="102" width="278" height="50" rx="16" fill="url(#amber-rose-soft)"/>
-    <text x="622" y="122" class="sans" font-size="11.2" font-weight="800" fill="#BE123C">突破 Unidbg 死穴 ③：</text>
+    <text x="622" y="122" class="sans" font-size="11.2" font-weight="800" fill="#BE123C">模块 03 · 算术约束层</text>
     <rect x="802" y="109" width="72" height="18" rx="9" fill="#FFFFFF" stroke="#FECDD3" stroke-width="1"/>
     <text x="838" y="122" text-anchor="middle" class="mono" font-size="9.2" font-weight="700" fill="#E11D48">ANTI-TRAP</text>
     <text x="622" y="142" class="sans" font-size="12" font-weight="800" fill="#0F172A">jnisolve 蜜罐假分支识破</text>
@@ -258,7 +258,7 @@
   <g filter="url(#card-shadow)">
     <rect x="902" y="102" width="278" height="410" rx="16" fill="#FFFFFF" stroke="#A7F3D0" stroke-width="1.5"/>
     <rect x="902" y="102" width="278" height="50" rx="16" fill="url(#emerald-soft)"/>
-    <text x="916" y="122" class="sans" font-size="11.2" font-weight="800" fill="#047857">突破 Unidbg 死穴 ④：</text>
+    <text x="916" y="122" class="sans" font-size="11.2" font-weight="800" fill="#047857">模块 04 · 产物导出层</text>
     <rect x="1096" y="109" width="72" height="18" rx="9" fill="#FFFFFF" stroke="#A7F3D0" stroke-width="1"/>
     <text x="1132" y="122" text-anchor="middle" class="mono" font-size="9.2" font-weight="700" fill="#059669">SDK FORGE</text>
     <text x="916" y="142" class="sans" font-size="12" font-weight="800" fill="#0F172A">跨架构 .so/.dll 统一产物锻造</text>
@@ -318,12 +318,12 @@
     <text x="380" y="574" class="sans" font-size="10.3" fill="#475569">走标准 libc、无内联 SVC / CNTVCT 测时 / 蜜罐假分支</text>
 
     <rect x="708" y="541" width="458" height="42" rx="9" fill="#ECFDF5" stroke="#6EE7B7" stroke-width="1.1"/>
-    <text x="720" y="557" class="sans" font-size="11.2" font-weight="800" fill="#047857">何时必须上 NEXUS-RE OS（重度对抗破局 + 工程化交付）</text>
+    <text x="720" y="557" class="sans" font-size="11.2" font-weight="800" fill="#047857">何时必须上 NEXUS-RE OS（重度对抗受限场景与 C99 导出）</text>
     <text x="720" y="574" class="sans" font-size="10.3" font-weight="700" fill="#065F46">内联 SVC+ProcFS · CNTVCT/RDTSC · 多波 SMC · 蜜罐求逆 · C99 交付</text>
 
     <!-- Bottom Decision Formula Bar -->
     <rect x="34" y="591" width="106" height="24" rx="7" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
-    <text x="87" y="607" text-anchor="middle" class="sans" font-size="10.8" font-weight="800" fill="#1D4ED8">实战选型口诀</text>
+    <text x="87" y="607" text-anchor="middle" class="sans" font-size="10.8" font-weight="800" fill="#1D4ED8">选型边界参考</text>
     <text x="150" y="607" class="sans" font-size="11" font-weight="700" fill="#0F172A">在线点 App UI 用 Frida  ·  轻量无对抗 JNI 用 Unidbg  ·  遇到 CRC自检 / RDTSC&amp;CNTVCT测时 / 内联SVC / SMC多波壳 / 蜜罐分支 / 需直接产出 C99 SDK 用 NEXUS-RE OS</text>
   </g>
 

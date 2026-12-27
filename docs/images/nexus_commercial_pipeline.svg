@@ -202,7 +202,7 @@
       <text x="207.0" y="636.14" text-anchor="middle" class="mono" font-size="11.5" font-weight="600" fill="#047857">SAT -&gt; &quot;NX6Z-SMT&quot; [RING-3 VERIFIED]</text>
     </g>
 <rect x="46" y="672" width="600" height="142" rx="12" fill="#F8FAFC" stroke="#E2E8F0"/>
-<text x="64" y="697" class="sans" font-size="13.5" font-weight="700" fill="#0F172A">路径 B：覆盖率制导灰盒快照 Fuzzer 实时进化链 (77 次执行秒破 42.9 亿组合)</text>
+<text x="64" y="697" class="sans" font-size="13.5" font-weight="700" fill="#0F172A">路径 B：覆盖率制导灰盒快照 Fuzzer 实时进化链 (77 次快照迭代覆盖四层状态分支)</text>
 <text x="64" y="720" class="sans" font-size="12" fill="#64748B">每当候选变异点亮新基本块（Lighthouse 位图新增命中），自动晋升为新一代父种子：</text>
 <rect x="64" y="738" width="98" height="58" rx="10" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="2" class="stage-1"/>
 <text x="113" y="762" text-anchor="middle" class="mono" font-size="13" font-weight="700" fill="#64748B">&quot;AAAA&quot;</text>
