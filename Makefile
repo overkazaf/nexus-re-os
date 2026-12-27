@@ -68,6 +68,7 @@ KERNEL_CPP_SRCS := \
     re_core/so_rebuilder.cpp \
     re_core/exec_trace.cpp \
     re_core/angr_engine.cpp \
+    re_core/artifact_bundler.cpp \
     re_core/disasm_x86_64.cpp \
     re_core/cfg_xref.cpp \
     re_core/scanner_patcher.cpp \
@@ -96,17 +97,19 @@ WIN64_EXES  := $(patsubst targets/win64/%.c,$(INITRD)/samples/%.exe,$(WIN64_SRCS
 CROSS_ARM64_ELF := $(if $(wildcard targets/cross/arm64_iot_vault.s),$(INITRD)/samples/arm64_iot_vault.elf,)
 CROSS_RV64_ELF  := $(if $(wildcard targets/cross/riscv64_boot_auth.s),$(INITRD)/samples/riscv64_boot_auth.elf,)
 
-# v8.0 ENTERPRISE & ZERO-MOCK Synthetic Commercial / Corrupted-SO / ARM64-JNI Targets
+# v8.1 ENTERPRISE & ZERO-MOCK Synthetic Commercial / Corrupted-SO / ARM64-JNI / Win64-DLL Targets
 ENT_COMMERCIAL_ELF := $(INITRD)/samples/commercial_stripped_app.elf
 ENT_CORRUPTED_SO   := $(INITRD)/samples/corrupted_packed_demo.so
 ENT_ARM64_JNI_SO   := $(INITRD)/samples/arm64_jni_sign_demo.so
+ENT_WIN64_DLL      := $(INITRD)/samples/win64_crypto_sdk.dll
 
 KERNEL_ELF  := $(BUILD)/nexus-kernel.elf
 INITRD_TAR  := $(BUILD)/initrd.tar
 ISO_IMG     := $(BUILD)/nexus-re.iso
+MINI_ISO    := $(BUILD)/nexus-mini.iso
 PERSIST_IMG := $(BUILD)/persist.img
 
-.PHONY: all dirs plugins targets initrd disk iso run run-headless test clean plugin
+.PHONY: all dirs plugins targets initrd disk iso mini-iso artifacts demo run run-headless test clean plugin
 
 all: iso disk
 
@@ -190,11 +193,20 @@ $(ENT_ARM64_JNI_SO): targets/cross/arm64_jni_sign_demo.s | dirs
 	aarch64-linux-gnu-ld -shared -nostdlib -z max-page-size=0x1000 -soname libnexus_sign_a64.so \
 		--unresolved-symbols=ignore-all $(BUILD)/arm64_jni_sign_demo.o -o $@
 
+# v8.1 Target 4: Windows x64 PE32+ Commercial Shared Library (.dll)
+$(ENT_WIN64_DLL): targets/enterprise/win64_crypto_sdk.c | dirs
+	$(WIN64_CC) -shared -O1 -mno-sse -fno-stack-protector -nostdlib \
+		-Wl,--entry,DllMain -Wl,--image-base,0x180000000 \
+		$< -lkernel32 -o $@
+
 targets: $(TARGET_ELFS) $(CPP_TARGET_ELF) $(WIN64_EXES) $(CROSS_ARM64_ELF) $(CROSS_RV64_ELF) \
-         $(ENT_COMMERCIAL_ELF) $(ENT_CORRUPTED_SO) $(ENT_ARM64_JNI_SO)
+         $(ENT_COMMERCIAL_ELF) $(ENT_CORRUPTED_SO) $(ENT_ARM64_JNI_SO) $(ENT_WIN64_DLL)
 
 $(INITRD_TAR): plugins targets | dirs
-	@printf "NEXUS-RE OS v8.0 ENTERPRISE // Commercial Bare-Metal 4-Core SMP & Zero-Mock JNI Reverse Engineering OS\n" > $(INITRD)/docs/README.txt
+	@printf "NEXUS-RE OS v8.1 ENTERPRISE // Commercial Bare-Metal 4-Core SMP, Zero-Mock JNI & Artifact Forge OS\n" > $(INITRD)/docs/README.txt
+	@printf "open samples/corrupted_packed_demo.so\nsofix status\nsofix dump disk/repaired_vault.so\npdc compute_vault_token\ntrace func compute_vault_token 0x1337c0de\nangr solve compute_vault_token --ret 0x1df8cfc551541af9\nbundle pack disk/vault_bundle.tar compute_vault_token\n" > $(INITRD)/docs/demo_sofix.nx
+	@printf "open samples/arm64_jni_sign_demo.so\nexports\nmodgraph\njnitrace signRequest \"order_id=9527&amt=100\"\nbundle pack disk/jni_sign_bundle.tar\n" > $(INITRD)/docs/demo_unidbg_jni.nx
+	@printf "open samples/win64_crypto_sdk.dll\nexports\nwstrings\nmodgraph\ndeobf\npdc ComputeLicenseMac\ntrace func ComputeLicenseMac 0xcafebabe\nbundle pack disk/win64_dll_bundle.tar ComputeLicenseMac\n" > $(INITRD)/docs/demo_win64_dll.nx
 	tar --format=ustar -cf $(INITRD_TAR) -C $(INITRD) plugins samples docs
 
 disk: | dirs
@@ -216,6 +228,15 @@ run-headless: iso disk
 	qemu-system-x86_64 -smp 4 -cdrom $(ISO_IMG) -drive file=$(PERSIST_IMG),format=raw,if=ide,index=0 \
 		-m 512M -display none -serial stdio \
 		-serial unix:/tmp/nexus_com2.sock,server,nowait -no-reboot
+
+artifacts:
+	python3 targets/tools/nxartifact.py pull $(PERSIST_IMG) -o $(BUILD)/exported_artifacts
+
+mini-iso: $(KERNEL_ELF) plugins grub/grub.cfg
+	python3 targets/tools/nxartifact.py mini-iso --from-nxfs $(PERSIST_IMG) -o $(MINI_ISO)
+
+demo: iso disk
+	python3 targets/tools/ai_re_agent.py
 
 test: iso disk
 	python3 tests/run_regression.py

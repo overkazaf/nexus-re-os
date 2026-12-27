@@ -4371,6 +4371,90 @@ void print_unidbg_code_and_mem_trace(JniSandboxCtx *ctx) {
     }
 }
 
+const char *short_jni_class(const char *cls) {
+    if (!cls || cls[0] == '\0') return "JniClass";
+    const char *sl = str_last_char(cls, '/');
+    return (sl && sl[1] != '\0') ? (sl + 1) : cls;
+}
+
+const char *short_uc_key(const char *key) {
+    if (!key || key[0] == '\0') return "env";
+    if (str_starts_with(key, "prop:")) {
+        return key + 5;
+    }
+    if (str_starts_with(key, "jni:")) {
+        const char *rest = key + 4;
+        const char *sl   = str_last_char(rest, '/');
+        return (sl && sl[1] != '\0') ? (sl + 1) : rest;
+    }
+    return key;
+}
+
+void annotate_jni_contracts(JniSandboxCtx *ctx, uint64_t target_vaddr, bool has_str_result) {
+    if (!ctx || !g_api || !g_api->add_comment) return;
+    const uint64_t tbase = g_api->target_base ? g_api->target_base() : ctx->img_base;
+    if (tbase == 0ULL) return;
+
+    constexpr size_t kMaxCmtCap = 76U; // strictly < 76 chars (+ NUL terminator)
+    bool annotated_target = false;
+
+    for (uint32_t i = 0; i < ctx->reg_native_count; ++i) {
+        const RegisteredNative &rn = ctx->reg_natives[i];
+        uint64_t fn_va = rn.fn_vaddr;
+        if (fn_va >= ctx->img_base && fn_va < ctx->img_vend) {
+            fn_va = tbase + (fn_va - ctx->img_base);
+        }
+        if (rn.fn_vaddr == target_vaddr) {
+            annotated_target = true;
+        }
+        ctx->scratch_a[0] = '\0';
+        str_append(ctx->scratch_a, kMaxCmtCap, "JNI_REG:");
+        str_append(ctx->scratch_a, kMaxCmtCap, short_jni_class(rn.class_name));
+        str_append(ctx->scratch_a, kMaxCmtCap, ".");
+        str_append(ctx->scratch_a, kMaxCmtCap, rn.method_name);
+        str_append(ctx->scratch_a, kMaxCmtCap, rn.sig);
+        g_api->add_comment(fn_va, ctx->scratch_a);
+    }
+
+    if (!annotated_target && target_vaddr != 0ULL && ctx->target_name[0] != '\0') {
+        uint64_t fn_va = target_vaddr;
+        if (fn_va >= ctx->img_base && fn_va < ctx->img_vend) {
+            fn_va = tbase + (fn_va - ctx->img_base);
+        }
+        ctx->scratch_a[0] = '\0';
+        str_append(ctx->scratch_a, kMaxCmtCap, "JNI_REG:");
+        str_append(ctx->scratch_a, kMaxCmtCap, short_jni_class(ctx->target_cls));
+        str_append(ctx->scratch_a, kMaxCmtCap, ".");
+        str_append(ctx->scratch_a, kMaxCmtCap, ctx->target_name);
+        str_append(ctx->scratch_a, kMaxCmtCap, ctx->target_sig);
+        g_api->add_comment(fn_va, ctx->scratch_a);
+    }
+
+    uint32_t uc_idx = 0U;
+    for (uint32_t i = 0; i < ctx->solution_count; ++i) {
+        const EnvSolution &sol = ctx->solutions[i];
+        if (!sol.used || !sol.solved) continue;
+        ctx->scratch_a[0] = '\0';
+        str_append(ctx->scratch_a, kMaxCmtCap, "UC_SMT:");
+        str_append(ctx->scratch_a, kMaxCmtCap, short_uc_key(sol.key));
+        str_append(ctx->scratch_a, kMaxCmtCap, "=");
+        if (sol.is_int) {
+            str_append_i64(ctx->scratch_a, kMaxCmtCap, sol.int_val);
+        } else {
+            str_append(ctx->scratch_a, kMaxCmtCap, sol.str_val);
+        }
+        g_api->add_comment(tbase + 0x10ULL + (uint64_t)uc_idx, ctx->scratch_a);
+        uc_idx++;
+    }
+
+    if (has_str_result && ctx->out_utf[0] != '\0') {
+        ctx->scratch_a[0] = '\0';
+        str_append(ctx->scratch_a, kMaxCmtCap, "JNI_OUT:");
+        str_append(ctx->scratch_a, kMaxCmtCap, ctx->out_utf);
+        g_api->add_comment(tbase, ctx->scratch_a);
+    }
+}
+
 int run_unidbg_jni_sandbox(const char *req_method, const char *req_payload, bool verbose) {
     if (!g_api || !g_api->has_target()) {
         if (g_api) {
@@ -4671,6 +4755,8 @@ int run_unidbg_jni_sandbox(const char *req_method, const char *req_payload, bool
             (unsigned long long)jni_ret, (long long)jni_ret, (unsigned)ctx->total_steps);
         g_api->ui_notify("unidbg_jni: Zero-Mock JNI execution completed");
     }
+
+    annotate_jni_contracts(ctx, target_vaddr, (ret_h != nullptr && ret_h->kind == HANDLE_STRING));
 
     free_sandbox_ctx(ctx);
     return 0;

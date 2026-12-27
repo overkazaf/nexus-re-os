@@ -1,0 +1,261 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1360 720" width="1360" height="720">
+
+  <defs>
+    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FAFBFD"/>
+      <stop offset="55%" stop-color="#F4F7FB"/>
+      <stop offset="100%" stop-color="#EEF3F9"/>
+    </linearGradient>
+    <linearGradient id="header-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#F8FAFC"/>
+    </linearGradient>
+    <linearGradient id="blue-soft" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#EFF6FF"/>
+      <stop offset="100%" stop-color="#DBEAFE" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="emerald-soft" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ECFDF5"/>
+      <stop offset="100%" stop-color="#D1FAE5" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="amber-soft" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFBEB"/>
+      <stop offset="100%" stop-color="#FEF3C7" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="rose-soft" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFF1F2"/>
+      <stop offset="100%" stop-color="#FFE4E6" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="teal-soft" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F0FDFA"/>
+      <stop offset="100%" stop-color="#CCFBF1" stop-opacity="0.45"/>
+    </linearGradient>
+    <filter id="card-shadow" x="-6%" y="-6%" width="112%" height="116%">
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#0F172A" flood-opacity="0.055"/>
+      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#0F172A" flood-opacity="0.035"/>
+    </filter>
+    <filter id="chip-shadow" x="-6%" y="-8%" width="112%" height="120%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.04"/>
+    </filter>
+    <filter id="glow-dot" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="2.2" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#2563EB"/>
+    </marker>
+    <marker id="arrow-emerald" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#059669"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#D97706"/>
+    </marker>
+    <marker id="arrow-rose" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#E11D48"/>
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#0D9488"/>
+    </marker>
+  </defs>
+  <style>
+    .sans { font-family: Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif; }
+    .mono { font-family: 'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, 'Liberation Mono', monospace; }
+    .flow-line {
+      stroke-dasharray: 6 6;
+      animation: dashFlow 1.4s linear infinite;
+    }
+    .flow-line-rev {
+      stroke-dasharray: 6 6;
+      animation: dashFlowRev 1.6s linear infinite;
+    }
+    .pulse-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: pulseScale 2.4s ease-out infinite;
+    }
+    .float-slow {
+      animation: floatY 4.6s ease-in-out infinite;
+    }
+    .float-mid {
+      animation: floatY 4.6s ease-in-out 0.9s infinite;
+    }
+    .float-fast {
+      animation: floatY 4.6s ease-in-out 1.8s infinite;
+    }
+    .scan-bar {
+      animation: sweepX 5.5s ease-in-out infinite;
+    }
+    .stage-1 { animation: stageGlow 6s ease-in-out 0s infinite; }
+    .stage-2 { animation: stageGlow 6s ease-in-out 1.5s infinite; }
+    .stage-3 { animation: stageGlow 6s ease-in-out 3.0s infinite; }
+    .stage-4 { animation: stageGlow 6s ease-in-out 4.5s infinite; }
+    @keyframes dashFlow {
+      to { stroke-dashoffset: -24; }
+    }
+    @keyframes dashFlowRev {
+      to { stroke-dashoffset: 24; }
+    }
+    @keyframes pulseScale {
+      0%   { transform: scale(0.85); opacity: 0.85; }
+      70%  { transform: scale(2.1); opacity: 0; }
+      100% { transform: scale(2.1); opacity: 0; }
+    }
+    @keyframes floatY {
+      0%, 100% { transform: translateY(0px); }
+      50%      { transform: translateY(-4px); }
+    }
+    @keyframes sweepX {
+      0%, 100% { transform: translateX(0px); opacity: 0.35; }
+      50%      { transform: translateX(1060px); opacity: 0.75; }
+    }
+    @keyframes stageGlow {
+      0%, 30%, 100% { stroke-opacity: 0.25; }
+      15%           { stroke-opacity: 1; }
+    }
+  </style>
+
+<rect x="2" y="2" width="1356" height="716" rx="22" fill="url(#bg-grad)" stroke="#DCE4F0" stroke-width="1.5"/>
+<g filter="url(#card-shadow)">
+  <rect x="28" y="22" width="1304" height="74" rx="16" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2"/>
+
+    <g>
+      <circle cx="54" cy="48" r="5.5" fill="#2563EB" opacity="0.28" class="pulse-ring"/>
+      <circle cx="54" cy="48" r="3.5" fill="#2563EB"/>
+    </g>
+  <text x="70" y="54" class="sans" font-size="22" font-weight="800" fill="#0F172A">AI 驱动全自动 DLL / .so 逆向编排 &amp; 工程级产物锻造流水线 (Artifact Forge)</text>
+  <text x="70" y="78" class="sans" font-size="13" fill="#64748B">双串口智能体闭环 (COM1 工具总线 + COM2 免重启热注入动态合成插件) → 一键输出可 dlopen 库、C99/Python 脚本与最小可引导微镜像</text>
+
+    <g>
+      <rect x="1004" y="36" width="152" height="26" rx="13" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
+      <text x="1080.0" y="53.14" text-anchor="middle" class="mono" font-size="11.5" font-weight="600" fill="#2563EB">AI + MCP TOOL BUS</text>
+    </g>
+
+    <g>
+      <rect x="1166" y="36" width="144" height="26" rx="13" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1"/>
+      <text x="1238.0" y="53.14" text-anchor="middle" class="mono" font-size="11.5" font-weight="600" fill="#059669">ARTIFACT FORGE</text>
+    </g>
+</g>
+<path id="ai-c1" d="M 424 235 L 474 235" fill="none" stroke="#2563EB" stroke-width="2.5" class="flow-line" marker-end="url(#arrow-blue)"/>
+<path id="ai-c2" d="M 424 410 L 474 410" fill="none" stroke="#059669" stroke-width="2.5" class="flow-line" marker-end="url(#arrow-emerald)"/>
+<path id="ai-c3" d="M 424 585 L 474 585" fill="none" stroke="#D97706" stroke-width="2.5" class="flow-line" marker-end="url(#arrow-amber)"/>
+<path id="ai-o1" d="M 886 235 L 936 235" fill="none" stroke="#059669" stroke-width="2.5" class="flow-line" marker-end="url(#arrow-emerald)"/>
+<path id="ai-o2" d="M 886 410 L 936 410" fill="none" stroke="#0D9488" stroke-width="2.5" class="flow-line" marker-end="url(#arrow-teal)"/>
+<path id="ai-o3" d="M 886 585 L 936 585" fill="none" stroke="#2563EB" stroke-width="2.5" class="flow-line" marker-end="url(#arrow-blue)"/>
+<g filter="url(#card-shadow)">
+  <rect x="28" y="118" width="396" height="574" rx="16" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.5"/>
+  <rect x="28" y="118" width="396" height="38" rx="16" fill="url(#blue-soft)"/>
+  <text x="46" y="142" class="sans" font-size="14.5" font-weight="800" fill="#1D4ED8">01 · AI 智能体调度 &amp; 三大自动化演示案例</text>
+</g>
+<g filter="url(#card-shadow)">
+  <rect x="476" y="118" width="410" height="574" rx="16" fill="#FFFFFF" stroke="#A7F3D0" stroke-width="1.5"/>
+  <rect x="476" y="118" width="410" height="38" rx="16" fill="url(#emerald-soft)"/>
+  <text x="494" y="142" class="sans" font-size="14.5" font-weight="800" fill="#047857">02 · RE-OS 内核引擎自治执行 &amp; 热插件合成</text>
+</g>
+<g filter="url(#card-shadow)">
+  <rect x="938" y="118" width="394" height="574" rx="16" fill="#FFFFFF" stroke="#FDE68A" stroke-width="1.5"/>
+  <rect x="938" y="118" width="394" height="38" rx="16" fill="url(#amber-soft)"/>
+  <text x="956" y="142" class="sans" font-size="14.5" font-weight="800" fill="#B45309">03 · 三类可落地工程产物 (宿主机实机验真)</text>
+</g>
+<rect x="44" y="172" width="364" height="152" rx="12" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
+<rect x="44" y="172" width="6" height="152" rx="3" fill="#E11D48"/>
+<text x="62" y="198" class="sans" font-size="13.5" font-weight="800" fill="#0F172A">CASE 01 · 损坏/加壳 Linux .so</text>
+<rect x="62" y="208" width="328" height="24" rx="6" fill="#FFF1F2"/>
+<text x="70" y="224" class="mono" font-size="11" font-weight="700" fill="#E11D48">corrupted_packed_demo.so</text>
+<text x="62" y="258" class="sans" font-size="12" fill="#334155">• e_shoff=0xDEAD... 节表全毁 + 代码节加密</text>
+<text x="62" y="288" class="sans" font-size="12" fill="#334155">• AI 自动识别畸形头并调度 SoFixer 脱壳重建</text>
+<rect x="44" y="346" width="364" height="152" rx="12" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
+<rect x="44" y="346" width="6" height="152" rx="3" fill="#059669"/>
+<text x="62" y="372" class="sans" font-size="13.5" font-weight="800" fill="#0F172A">CASE 02 · Android ARM64 JNI .so</text>
+<rect x="62" y="382" width="328" height="24" rx="6" fill="#ECFDF5"/>
+<text x="70" y="398" class="mono" font-size="11" font-weight="700" fill="#059669">arm64_jni_sign_demo.so</text>
+<text x="62" y="432" class="sans" font-size="12" fill="#334155">• JNI_OnLoad 动态注册隐藏签名函数</text>
+<text x="62" y="462" class="sans" font-size="12" fill="#334155">• AI 调度 Zero-Mock 沙箱自动过 3 重环境风控</text>
+<rect x="44" y="520" width="364" height="152" rx="12" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
+<rect x="44" y="520" width="6" height="152" rx="3" fill="#2563EB"/>
+<text x="62" y="546" class="sans" font-size="13.5" font-weight="800" fill="#0F172A">CASE 03 · Windows x64 商业 .dll</text>
+<rect x="62" y="556" width="328" height="24" rx="6" fill="#EFF6FF"/>
+<text x="70" y="572" class="mono" font-size="11" font-weight="700" fill="#2563EB">win64_crypto_sdk.dll (PE32+)</text>
+<text x="62" y="606" class="sans" font-size="12" fill="#334155">• 0x180000000 重定位 + 导出表 + UTF-16LE</text>
+<text x="62" y="636" class="sans" font-size="12" fill="#334155">• AI 自动追踪 MS-x64 RCX 调用并反解硬件码</text>
+<rect x="492" y="172" width="378" height="152" rx="12" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
+<rect x="492" y="172" width="6" height="152" rx="3" fill="#2563EB"/>
+<text x="510" y="198" class="sans" font-size="13.5" font-weight="800" fill="#0F172A">COM2 免重启 AI 动态合成 C++20 插件</text>
+<rect x="510" y="208" width="342" height="24" rx="6" fill="#EFF6FF"/>
+<text x="518" y="224" class="mono" font-size="11" font-weight="700" fill="#2563EB">g++ -&gt; NEXP Frame -&gt; Ring-0 Arena</text>
+<text x="510" y="258" class="sans" font-size="12" fill="#334155">• AI 根据伪 C 特征现场生成 C++20 插件源码</text>
+<text x="510" y="288" class="sans" font-size="12" fill="#334155">• 毫秒级热打入运行中内核注册新命令 aitag</text>
+<rect x="492" y="346" width="378" height="152" rx="12" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
+<rect x="492" y="346" width="6" height="152" rx="3" fill="#059669"/>
+<text x="510" y="372" class="sans" font-size="13.5" font-weight="800" fill="#0F172A">SoFixer + Zero-Mock + Trace + angr</text>
+<rect x="510" y="382" width="342" height="24" rx="6" fill="#ECFDF5"/>
+<text x="518" y="398" class="mono" font-size="11" font-weight="700" fill="#059669">脱壳 -&gt; 追踪 -&gt; Claripy 64位求逆</text>
+<text x="510" y="432" class="sans" font-size="12" fill="#334155">• 零 Hook 跑完构造器重建标准 Elf64_Shdr</text>
+<text x="510" y="462" class="sans" font-size="12" fill="#334155">• trace 捕获真值 -&gt; angr 牛顿模逆秒解种子</text>
+<rect x="492" y="520" width="378" height="152" rx="12" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
+<rect x="492" y="520" width="6" height="152" rx="3" fill="#0D9488"/>
+<text x="510" y="546" class="sans" font-size="13.5" font-weight="800" fill="#0F172A">内核级产物锻造器 (artifact_bundler)</text>
+<rect x="510" y="556" width="342" height="24" rx="6" fill="#F0FDFA"/>
+<text x="518" y="572" class="mono" font-size="11" font-weight="700" fill="#0D9488">bundle pack disk/*_bundle.tar</text>
+<text x="510" y="606" class="sans" font-size="12" fill="#334155">• 自动将 Hex-Lift 伪 C 翻译为可编译 C99/Py</text>
+<text x="510" y="636" class="sans" font-size="12" fill="#334155">• 封装标准 POSIX ustar 归档落盘 ATA NXFS</text>
+<rect x="954" y="172" width="362" height="152" rx="12" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
+<rect x="954" y="172" width="6" height="152" rx="3" fill="#059669"/>
+<text x="972" y="198" class="sans" font-size="13.5" font-weight="800" fill="#0F172A">产物 A · 还原的可执行脚本 (.py / .nx)</text>
+<rect x="972" y="208" width="326" height="24" rx="6" fill="#ECFDF5"/>
+<text x="980" y="224" class="mono" font-size="11" font-weight="700" fill="#059669">scripts/*_repro.py [python3 PASS]</text>
+<text x="972" y="258" class="sans" font-size="12" fill="#334155">• 纯 Python3 64位算法还原 + angr/JNI 契约</text>
+<text x="972" y="288" class="sans" font-size="12" fill="#334155">• 自动调用 ctypes.CDLL 与原库交叉比对验真</text>
+<rect x="954" y="346" width="362" height="152" rx="12" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
+<rect x="954" y="346" width="6" height="152" rx="3" fill="#0284C7"/>
+<text x="972" y="372" class="sans" font-size="13.5" font-weight="800" fill="#0F172A">产物 B · 修复库与 C SDK (.so/.dll/.h/.c)</text>
+<rect x="972" y="382" width="326" height="24" rx="6" fill="#F0F9FF"/>
+<text x="980" y="398" class="mono" font-size="11" font-weight="700" fill="#0284C7">lib/*.so + include/*_sdk.h [dlopen OK]</text>
+<text x="972" y="432" class="sans" font-size="12" fill="#334155">• 修复后 .so 可直接被宿主 Linux dlopen 调用</text>
+<text x="972" y="462" class="sans" font-size="12" fill="#334155">• 还原的 C99 源码经宿主 gcc 重编译输出一致</text>
+<rect x="954" y="520" width="362" height="152" rx="12" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
+<rect x="954" y="520" width="6" height="152" rx="3" fill="#D97706"/>
+<text x="972" y="546" class="sans" font-size="13.5" font-weight="800" fill="#0F172A">产物 C · 最小复现镜像包 (.tar / Mini-ISO)</text>
+<rect x="972" y="556" width="326" height="24" rx="6" fill="#FFFBEB"/>
+<text x="980" y="572" class="mono" font-size="11" font-weight="700" fill="#D97706">*_bundle.tar + nexus-mini.iso (~5.5MB)</text>
+<text x="972" y="606" class="sans" font-size="12" fill="#334155">• 标准 ustar 独立工程包 (含 Makefile 一键跑)</text>
+<text x="972" y="636" class="sans" font-size="12" fill="#334155">• nxartifact mini-iso 生成单样本可启动微系统</text>
+
+    <circle r="4.2" fill="#2563EB" filter="url(#glow-dot)">
+      <animateMotion dur="1.4s" begin="0s" repeatCount="indefinite">
+        <mpath href="#ai-c1"/>
+      </animateMotion>
+    </circle>
+
+    <circle r="4.2" fill="#059669" filter="url(#glow-dot)">
+      <animateMotion dur="1.4s" begin="0.4s" repeatCount="indefinite">
+        <mpath href="#ai-c2"/>
+      </animateMotion>
+    </circle>
+
+    <circle r="4.2" fill="#D97706" filter="url(#glow-dot)">
+      <animateMotion dur="1.4s" begin="0.8s" repeatCount="indefinite">
+        <mpath href="#ai-c3"/>
+      </animateMotion>
+    </circle>
+
+    <circle r="4.2" fill="#059669" filter="url(#glow-dot)">
+      <animateMotion dur="1.4s" begin="0.2s" repeatCount="indefinite">
+        <mpath href="#ai-o1"/>
+      </animateMotion>
+    </circle>
+
+    <circle r="4.2" fill="#0D9488" filter="url(#glow-dot)">
+      <animateMotion dur="1.4s" begin="0.6s" repeatCount="indefinite">
+        <mpath href="#ai-o2"/>
+      </animateMotion>
+    </circle>
+
+    <circle r="4.2" fill="#2563EB" filter="url(#glow-dot)">
+      <animateMotion dur="1.4s" begin="1.0s" repeatCount="indefinite">
+        <mpath href="#ai-o3"/>
+      </animateMotion>
+    </circle>
+</svg>

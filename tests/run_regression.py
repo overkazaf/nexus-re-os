@@ -256,7 +256,7 @@ def main() -> int:
     print(
         f"\n{C_CYAN}{C_BOLD}"
         "==============================================================================\n"
-        "  NEXUS-RE OS v8.0 ENTERPRISE // AUTOMATED 30-CHECK 2-BOOT QEMU SUITE (-smp 4)\n"
+        "  NEXUS-RE OS v8.1 ENTERPRISE // AUTOMATED 32-CHECK QEMU + ARTIFACT SUITE\n"
         "=============================================================================="
         f"{C_RESET}"
     )
@@ -975,19 +975,52 @@ def main() -> int:
             check_26_angr_claripy_smt,
         )
 
+        # 27. v8.1 In-OS Deliverable Artifact Forge (`bundle pack`: Python/C Scripts, Clean .so+SDK & POSIX .tar)
+        def check_27_artifact_forge_bundle() -> str:
+            out1 = vm1.run_cmd(
+                "open disk/repaired_vault.so; "
+                "angr solve compute_vault_token --ret 0x1df8cfc551541af9; "
+                "bundle pack disk/vault_bundle.tar compute_vault_token",
+                timeout=40.0,
+            )
+            if "vault_bundle.tar" not in out1 or ".py" not in out1 or ".h" not in out1:
+                raise AssertionError(
+                    f"Expected 'bundle pack disk/vault_bundle.tar' to package .so + .h + .c + .py into POSIX .tar:\n{out1}"
+                )
+
+            out2 = vm1.run_cmd(
+                'open samples/arm64_jni_sign_demo.so; '
+                'jnirun signRequest "order_id=9527&amt=100"; '
+                'bundle pack disk/jni_sign_bundle.tar',
+                timeout=45.0,
+            )
+            if "jni_sign_bundle.tar" not in out2:
+                raise AssertionError(
+                    f"Expected 'bundle pack disk/jni_sign_bundle.tar' to succeed on ARM64 JNI target:\n{out2}"
+                )
+            return "Synthesized vault_bundle.tar & jni_sign_bundle.tar (Python3 + C99 + SDK .h + clean .so) on NXFS"
+
+        run_check(
+            results,
+            27,
+            "In-OS Artifact Forge (Python/C Scripts, Clean .so+SDK & POSIX .tar)",
+            check_27_artifact_forge_bundle,
+        )
+
         # Cleanly power off QEMU Cold Boot #1 to prove ATA NXFS persistence across power loss
         print(f"\n{C_MAGENTA}{C_BOLD}[POWEROFF #1]{C_RESET} Halting QEMU Cold Boot #1 cleanly...")
         vm1.shutdown()
 
         # =====================================================================
-        # COLD BOOT #2: Checks 27 .. 30
+        # COLD BOOT #2: Checks 28 .. 31
         # =====================================================================
         print(f"{C_MAGENTA}{C_BOLD}[COLD BOOT #2]{C_RESET} Cold-booting QEMU #2 with persisted ATA disk...")
         vm2.start(boot_timeout=35.0)
 
-        # 27. Cold Reboot #2 Persistence of Repaired .so, Execution Trace Log & angr Model
-        def check_27_cold_reboot_v8_artifacts() -> str:
+        # 28. Cold Reboot #2 Persistence of Repaired .so, Trace Log, angr Model & .tar Bundles
+        def check_28_cold_reboot_v8_artifacts() -> str:
             out = vm2.run_cmd(
+                "disk ls; "
                 "open disk/repaired_vault.so; "
                 "sofix status; "
                 "pdc compute_vault_token; "
@@ -997,8 +1030,13 @@ def main() -> int:
             )
             if "File not found" in out:
                 raise AssertionError(
-                    f"Persisted v8.0 file missing on ATA NXFS volume after Cold Reboot #2:\n{out}"
+                    f"Persisted v8.1 file missing on ATA NXFS volume after Cold Reboot #2:\n{out}"
                 )
+            for tok in ("vault_bundle.tar", "jni_sign_bundle.tar"):
+                if tok not in out:
+                    raise AssertionError(
+                        f"Persisted POSIX .tar bundle '{tok}' missing from NXFS after Cold Reboot #2:\n{out}"
+                    )
             low = out.lower()
             if "4e58534f46495838" not in low and "100000001b3" not in low:
                 raise AssertionError(
@@ -1008,17 +1046,17 @@ def main() -> int:
                 raise AssertionError(
                     f"Persisted exec_trace.log / angr_model.json missing solved witness 0x1337c0de:\n{out}"
                 )
-            return "Cold reboot verified disk/repaired_vault.so + exec_trace.log + angr_model.json on ATA NXFS"
+            return "Cold reboot verified repaired_vault.so + vault_bundle.tar + jni_sign_bundle.tar + trace + angr JSON"
 
         run_check(
             results,
-            27,
-            "Cold Reboot #2 Repaired .so + Trace Log + angr Model Persistence",
-            check_27_cold_reboot_v8_artifacts,
+            28,
+            "Cold Reboot #2 Repaired .so + .tar Bundles + Trace/angr Persistence",
+            check_28_cold_reboot_v8_artifacts,
         )
 
-        # 28. Cold Reboot #2 Persistence Verification (.sarif + .md + .nxproj)
-        def check_28_cold_reboot_persistence() -> str:
+        # 29. Cold Reboot #2 Persistence Verification (.sarif + .md + .nxproj)
+        def check_29_cold_reboot_persistence() -> str:
             sarif_out = vm2.run_cmd("disk cat cwe_audit.sarif", timeout=25.0)
             if (
                 "File not found" in sarif_out
@@ -1060,13 +1098,13 @@ def main() -> int:
 
         run_check(
             results,
-            28,
+            29,
             "Cold Reboot #2 .sarif + .md + .nxproj Persistence Verification",
-            check_28_cold_reboot_persistence,
+            check_29_cold_reboot_persistence,
         )
 
-        # 29. Structural & Instruction-Level Binary Diffing (`bindiff`)
-        def check_29_bindiff_live() -> str:
+        # 30. Structural & Instruction-Level Binary Diffing (`bindiff`)
+        def check_30_bindiff_live() -> str:
             diff_out = vm2.run_cmd("bindiff samples/crackme_01_xor LIVE", timeout=25.0)
             if not re.search(r"MODIFIED[^\n]*\bmain\b", diff_out):
                 raise AssertionError(
@@ -1080,13 +1118,13 @@ def main() -> int:
 
         run_check(
             results,
-            29,
+            30,
             "Structural & Instruction-Level Binary Diffing (bindiff LIVE)",
-            check_29_bindiff_live,
+            check_30_bindiff_live,
         )
 
-        # 30. Live Host GNU gdb Remote RSP Attach
-        def check_30_live_gdb_rsp() -> str:
+        # 31. Live Host GNU gdb Remote RSP Attach
+        def check_31_live_gdb_rsp() -> str:
             vm2.enter_gdbstub_and_wait_banner(timeout=15.0)
 
             deadline = time.monotonic() + 5.0
@@ -1131,13 +1169,149 @@ def main() -> int:
 
         run_check(
             results,
-            30,
+            31,
             "Live Host GNU gdb Remote RSP Attach (COM2)",
-            check_30_live_gdb_rsp,
+            check_31_live_gdb_rsp,
         )
 
         print(f"\n{C_MAGENTA}{C_BOLD}[POWEROFF #2]{C_RESET} Halting QEMU Cold Boot #2 cleanly...")
         vm2.shutdown()
+
+        # =====================================================================
+        # HOST DELIVERABLES & MINIMAL MICRO-ISO BOOT: Check 32
+        # =====================================================================
+        def check_32_host_deliverables_and_mini_iso() -> str:
+            import ctypes
+
+            export_dir = REPO_ROOT / "build" / "exported_artifacts"
+            if export_dir.exists():
+                shutil.rmtree(export_dir)
+            nxtool = REPO_ROOT / "targets" / "tools" / "nxartifact.py"
+
+            # 1) Pull all deliverables & auto-unpack *_bundle.tar from persist.img
+            pull_proc = subprocess.run(
+                [sys.executable, str(nxtool), "pull", str(PERSIST_IMG), "-o", str(export_dir)],
+                capture_output=True,
+                text=True,
+                timeout=20.0,
+            )
+            if pull_proc.returncode != 0:
+                raise AssertionError(
+                    f"nxartifact.py pull failed:\n{pull_proc.stdout}\n{pull_proc.stderr}"
+                )
+
+            # Locate unpacked vault bundle & jni_sign bundle directories
+            bundles_root = export_dir / "bundles"
+            vault_py_list = list(bundles_root.glob("*vault*/scripts/*.py"))
+            vault_c_list  = list(bundles_root.glob("*vault*/src/*.c"))
+            vault_h_list  = list(bundles_root.glob("*vault*/include/*.h"))
+            jni_py_list   = list(bundles_root.glob("*jni*/scripts/*.py"))
+            if not (vault_py_list and vault_c_list and vault_h_list and jni_py_list):
+                raise AssertionError(
+                    f"Missing unpacked bundle scripts/C/headers under {bundles_root}:\n{pull_proc.stdout}"
+                )
+
+            # 2) Execute reconstructed Python3 harness (also exercises native dlopen on repaired .so!)
+            py_vault = subprocess.run(
+                [sys.executable, str(vault_py_list[0])],
+                capture_output=True,
+                text=True,
+                timeout=15.0,
+            )
+            if py_vault.returncode != 0 or "1df8cfc551541af9" not in py_vault.stdout.lower():
+                raise AssertionError(
+                    f"Exported reconstructed Python3 script '{vault_py_list[0]}' failed:\n"
+                    f"{py_vault.stdout}\n{py_vault.stderr}"
+                )
+
+            # 3) Compile reconstructed C99 source with host gcc -O2 -shared -fPIC & dlopen-verify!
+            rebuilt_so = export_dir / "host_recompiled_from_lifted_c.so"
+            gcc_proc = subprocess.run(
+                [
+                    "gcc", "-O2", "-shared", "-fPIC", "-Wall",
+                    f"-I{vault_h_list[0].parent}",
+                    str(vault_c_list[0]),
+                    "-o", str(rebuilt_so),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=15.0,
+            )
+            if gcc_proc.returncode != 0:
+                raise AssertionError(
+                    f"Host gcc failed to compile reconstructed C99 '{vault_c_list[0]}':\n"
+                    f"{gcc_proc.stdout}\n{gcc_proc.stderr}"
+                )
+            clib = ctypes.CDLL(str(rebuilt_so))
+            clib.compute_vault_token.argtypes = [ctypes.c_uint64]
+            clib.compute_vault_token.restype  = ctypes.c_uint64
+            c_val = clib.compute_vault_token(0x1337C0DE)
+            if c_val != 0x1DF8CFC551541AF9:
+                raise AssertionError(
+                    f"Recompiled C99 compute_vault_token(0x1337c0de) returned 0x{c_val:x}, expected 0x1df8cfc551541af9"
+                )
+
+            # 4) Execute ARM64 Zero-Mock JNI reconstructed Python3 repro bundle verifier
+            py_jni = subprocess.run(
+                [sys.executable, str(jni_py_list[0])],
+                capture_output=True,
+                text=True,
+                timeout=15.0,
+            )
+            if py_jni.returncode != 0 or "nxsign-a64-5eab6f17592c0e6c" not in py_jni.stdout.lower():
+                raise AssertionError(
+                    f"Exported ARM64 JNI Python3 repro script '{jni_py_list[0]}' failed:\n"
+                    f"{py_jni.stdout}\n{py_jni.stderr}"
+                )
+
+            # 5) Build Minimal Single-Target Bootable QEMU Micro-ISO (`nexus-mini.iso`) & Boot It!
+            mini_iso = REPO_ROOT / "build" / "nexus-mini.iso"
+            mini_disk = REPO_ROOT / "build" / "persist_mini_test.img"
+            create_fresh_persist_disk(mini_disk, size_mib=4)
+            iso_proc = subprocess.run(
+                [
+                    sys.executable, str(nxtool), "mini-iso",
+                    "--from-nxfs", str(PERSIST_IMG),
+                    "--include", "repaired_vault.so",
+                    "-o", str(mini_iso),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=25.0,
+            )
+            if iso_proc.returncode != 0 or not mini_iso.is_file():
+                raise AssertionError(
+                    f"nxartifact.py mini-iso failed:\n{iso_proc.stdout}\n{iso_proc.stderr}"
+                )
+
+            vm_mini = QemuNexusSession(mini_iso, mini_disk, Path("/tmp/nexus_mini_com2.sock"), smp_cores=2, verbose=verbose)
+            try:
+                vm_mini.start(boot_timeout=30.0)
+                mini_out = vm_mini.run_cmd(
+                    "open samples/repaired_vault.so; pdc compute_vault_token",
+                    timeout=25.0,
+                )
+                if "4e58534f46495838" not in mini_out.lower():
+                    raise AssertionError(
+                        f"Booted nexus-mini.iso failed to decompile embedded repaired_vault.so:\n{mini_out}"
+                    )
+            finally:
+                vm_mini.shutdown()
+                if mini_disk.exists():
+                    mini_disk.unlink()
+
+            mini_kb = mini_iso.stat().st_size // 1024
+            return (
+                f"Host dlopen(.so) + Python3 + gcc-recompiled C99 == 0x1df8cfc551541af9 & "
+                f"booted Minimal Micro-ISO ({mini_kb} KiB)"
+            )
+
+        run_check(
+            results,
+            32,
+            "Host Artifact Extraction (dlopen/Python3/gcc C99) & Minimal Micro-ISO Boot",
+            check_32_host_deliverables_and_mini_iso,
+        )
 
     finally:
         vm1.shutdown()
@@ -1145,7 +1319,7 @@ def main() -> int:
 
     total_dt = time.monotonic() - suite_t0
     passed_n = sum(1 for r in results if r.passed)
-    total_n  = 30
+    total_n  = 32
 
     print(
         f"\n{C_CYAN}{C_BOLD}"
@@ -1154,7 +1328,7 @@ def main() -> int:
     )
     if len(results) == total_n and passed_n == total_n:
         print(
-            f"  {C_GREEN}{C_BOLD}ALL {passed_n}/{total_n} NEXUS-RE v8.0 ENTERPRISE REGRESSION CHECKS PASSED!{C_RESET} "
+            f"  {C_GREEN}{C_BOLD}ALL {passed_n}/{total_n} NEXUS-RE v8.1 ENTERPRISE REGRESSION CHECKS PASSED!{C_RESET} "
             f"{C_DIM}(total {total_dt:.2f}s){C_RESET}"
         )
         print(

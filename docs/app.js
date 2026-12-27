@@ -56,6 +56,32 @@ const HUD_SLIDES = [
 ];
 
 const ENTERPRISE_SIMS = {
+  aiforge: {
+    cmd: 'host$ make demo   # AI Agent drives Case 1 (Packed .so) + Case 2 (ARM64 JNI .so) + Case 3 (Win64 .dll) -> Host Deliverables',
+    metrics: [
+      {
+        title: '1. AI 双串口闭环 & 免重启热插件合成',
+        badge: 'COM1 MCP Tools + COM2 Live .rpl',
+        detail: 'AI 自动观察伪 C 常量特征，现场编写并编译 C++20 插件 ai_const_tagger.rpl，经 COM2 免重启热打入内核执行新命令 aitag！'
+      },
+      {
+        title: '2. 还原脚本 + 可 dlopen 修复库与 C SDK',
+        badge: 'scripts/*.py + src/*.c + lib/*.so/.dll',
+        detail: 'bundle pack 自动将伪 C 提升为 gcc -O2 可编译 C99 与 Python3 验证脚本，修复后的 .so 可直接被宿主机 glibc dlopen() 调用！'
+      },
+      {
+        title: '3. 标准 ustar 归档包 & 单样本最小微镜像',
+        badge: '*_bundle.tar + nexus-mini.iso (~5.5MB)',
+        detail: 'nxartifact.py 一键从持久盘拉回全部三大案例产物包并实机验真，同时生成剥离冗余样本的单靶机可引导微镜像 nexus-mini.iso。'
+      }
+    ],
+    output: `[AI-OBSERVE ] Case 01: Detected wiped e_shoff=0xDEAD0000DEAD0000 -> tool: reos_sofix_unpack_rebuild('disk/repaired_vault.so')
+[AI-HOTLOAD ] Synthesized C++20 'ai_const_tagger.rpl' -> COM2 hot-linked (0 reboots!) -> 'aitag' tagged 3 64-bit ARX/FNV constants!
+[AI-SOLVED  ] Case 01 (.so): f(0x1337c0de)==0x1df8cfc551541af9 | Case 02 (ARM64 JNI): "NXSIGN-A64-5EAB6F17592C0E6C" | Case 03 (Win64 .dll): RCX=0xcafebabe
+[BUNDLE-TAR ] Exported vault_bundle.tar, jni_sign_bundle.tar & win64_dll_bundle.tar (Makefile + lib/ + include/ + src/ + scripts/)
+[HOST-VERIFY] python3 vault_repro.py [dlopen PASS]  |  gcc -O2 -shared vault_reconstructed.c -> dlopen() == 0x1df8cfc551541af9 [PASS]
+[MINI-ISO   ] Built standalone bootable Micro-Appliance: build/demo_deliverables/nexus-mini.iso (1-sec boot ready!)`
+  },
   sofix: {
     cmd: 'nexus> open samples/corrupted_packed_demo.so  ;  sofix dump disk/repaired_vault.so  ;  pdc compute_vault_token',
     metrics: [
@@ -394,7 +420,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('.sim-tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => renderEnterpriseSim(btn.dataset.sim));
   });
-  renderEnterpriseSim('sofix');
+  renderEnterpriseSim('aiforge');
 
   /* 3. Interactive 3-Tier Onboarding Workshop */
   let currentTier = 'beginner';

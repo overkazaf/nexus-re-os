@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NEXUS-RE OS v8.0 ENTERPRISE — 商业级大样本索引、损坏 .so 脱壳修复与免补环境裸机逆向操作系统</title>
-  <meta name="description" content="纯 C/C++20 与多架构汇编从零构建的 64 位 4 核裸机逆向工程专用操作系统。原生集成 SoFixer 损坏 .so 内存脱壳与 PT_DYNAMIC 节表重建、类 Unidbg 免补环境 ARM64 JNI 沙箱、千级无符号函数 .eh_frame 恢复、65K O(1) 哈希索引、NXIR SSA 伪 C 反编译、SMT 求解与灰盒 Fuzzer。" />
+  <title>NEXUS-RE OS v8.1 ENTERPRISE — AI 驱动 DLL/.so 全自动逆向、免补环境 JNI 与工程产物锻造裸机操作系统</title>
+  <meta name="description" content="纯 C/C++20 与四架构汇编从零构建的 64 位 4 核裸机逆向操作系统。支持 AI 双串口自动驾驶与免重启热插件合成、SoFixer 损坏 .so 脱壳重建、类 Unidbg 免补环境 ARM64 JNI + Trace、angr Claripy 约束求解，并一键输出可 dlopen 修复库、还原 C99/Python 脚本与最小可引导微镜像。" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet" />
@@ -15,10 +15,10 @@
     <div class="container nav-inner">
       <a href="#top" class="brand-mark" id="brand-home-link">
         <span>NEXUS-RE OS</span>
-        <span class="brand-code">v8.0 ENTERPRISE</span>
+        <span class="brand-code">v8.1 ENTERPRISE</span>
       </a>
       <nav class="nav-links" aria-label="主导航">
-        <a href="#enterprise-lab" id="nav-enterprise">SoFixer &amp; 免补环境沙箱</a>
+        <a href="#enterprise-lab" id="nav-enterprise">AI 演示 &amp; 产物锻造</a>
         <a href="#architecture" id="nav-architecture">动态矢量架构图</a>
         <a href="#onboarding" id="nav-onboarding">三阶快速入门</a>
         <a href="#comparison" id="nav-comparison">竞品对比</a>
@@ -26,7 +26,7 @@
       </nav>
       <div class="nav-actions">
         <a class="btn btn-secondary btn-sm" id="nav-github-btn" href="https://github.com/overkazaf/nexus-re-os" target="_blank" rel="noopener">GitHub 源码</a>
-        <a class="btn btn-primary btn-sm" id="nav-download-iso-btn" href="https://github.com/overkazaf/nexus-re-os/releases/tag/v8.0.0" target="_blank" rel="noopener">下载 v8.0.0 ISO</a>
+        <a class="btn btn-primary btn-sm" id="nav-download-iso-btn" href="https://github.com/overkazaf/nexus-re-os/releases/tag/v8.1.0" target="_blank" rel="noopener">下载 v8.1.0 ISO</a>
       </div>
     </div>
   </header>
@@ -35,18 +35,18 @@
     <!-- HERO SECTION -->
     <section class="hero-section">
       <div class="container">
-        <p class="hero-eyebrow">ENTERPRISE 4-CORE SMP · SOFIXER · UNIDBG ZERO-MOCK · TRACE + ANGR CLARIPY SMT</p>
-        <h1 class="hero-title">集成损坏 .so 脱壳修复、免补环境 JNI、全链路 Trace 与 angr 约束求解的裸机逆向 OS</h1>
+        <p class="hero-eyebrow">AI AUTONOMOUS RE · SOFIXER · ZERO-MOCK JNI · TRACE + ANGR SMT · ARTIFACT FORGE</p>
+        <h1 class="hero-title">AI 驱动 DLL / .so 全自动逆向与工程级产物锻造（还原脚本 · 修复库 · 最小微镜像）的裸机 OS</h1>
         <p class="hero-lead">
-          告别繁琐的虚拟机、Python/Z3 依赖地狱与手工补环境代码。<strong>NEXUS-RE OS v8.0 ENTERPRISE</strong> 使用纯 C/C++20 与四架构汇编从零编写，在 QEMU 中 <strong>1 秒冷启动</strong>——原生内置内核级 <strong>SoFixer</strong>（零 Hook 跑完 <code>.init_array</code> 重建 ELF64 节表）、<strong>类 Unidbg 免补环境 ARM64 JNI 沙箱 + <code>traceCode/traceMem</code> 全指令/内存追踪</strong>、<strong>多架构 <code>angr</code> 路径探索 (<code>SimManager.explore</code>) 与 <code>Claripy</code> 64 位双射/SMT 约束求解器</strong>，以及 <strong>128MB 大堆 65,536 O(1) 哈希索引与 .eh_frame 千函数无符号恢复</strong>。
+          不止于分析，更直接交付可运行工程产物。<strong>NEXUS-RE OS v8.1 ENTERPRISE</strong> 使用纯 C/C++20 与四架构汇编从零构建，支持 <strong>AI 双串口自动驾驶（COM1 工具总线 + COM2 免重启现场合成 C++20 热插件）</strong>，一键完成损坏 <code>.so</code> 脱壳重建 (<strong>SoFixer</strong>)、<strong>免补环境 ARM64 JNI + Trace</strong>、<strong><code>angr</code> + <code>Claripy</code> 64 位约束求逆</strong>，并直接导出 <strong>可 <code>dlopen</code> 修复库与 SDK 头文件、可 <code>gcc</code> 编译的还原 C99 / Python3 脚本，以及 ~5.5MB 单样本最小可引导微镜像 (<code>nexus-mini.iso</code>)</strong>。
         </p>
 
         <div class="hero-cta-row">
-          <a class="btn btn-primary" id="hero-release-btn" href="https://github.com/overkazaf/nexus-re-os/releases/tag/v8.0.0" target="_blank" rel="noopener">
-            下载 v8.0.0 预编译可启动 ISO
+          <a class="btn btn-primary" id="hero-release-btn" href="https://github.com/overkazaf/nexus-re-os/releases/tag/v8.1.0" target="_blank" rel="noopener">
+            下载 v8.1.0 预编译可启动 ISO
           </a>
           <a class="btn btn-secondary" id="hero-enterprise-btn" href="#enterprise-lab">
-            交互体验四大 v8.0 核心引擎
+            交互体验 AI 自动驾驶与产物锻造
           </a>
           <a class="btn btn-secondary" id="hero-compare-btn" href="#comparison">
             对比 IDA / Ghidra / Unidbg / angr
@@ -65,8 +65,12 @@
 
         <div class="metrics-strip">
           <div class="metric-item">
+            <div class="metric-val">AI + Forge</div>
+            <div class="metric-lbl">双串口自动驾驶 + 一键输出脚本/修复库/微镜像</div>
+          </div>
+          <div class="metric-item">
             <div class="metric-val">SoFixer</div>
-            <div class="metric-lbl">零 Hook 内存脱壳 + PT_DYNAMIC 全自动重建节表</div>
+            <div class="metric-lbl">零 Hook 内存脱壳 + 修复后 .so 宿主 dlopen 直调</div>
           </div>
           <div class="metric-item">
             <div class="metric-val">Zero-Mock</div>
@@ -74,15 +78,11 @@
           </div>
           <div class="metric-item">
             <div class="metric-val">angr + SMT</div>
-            <div class="metric-lbl">多架构 SimManager 路径探索 + Claripy 64位约束求解</div>
+            <div class="metric-lbl">跨 .so/.dll SimManager 路径 + Claripy 64位求逆</div>
           </div>
           <div class="metric-item">
-            <div class="metric-val">65K O(1)</div>
-            <div class="metric-lbl">128MB 企业索引堆 + .eh_frame 千函数无符号恢复</div>
-          </div>
-          <div class="metric-item">
-            <div class="metric-val">30 / 30</div>
-            <div class="metric-lbl">双冷重启 4 核 SMP 全自动 QEMU 回归验证通过</div>
+            <div class="metric-val">32 / 32</div>
+            <div class="metric-lbl">QEMU + 宿主 gcc/dlopen/微镜像全自动验证通过</div>
           </div>
         </div>
 
@@ -100,22 +100,27 @@
       </div>
     </section>
 
-    <!-- NEW v8.0 INTERACTIVE ENTERPRISE & ZERO-MOCK LAB SECTION -->
+    <!-- NEW v8.1 INTERACTIVE AI & ARTIFACT FORGE + 4-ENGINE LAB SECTION -->
     <section class="section" id="enterprise-lab">
       <div class="container">
         <div class="section-header">
-          <div class="section-kicker">v8.0 ENTERPRISE · 4-ENGINE INTERACTIVE SANDBOX</div>
-          <h2 class="section-title">交互式技术沙盘：SoFixer 脱壳修复、免补环境 JNI + Trace、angr 约束求解与千函数扩容</h2>
+          <div class="section-kicker">v8.1 ENTERPRISE · AI AUTONOMOUS DEMO &amp; DELIVERABLE ARTIFACT FORGE</div>
+          <h2 class="section-title">交互式技术沙盘：AI 自动驾驶 DLL/.so 逆向、产物锻造包与四大核心引擎</h2>
           <p class="section-desc">
-            点击下方四大核心引擎卡片，实时检视 NEXUS-RE OS 如何在同一裸机微内核内闭环打通“脱壳修复 → 免补环境执行与指令/内存 Trace → angr 符号约束反解 → 千级无符号函数极速索引”。
+            点击下方五大引擎卡片，实时检视 AI 智能体如何通过双串口驱动 NEXUS-RE OS 完成三大案例（损坏加壳 .so、Android ARM64 JNI .so、Windows x64 .dll）的全自动逆向并输出可直接运行/编译的脚本、库与最小微镜像。
           </p>
         </div>
 
         <div class="sim-tabs" role="tablist">
-          <button type="button" class="sim-tab-btn active" id="sim-btn-sofix" data-sim="sofix">
+          <button type="button" class="sim-tab-btn active" id="sim-btn-aiforge" data-sim="aiforge" style="grid-column: 1 / -1;">
+            <span class="sim-tab-tag">FEATURED · AI AUTONOMOUS RE-OS AGENT &amp; ARTIFACT FORGE (`make demo` / `bundle pack`)</span>
+            <div class="sim-tab-title">AI 驱动三大 DLL / .so 自动化演示案例 &amp; 三类工程产物输出（还原脚本 / 可 dlopen 修复库+SDK / 最小微镜像包）</div>
+            <div class="sim-tab-sub">COM1 MCP 工具总线 + COM2 免重启现场合成热加载 C++20 插件 → 宿主机实机验证 dlopen(.so) + gcc 重编译 C99 + Python3 脚本 + nexus-mini.iso</div>
+          </button>
+          <button type="button" class="sim-tab-btn" id="sim-btn-sofix" data-sim="sofix">
             <span class="sim-tab-tag">ENGINE 01 · RING-0 SOFIXER</span>
             <div class="sim-tab-title">损坏 / 加壳 .so 零 Hook 内存脱壳与节表重建</div>
-            <div class="sim-tab-sub">e_shoff=0xDEAD... 畸形样本一键修复直通 F6 反编译</div>
+            <div class="sim-tab-sub">e_shoff=0xDEAD... 畸形样本一键修复直通 F6 与宿主 dlopen</div>
           </button>
           <button type="button" class="sim-tab-btn" id="sim-btn-zeromock" data-sim="zeromock">
             <span class="sim-tab-tag">ENGINE 02 · UNIDBG ZERO-MOCK + TRACE</span>
@@ -125,7 +130,7 @@
           <button type="button" class="sim-tab-btn" id="sim-btn-angr" data-sim="angr">
             <span class="sim-tab-tag">ENGINE 03 · ANGR SIMMANAGER &amp; CLARIPY SMT</span>
             <div class="sim-tab-title">跨架构 angr 符号路径探索与 Claripy 64位约束求解</div>
-            <div class="sim-tab-sub">explore(--find/--avoid) + 64位 FNV/XORShift 解析求逆</div>
+            <div class="sim-tab-sub">跨 Linux .so / Win64 .dll / ARM64 路径探索与 64位求逆</div>
           </button>
           <button type="button" class="sim-tab-btn" id="sim-btn-scale" data-sim="scale">
             <span class="sim-tab-tag">ENGINE 04 · COMMERCIAL SCALE</span>
@@ -138,7 +143,7 @@
           <div class="sim-metric-list" id="sim-metric-list"></div>
           <div class="terminal-window">
             <div class="terminal-bar">
-              <span>NEXUS-RE v8.0 Enterprise Kernel Trace</span>
+              <span>NEXUS-RE v8.1 Enterprise &amp; AI Forge Trace</span>
               <span id="sim-term-cmd" style="color: var(--accent-blue);"></span>
             </div>
             <pre class="terminal-body" id="sim-term-output"></pre>
@@ -152,11 +157,21 @@
       <div class="container">
         <div class="section-header">
           <div class="section-kicker">60FPS ANIMATED VECTOR ARCHITECTURE BLUEPRINTS</div>
-          <h2 class="section-title">淡色主题动态矢量架构图：全栈六层微内核与商业分析流水线</h2>
-          <p class="section-desc">全套图表采用纯矢量 CSS + SMIL 60fps 实时动画渲染（点击任意架构图可全屏无损放大查看每一个数据流包与内存段映射）。</p>
+          <h2 class="section-title">淡色主题动态矢量架构图：AI 产物锻造流水线与全栈六层微内核</h2>
+          <p class="section-desc">全套 8 幅图表采用纯矢量 CSS + SMIL 60fps 实时动画渲染（点击任意架构图可全屏无损放大查看每一个数据流包与内存段映射）。</p>
         </div>
 
         <div class="blueprint-grid">
+          <article class="blueprint-card full-span">
+            <div class="blueprint-img-wrap">
+              <img class="zoomable-img" src="images/nexus_ai_artifact_pipeline.svg" alt="AI 驱动全自动 DLL / .so 逆向编排与三类工程产物锻造流水线动态图" />
+            </div>
+            <div class="blueprint-meta">
+              <h3>AI 驱动三大 DLL / .so 自动化逆向案例与三类工程级产物锻造流水线 (Artifact Forge)</h3>
+              <p>展示 AI Agent 如何通过 COM1 MCP 工具调用与 COM2 免重启现场合成 C++20 .rpl 插件，全自动打通损坏 .so、ARM64 JNI .so 与 Win64 商业 .dll 的分析，并导出独立 Python/C99 还原脚本、可 dlopen 修复库+SDK 头文件与单样本最小可引导微镜像 (nexus-mini.iso)。</p>
+            </div>
+          </article>
+
           <article class="blueprint-card full-span">
             <div class="blueprint-img-wrap">
               <img class="zoomable-img" src="images/nexus_sofix_unidbg_pipeline.svg" alt="SoFixer 损坏 .so 内存脱壳重建与类 Unidbg 免补环境 JNI 沙箱双流水线动态图" />

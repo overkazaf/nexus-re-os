@@ -23,6 +23,7 @@
 #include "so_rebuilder.h"
 #include "exec_trace.h"
 #include "angr_engine.h"
+#include "artifact_bundler.h"
 #include "cross_arch.h"
 #include "tarfs.h"
 #include "memory.h"
@@ -575,7 +576,8 @@ int cmd_help(int argc, char **argv) {
     kprintf("  clear                        Clear terminal & HUD console buffer\n");
     kprintf("  poweroff | quit | exit       Clean ACPI shutdown of QEMU VM\n");
 
-    kprintf_color(COLOR_NEON_GREEN, ANSI_GREEN, "[v8.0 ENTERPRISE: SoFixer, Zero-Mock JNI, Multi-Arch Trace, angr SMT & 65K Scale]\n");
+    kprintf_color(COLOR_NEON_GREEN, ANSI_GREEN, "[v8.1 ENTERPRISE: Artifact Forge, SoFixer, Zero-Mock JNI, Trace, angr & 65K Scale]\n");
+    kprintf("  bundle [pack|script|lib|c|status] [out] [func]  Export Python/C scripts, repaired .so+SDK & .tar bundle\n");
     kprintf("  sofix [status|dump [out.so]] Zero-hook DT_INIT_ARRAY unpack & PT_DYNAMIC -> Elf64_Shdr rebuilder\n");
     kprintf("  jnirun | jnitrace [m] [arg]  Unidbg Zero-Mock ARM64 JNIEnv + traceCode/traceMem + UC-SMT solver\n");
     kprintf("  trace [func|filter|save|...] Multi-arch (x86_64/ARM64) instruction, reg-delta & memory R/W tracer\n");
@@ -4732,6 +4734,80 @@ int cmd_angr(int argc, char **argv) {
     return rep.sat ? 0 : 1;
 }
 
+int cmd_bundle(int argc, char **argv) {
+    if (!require_loaded_target()) return 1;
+
+    if (argc < 2) {
+        bundler_report_t rep;
+        if (!bundler_export_minibundle(nullptr, nullptr, &rep)) {
+            return 1;
+        }
+        ui_notify("Deliverable .tar bundle exported to NXFS!");
+        g_ui.dirty = true;
+        return 0;
+    }
+
+    const char *sub = argv[1];
+    if (kstrcasecmp(sub, "status") == 0 || kstrcasecmp(sub, "info") == 0) {
+        bundler_print_status();
+        return 0;
+    }
+
+    if (kstrcasecmp(sub, "script") == 0 || kstrcasecmp(sub, "py") == 0) {
+        const char *out_p  = (argc >= 3) ? argv[2] : nullptr;
+        const char *fn_tok = (argc >= 4) ? argv[3] : nullptr;
+        if (!bundler_export_script(fn_tok, out_p)) {
+            return 1;
+        }
+        ui_notify("Reconstructed Python3 script exported!");
+        return 0;
+    }
+
+    if (kstrcasecmp(sub, "lib") == 0 || kstrcasecmp(sub, "so") == 0) {
+        const char *out_p = (argc >= 3) ? argv[2] : nullptr;
+        if (!bundler_export_library(out_p)) {
+            return 1;
+        }
+        ui_notify("Reconstructed clean library exported!");
+        return 0;
+    }
+
+    if (kstrcasecmp(sub, "c") == 0 || kstrcasecmp(sub, "sdk") == 0 ||
+        kstrcasecmp(sub, "src") == 0) {
+        const char *out_c  = (argc >= 3) ? argv[2] : nullptr;
+        const char *out_h  = (argc >= 4) ? argv[3] : nullptr;
+        const char *fn_tok = (argc >= 5) ? argv[4] : nullptr;
+        if (!bundler_export_c_sdk(fn_tok, out_c, out_h)) {
+            return 1;
+        }
+        ui_notify("Reconstructed C99 + SDK header exported!");
+        return 0;
+    }
+
+    if (kstrcasecmp(sub, "pack") == 0 || kstrcasecmp(sub, "all") == 0 ||
+        kstrcasecmp(sub, "tar") == 0) {
+        const char *out_tar = (argc >= 3) ? argv[2] : nullptr;
+        const char *fn_tok  = (argc >= 4) ? argv[3] : nullptr;
+        bundler_report_t rep;
+        if (!bundler_export_minibundle(out_tar, fn_tok, &rep)) {
+            return 1;
+        }
+        ui_notify("Deliverable .tar bundle exported to NXFS!");
+        g_ui.dirty = true;
+        return 0;
+    }
+
+    // Shorthand: `bundle disk/my_bundle.tar [focus_func]`
+    const char *fn_tok = (argc >= 3) ? argv[2] : nullptr;
+    bundler_report_t rep;
+    if (!bundler_export_minibundle(sub, fn_tok, &rep)) {
+        return 1;
+    }
+    ui_notify("Deliverable .tar bundle exported to NXFS!");
+    g_ui.dirty = true;
+    return 0;
+}
+
 int execute_single_command(char *subline) {
     char *argv[SHELL_MAX_ARGS];
     int argc = ktokenize(subline, argv, SHELL_MAX_ARGS);
@@ -4769,6 +4845,8 @@ int execute_single_command(char *subline) {
     if (kstrcasecmp(c, "unwind") == 0 || kstrcasecmp(c, "ehframe") == 0) return cmd_unwind(argc, argv);
     if (kstrcasecmp(c, "sofix") == 0 || kstrcasecmp(c, "sodump") == 0)   return cmd_sofix(argc, argv);
     if (kstrcasecmp(c, "angr") == 0 || kstrcasecmp(c, "claripy") == 0)   return cmd_angr(argc, argv);
+    if (kstrcasecmp(c, "bundle") == 0 || kstrcasecmp(c, "artifact") == 0 ||
+        kstrcasecmp(c, "deliver") == 0)                          return cmd_bundle(argc, argv);
     if (kstrcasecmp(c, "utrace") == 0 || kstrcasecmp(c, "mtrace") == 0)  return cmd_trace(argc, argv);
     if (kstrcasecmp(c, "view") == 0)                             return cmd_view(argc, argv);
     if (kstrcasecmp(c, "px") == 0 || kstrcasecmp(c, "hex") == 0)       return cmd_hex(argc, argv);
