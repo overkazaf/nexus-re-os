@@ -7,14 +7,14 @@
 基于 x86_64 四核 SMP 裸机微内核的二进制逆向分析与跨架构沙箱系统  
 *Freestanding C11/C++20 Bare-Metal Reverse Engineering Microkernel for QEMU*
 
-[![Release](https://img.shields.io/badge/release-v10.1.0-2563eb?style=flat-square)](https://github.com/overkazaf/nexus-re-os/releases)
-[![CI](https://img.shields.io/badge/QEMU_tests-38%2F38_passed-0d9488?style=flat-square)](https://github.com/overkazaf/nexus-re-os/actions)
+[![Release](https://img.shields.io/badge/release-v11.0.0-2563eb?style=flat-square)](https://github.com/overkazaf/nexus-re-os/releases)
+[![CI](https://img.shields.io/badge/QEMU_tests-42%2F42_passed-0d9488?style=flat-square)](https://github.com/overkazaf/nexus-re-os/actions)
 [![Docs](https://img.shields.io/badge/docs-GitHub_Pages-475569?style=flat-square)](https://overkazaf.github.io/nexus-re-os/)
 [![ISA](https://img.shields.io/badge/target_ISA-x86__64_%7C_PE32%2B_%7C_ARM64_%7C_RV64-0f172a?style=flat-square)](#架构设计与目录结构)
 [![Kernel](https://img.shields.io/badge/kernel-freestanding_C%2B%2B20-0284c7?style=flat-square)](#架构设计与目录结构)
 [![License](https://img.shields.io/badge/license-MIT-334155?style=flat-square)](LICENSE)
 
-[在线交互工作台](https://overkazaf.github.io/nexus-re-os/) | [用户手册 (`USER_GUIDE_CN.md`)](docs/USER_GUIDE_CN.md) | [构建与运行](#构建与运行) | [样本导入导出](#外部样本导入与产物导出) | [Frida 受限场景](#反插桩场景处理frida-受限场景) | [Unidbg 受限场景](#跨架构-jni-与系统调用模拟unidbg-受限场景) | [目录结构](#架构设计与目录结构) | [插件接口](#插件开发接口与-mcp-工具集)
+[在线交互工作台](https://overkazaf.github.io/nexus-re-os/) | [用户手册 (`USER_GUIDE_CN.md`)](docs/USER_GUIDE_CN.md) | [构建与运行](#构建与运行) | [宿主机 `nxre` 与样本导入](#宿主机-nxre-工具与样本导入导出) | [Frida 受限场景](#反插桩场景处理frida-受限场景) | [Unidbg 受限场景](#跨架构-jni-与系统调用模拟unidbg-受限场景) | [目录结构](#架构设计与目录结构) | [插件接口](#插件开发接口与-mcp-工具集)
 
 </div>
 
@@ -22,27 +22,28 @@
 
 ## 简介与适用范围
 
-`NEXUS-RE OS` 是一个运行在 QEMU `x86_64` 虚拟机中的专用逆向工程微内核系统。全仓无宿主 `libc` 依赖（`-ffreestanding -nostdlib -mno-sse`），编译后的可引导光盘镜像约 `6.9 MB`，冷启动耗时约 1 秒。系统内置四架构反汇编/SSA 伪 C 反编译器、Ring-3 页表隔离沙箱、ELF64 可重定位热插件加载器（`.rpl`）以及 `ATA PIO` 持久化文件系统。
+`NEXUS-RE OS` 是一个运行在 QEMU `x86_64` 虚拟机中的专用逆向工程微内核系统。内核本体无宿主 `libc` 依赖（`-ffreestanding -nostdlib -mno-sse`），同时通过硬件 `FXSAVE64`/`FXRSTOR64` 上下文隔离与 `IA32_FS_BASE`（`fs:[0x28]` TLS 栈保护金丝雀）支持在 Ring-3 用户态直接执行由标准 `-O2 -fPIC -fstack-protector-strong -msse2` 编译的原生二进制与动态库。编译后的可引导镜像约 `7.1 MB`，冷启动耗时约 1 秒；宿主机可通过 `./nxre` 命令行工具经 `COM2` `NXIO` 串口协议直接推送本地文件执行分析与代码提取，无需重新打包 ISO。
 
-在实际逆向工作中，本系统主要针对用户态插桩（Frida）和纯用户态模拟（Unidbg）难以直接处理的样本提供补充方案：
+在实际逆向工作中，本系统主要针对传统反编译器、用户态插桩（Frida）与纯用户态模拟（Unidbg）存在局限的场景提供补充能力：
 
-- **针对反插桩检测（Frida 受限场景）**：用户态 Inline Hook 需要改写目标函数指令字节，容易触发 `.text` 段 CRC32 完整性校验；同时用户态无法拦截非特权 `RDTSC` 测时指令。`NEXUS-RE OS` 在 Ring-0 利用 CPU `DR0-DR3` 硬件调试寄存器执行兼容 Frida `Interceptor.attach` 语法的钩子脚本（代码段零字节修改），通过 `CR4.TSD` 虚拟化 `RDTSC` 返回固定步长，并基于 4-KiB 页表 `W^X` 权限切换捕获多轮自修改代码（SMC）。
-- **针对跨架构内联系统调用与伪造分支（Unidbg 受限场景）**：部分 Android ARM64 `.so` 不经过 `libc` PLT，直接通过内联 `SVC #0` 读取 `/proc/self/{maps,status,cmdline}` 并与 JNI 包名及加载基址做交叉比对，或通过 `MRS CNTVCT_EL0` 检测指令耗时；还有部分样本在缺少校验参数时不报错，而是转向伪造分支（Decoy Branch）输出无效签名。`NEXUS-RE OS` 在 `unidbg_jni.rpl` 中集成了内联 `SVC #0` 分发、状态一致的动态虚拟 `ProcFS`、`CNTVCT_EL0` 虚拟计数器，以及基于位向量模逆的伪造分支检测工具 `jnisolve`。
+- **多基本块函数级 C99 切片与 1,000 向量硬件对拍（`slice`）**：结构化反编译器的伪代码通常无法直接通过 `gcc` 编译。`slice` 模块可将包含循环回边、条件分支、栈帧局部缓冲、`fs:[0x28]` 栈保护、`.rodata` 常量表（如 256 字节 S-Box）及 SSE2 128 位向量指令的 `x86_64` / `Win64` 函数自动切片为无外部依赖的可编译 C99 源码，并在 Ring-3 硬件与 `gcc -O2` 编译产物之间执行 1,000 组随机输入差分等价验证。
+- **针对反插桩检测（Frida 受限场景）**：除 `DR0-DR3` 硬件断点执行 Frida 脚本外，系统提供基于 4-KiB 页表 `RO+NX` 取指陷阱的 `pghook` 机制，支持同时挂载最多 64 个零字节函数钩子（突破 x86 硬件调试寄存器的 4 槽位上限，`.text` 段零字节改动）；同时通过 `CR4.TSD` 虚拟化 `RDTSC` 返回固定步长，并以 `W^X` 页表乒乓切换逐波捕获自修改代码（SMC）。
+- **针对跨架构内联系统调用与伪造分支（Unidbg 受限场景）**：`unidbg_jni.rpl` 集成内联 ARM64 `SVC #0` 分发、包名/`cmdline`/`maps` 基址三方一致的动态虚拟 `ProcFS`、`CNTVCT_EL0` 虚拟计数器，以及基于位向量模逆的伪造签名分支检测与门控求解工具 `jnisolve`。
 
 | 子系统模块 | 核心机制 | 主要命令 |
 | :--- | :--- | :--- |
-| 硬件断点与反测时 | `DR0-DR3` 零字节 Frida 脚本执行、`CR4.TSD` `RDTSC` 虚拟化、`W^X` 页表乒乓捕获 SMC、`ELF64 ET_CORE` 进程快照加载 | `frida` · `vclock` · `smc` · `minidump` |
+| 函数级 C99 切片与对拍 | 多基本块 CFG/循环闭包、`.rodata` S-Box 自动提取、SSE2 向量降级为可移植 C99、1,000 组 SplitMix64 随机向量硬件对拍 | `slice info` · `slice c` · `slice verify` · `./nxre slice` |
+| 免重打包传输与快照 | `COM2` `NXIO` 4-KiB 分块流式推送/拉取；覆盖 32 MiB 沙箱的 4-KiB 脏页增量快照；标准 `QF_BV` SMT-LIB2 脚本导出 | `hostio` · `cowsnap` · `smt2` · `./nxre` |
+| 零字节插桩与反测时 | 64 槽位页表 `RO+NX` 零字节钩子 (`pghook`)、`DR0-DR3` Frida 脚本、`CR4.TSD` `RDTSC` 虚拟化、`W^X` 多波 SMC 脱壳、`ET_CORE` 快照水合 | `pghook` · `frida` · `vclock` · `smc` · `minidump` |
 | ARM64 JNI 沙箱 | 236 槽 `JNIEnv` 惰性句柄、`UC-SMT` 环境约束回填、内联 `SVC #0`、一致虚拟 `ProcFS`、`CNTVCT_EL0`、`jnisolve` 门控求逆 | `jnirun` · `jnitrace` · `jnivfs` · `jnisolve` |
-| 畸形 ELF 脱壳修复 | 仅凭 `PT_LOAD`/`PT_DYNAMIC` 装载无节表 `.so`，无 Hook 执行 `DT_INIT_ARRAY` 解密后重建 `Elf64_Shdr` 节头表 | `sofix status` · `sofix dump` |
-| 多架构反编译与恢复 | `x86_64` / `Win64 PE32+` / `ARM64` / `RISC-V 64` 反汇编、`NXIR SSA` 优化与伪 C 生成；解析 `.eh_frame`/`.pdata` 恢复无符号函数 | `pd` · `ir` · `pdc` (`F6`) · `unwind` · `scale` |
-| 约束求解与灰盒测试 | 内置 `Claripy` 64 位位向量求逆与 `SimManager` 路径探索；基于覆盖率位图的内核快照 Fuzzer；CWE 栈边界审计与 `SARIF 2.1.0` 导出 | `angr` · `symexec` · `fuzz` · `audit` · `sarif` |
-| 产物导出与 MCP 控制 | 将目标函数导出为独立 C99 源码/头文件、Python3 验证脚本、POSIX `.tar` 归档包与单样本裁剪微镜像；支持双串口 MCP 控制 | `bundle pack` · `make demo` · `make artifacts` |
+| 畸形 ELF 脱壳与多架构反编译 | 仅凭 `PT_LOAD`/`PT_DYNAMIC` 装载无节表 `.so` 并重建 `Elf64_Shdr`；四架构 `NXIR SSA` 伪 C 反编译；解析 `.eh_frame`/`.pdata` 恢复无符号函数 | `sofix` · `pd` · `ir` · `pdc` (`F6`) · `unwind` · `scale` |
+| 约束求解与灰盒测试 | 内置 `Claripy` 64 位位向量求逆与 `SimManager` 路径探索；覆盖率引导内核快照 Fuzzer；CWE 栈边界审计与 `SARIF 2.1.0` 导出 | `angr` · `symexec` · `fuzz` · `audit` · `sarif` |
 
 ---
 
 ## 构建与运行
 
-支持在浏览器直接访问 [GitHub Pages 在线工作台](https://overkazaf.github.io/nexus-re-os/#playground) 预览命令与反编译视图；本地构建与运行步骤如下（以 Ubuntu 22.04 / 24.04 为例）：
+支持在浏览器直接访问 [GitHub Pages 在线工作台](https://overkazaf.github.io/nexus-re-os/#playground) 预览命令与代码切片视图；本地构建与运行步骤如下（以 Ubuntu 22.04 / 24.04 为例）：
 
 ```bash
 sudo apt-get update && sudo apt-get install -y \
@@ -59,7 +60,7 @@ make run
 # 无头串口模式（适用于纯 SSH 服务器或容器环境）
 make run-headless
 
-# 运行 5 组端到端自动化分析与产物导出示例
+# 运行 6 组端到端自动化分析、C99 切片 1000 向量对拍与产物导出示例
 make demo
 ```
 
@@ -69,40 +70,42 @@ make demo
 | 快捷键 | 对应命令 | 说明 |
 | :---: | :--- | :--- |
 | `F1` | `help` | 查看内核内置命令与已加载 `.rpl` 插件命令 |
-| `F2` | `bp set / del .` | 在当前光标地址切换软件断点（需规避代码自检时请改用 `watch` 或 `frida`） |
+| `F2` | `bp set / del .` | 在当前光标地址切换软件断点（需规避代码自检时请改用 `pghook`、`watch` 或 `frida`） |
 | `F3` | `view cov` | 显示或隐藏主代码区左侧覆盖率标记列 |
 | `F4` | `view toggle` | 切换右中面板：栈指针透视 / 书签与覆盖率 / 内存十六进制与信息熵 |
-| `F5` | `run` / `cont` | 在 Ring-3 (`CPL=3`, `W^X`) 用户态沙箱中启动或继续目标进程 |
+| `F5` | `run` / `cont` | 在 Ring-3 (`CPL=3`, `W^X`, `FXSAVE64`, `FS_BASE` TLS) 用户态沙箱中启动或继续目标进程 |
 | `F6` | `view decomp` | 切换左主面板：反汇编 (`Disasm`) / `NXIR SSA` 微码 / 结构化伪 C (`Pseudo-C`) |
 | `F7` / `F8` | `step 1` / `trace 10` | 基于 `RFLAGS.TF` 单步执行 1 条指令 / 连续追踪 10 条指令并输出寄存器变化 |
-| `F9` | `rstep 1` | 逆向回退 1 条指令，从环形快照恢复寄存器与内存状态 |
+| `F9` | `rstep 1` | 逆向回退 1 条指令，从环形快照恢复寄存器与内存状态（32 MiB 范围快照可使用 `cowsnap`） |
 
 </details>
 
 ---
 
-## 外部样本导入与产物导出
+## 宿主机 `nxre` 工具与样本导入导出
 
-无需重新编译内核，可通过宿主机脚本 `targets/tools/nxartifact.py` 将外部样本打入独立镜像，并在分析结束后从 `persist.img` 提取产物：
+针对本地任意路径下的 `.so`、`.dll` 或 `.elf` 文件，可直接使用宿主机统一命令行入口 `./nxre`：后台通过 `COM2` `NXIO` 串口分块协议将二进制流式推入内存 `TarFS` 并拉回结果，无需重建 ISO 或挂载持久化磁盘：
 
 ```bash
-# 1. 宿主机：将外部 .so / .dll / .elf 注入裁剪微镜像（约 6.2 MB）并挂载持久盘启动
+# 1. 快速检视任意宿主机二进制文件（自动识别 ELF64 / PE32+ / ARM64，输出节表、导出表与函数列表）
+./nxre inspect /path/to/target_lib.so
+
+# 2. 将包含循环、.rodata S-Box 与 SSE2 指令的目标函数切片为独立 C99 源码，
+#    由宿主机 gcc -O2 编译为 lib<func>_sliced.so 并与 Ring-3 硬件执行结果做 1,000 组随机向量对拍验证
+./nxre slice build/initrd_root/samples/wild_simd_tls_cipher.so wild_seal_simd -o build/sliced_out --verify 1000
+
+# 3. 对目标函数求逆输入参数并导出标准 QF_BV SMT-LIB2 约束脚本（无节表加壳 .so 自动触发 sofix 脱壳；ARM64 JNI 支持 --arg）
+./nxre solve build/initrd_root/samples/corrupted_packed_demo.so compute_vault_token --ret 0x1df8cfc551541af9 -o build/smt_out
+./nxre solve build/initrd_root/samples/arm64_anti_unidbg_demo.so signWithGuard --arg "pay=999"
+
+# 4. 对多个导出函数同时挂载零字节页表钩子（突破 4 个 DR0-DR3 寄存器上限，验证 .text modified_bytes=0）
+./nxre hook build/initrd_root/samples/wild_simd_tls_cipher.so wild_sbox_stream,wild_seal_simd,wild_verify_token,wild_stage_0,wild_stage_1
+```
+
+需要制作单样本可引导归档镜像或通过 `ATA NXFS` 持久化磁盘批量导出 `.tar` 工程包时，仍可使用 `nxartifact.py` 与 `make artifacts`：
+
+```bash
 python3 targets/tools/nxartifact.py mini-iso --target /path/to/target_lib.so -o build/case.iso
-qemu-system-x86_64 -smp 4 -m 512M -cdrom build/case.iso \
-    -drive file=build/persist.img,format=raw,if=ide,index=0 \
-    -display none -serial stdio -serial unix:/tmp/nexus_com2.sock,server,nowait -no-reboot
-```
-
-```text
-# 2. NEXUS-RE OS 终端内：凡以 disk/ 开头的路径均写入 ATA NXFS 持久化磁盘（含 CRC32 校验）
-nexus:0x00000000> open samples/target_lib.so
-nexus:0x04000000> sofix dump disk/clean_target_lib.so
-nexus:0x04000000> bundle pack disk/target_sdk.tar
-nexus:0x04000000> poweroff
-```
-
-```bash
-# 3. 宿主机：将持久化磁盘中的文件与 .tar 工程包导出并解包至 build/exported_artifacts/
 make artifacts
 ```
 
@@ -116,14 +119,14 @@ make artifacts
 | :-: | :--- | :--- | :--- |
 | 1 | 常规可调试应用，需结合 UI 操作观察高层 API 参数 | 无底层完整性自检与 `ptrace` 限制 | 使用 Frida (`frida -U -f pkg -l hook.js`) |
 | 2 | 独立 Android `.so`，仅调用标准 `libc` 与常规 JNI 接口 | 无内联 `SVC`、硬件计时检测或伪造分支 | 使用 Unidbg，或用本系统 `jnirun` 免去编写 Java 桩代码 |
-| 3 | 挂载 `Interceptor.attach` 后进程崩溃或计算结果异常 | 函数入口被写入跳板指令，触发 `.text` CRC32 校验 | `NEXUS-RE OS`：`frida load xx.js; frida run`（`DR0-DR3` 硬件断点） |
+| 3 | 挂载 `Interceptor.attach` 后崩溃，或需同时监控 >4 个函数且保持 `.text` 零修改 | Inline Hook 触发 `.text` CRC32 自检；x86 硬件断点仅 4 个槽位 | `NEXUS-RE OS`：`frida run`（<=4 点 `DR0-DR3`）或 `pghook add`（最多 64 点零字节页表陷阱） |
 | 4 | 开启 Stalker 或单步追踪后超时阻塞、进入错误分支 | 相邻 `RDTSC` 或 `CNTVCT_EL0` 检测指令执行耗时差 | `NEXUS-RE OS`：x86 开启 `vclock on; vclock step 16`；ARM64 由 `jnitrace` 固定步长 |
 | 5 | 运行时在同一地址多次原地覆写指令（多波 SMC） | 后一波覆写会抹除前一波明文指令，静态与事后转储均不完整 | `NEXUS-RE OS`：`smc arm; smc run; smc waves; pdc smc_wave_2` |
 | 6 | 目标环境禁止 `ptrace`，但算法依赖运行期堆内存结构体 | 无法在线注入，而纯静态分析缺少动态分配的会话密钥 | `NEXUS-RE OS`：离线采集 `ET_CORE` 后执行 `minidump load` + `angr solve` |
 | 7 | Unidbg 提示未处理系统调用，或 `/proc/self/maps` 校验不通过 | 绕过 `libc` 直接内联 `SVC #0` 比对包名、`cmdline` 与加载基址 | `NEXUS-RE OS`：`jnivfs status` + `jnitrace`（动态生成一致虚拟 `ProcFS`） |
 | 8 | 模拟执行无报错且返回签名字符串，但服务端校验始终拒绝 | 未传入隐藏校验参数时，样本静默转向伪造签名分支 | `NEXUS-RE OS`：`jnisolve <method> "<arg>"` 检测伪造分支并求逆门控参数 |
 | 9 | IDA / Ghidra 打开 `.so` 提示节头表损坏，代码段呈高熵加密态 | `e_shoff` 被抹除，且依赖 `DT_INIT_ARRAY` 构造函数在加载期自解密 | `NEXUS-RE OS`：`sofix dump disk/clean.so` 执行构造器脱壳并重建节头表 |
-| 10 | 算法还原后需要不依赖 JVM 的原生 C 接口用于服务端集成 | Unidbg 运行时依赖 JVM；人工将汇编改写为 C 易产生位宽误差 | `NEXUS-RE OS`：`bundle pack disk/sdk.tar <fn>` 导出可由 `gcc` 编译的 C99 源码 |
+| 10 | 需要将含循环、S-Box 查表与 SSE2 指令的 `-O2` 函数独立编译为原生 C 库 | 反编译器伪 C 无法直接通过编译，手工改写易产生标志位或向量位宽误差 | `NEXUS-RE OS`：`./nxre slice <bin> <fn> --verify 1000` 提取 C99 并完成千组硬件对拍 |
 
 ---
 
@@ -227,7 +230,7 @@ nexus> bundle pack disk/anti_unidbg_bundle.tar
 <img src="docs/images/nexus_ai_artifact_pipeline.svg" alt="Automated Analysis and Artifact Export Pipeline" width="100%" />
 </div>
 
-执行 `make demo` 时，宿主机脚本 [`targets/tools/ai_re_agent.py`](targets/tools/ai_re_agent.py) 通过 `COM1` 命令串口与 `COM2` 插件热加载串口驱动 QEMU 实例，按顺序完成 5 组基准样本的分析、产物导出与宿主机本地编译验证：
+执行 `make demo` 时，宿主机脚本 [`targets/tools/ai_re_agent.py`](targets/tools/ai_re_agent.py) 通过 `COM1` 命令串口与 `COM2` 插件热加载串口驱动 QEMU 实例，按顺序完成 6 组基准样本的分析、产物导出与宿主机本地编译对拍验证：
 
 | 序号 | 基准样本 | 执行流程 | 宿主机验证结果 (`build/demo_deliverables/`) |
 | :-: | :--- | :--- | :--- |
@@ -236,36 +239,36 @@ nexus> bundle pack disk/anti_unidbg_bundle.tar
 | 03 | `win64_crypto_sdk.dll` | 解析 PE 导出表与 `UTF-16LE` 字符串 -> MS-x64 `RCX` 调用约定追踪与 `angr` 求逆 `0xcafebabe` | 将导出的 C99 代码在 Linux 宿主机用 `gcc -shared` 编译为 `.so`，`dlopen()` 返回 `0xaabe4d5519f72229` |
 | 04 | `live_heap_session.core` + `anti_frida_smc_lab` | `ET_CORE` 堆水合求逆 `0x5150cafe` -> `vclock` (`Δ=16`) + `DR0` 零字节 Frida 钩子 + 双波 SMC 脱壳反编译 | `.text` `CRC32=0x52748084` 未被修改，导出 `smc_wave2.bin` 与离线编译的 `.rpl` 插件 |
 | 05 | `arm64_anti_unidbg_demo.so` | 处理 12 次内联 `SVC #0`、`CNTVCT_EL0` 与 ARM64 SMC -> 识别 `"HONEYPOT-FAKE-0000DEAD"` -> `jnisolve` 求逆 | 求得校验参数 `0x41504558 ("APEX")`，输出 `"NXAPEX-REAL-9C576F0BFE295662"` 并打包 `anti_unidbg_bundle.tar` |
+| 06 | `wild_simd_tls_cipher.so` | 原生执行 `-O2 -fstack-protector-strong -msse2` 产物 -> 9 槽零字节 `pghook` -> `slice` 提取含 S-Box 与 22 条 SSE2 指令的 C99 | 宿主机 `gcc -O2 -shared` 编译 `libwild_seal_simd_sliced.so`，`1000/1000` 随机向量对拍一致（`0x98cb7db1c80c765c`） |
 
 ---
 
 ## 架构设计与目录结构
 
-内核与核心分析模块运行在低 `320 MiB` 地址空间内：包含 `128 MiB` Ring-3 `W^X` 用户态沙箱（`0x04000000..0x0C000000`）、`128 MiB` 并发符号索引与脱壳分配区（`0x0C000000..0x14000000`）以及 `16 MiB` ELF64 `R_X86_64_PC32` 零跳板插件区（`0x03000000..0x04000000`）。
+内核与核心分析模块运行在低 `320 MiB` 地址空间内：包含 `128 MiB` Ring-3 `W^X` 用户态沙箱（`0x04000000..0x0C000000`，含 `FXSAVE64` 上下文与 `0x05F02000` Linux TLS TCB 页）、`128 MiB` 并发符号索引与快照/切片分配区（`0x0C000000..0x14000000`）以及 `16 MiB` ELF64 `R_X86_64_PC32` 零跳板插件区（`0x03000000..0x04000000`）。
 
 ```text
 nexus-re-os/
-├── kernel/                     # 64 位 4 核 SMP 裸机微内核（无 libc、无浮点/SSE 指令）
-│   ├── arch/                   # Multiboot2 引导、GDT/IDT、APIC 多核启动、DR0-DR3、4-KiB Ring-3 W^X 页表
-│   ├── core/                   # 物理页与堆内存管理、klibc、TarFS、CPL=3 用户态执行沙箱
-│   ├── debug/                  # CR4.TSD 虚拟时钟与 W^X SMC 脱壳、32 帧逆向单步 TTD、快照 Fuzzer、GDB RSP
-│   └── drivers/                # 双 16550A 串口 (COM1 终端 + COM2 插件/GDB)、1280x800 BGA 帧缓冲、ATA PIO 磁盘
-├── re_core/                    # 二进制装载、中间表示提升与求解模块
-│   ├── elf_analyzer.cpp        # 标准 ELF64 与无节表 Phdr-only 容错装载器
-│   ├── pe_loader.cpp           # Windows x64 PE32+ (.exe/.dll) 装载、基址重定位与 IAT 合成
-│   ├── so_rebuilder.cpp        # SoFixer：无 Hook 执行 DT_INIT_ARRAY 并从 PT_DYNAMIC 重建 Elf64_Shdr
+├── nxre                        # 宿主机统一 CLI 入口（COM2 NXIO 免重打包推送、C99 切片千组对拍、SMT2 求解）
+├── kernel/                     # 64 位 4 核 SMP 裸机微内核（无 libc、内核态零 XMM 指令）
+│   ├── arch/                   # Multiboot2 引导、FPU/SSE FXSAVE64、GDT/IDT、APIC 多核、DR0-DR3、4-KiB W^X 页表
+│   ├── core/                   # 物理页与堆内存管理、klibc、扩容 TarFS、支持 SIMD 与 FS_BASE TLS 的 CPL=3 沙箱
+│   ├── debug/                  # COM2 NXIO 流总线、64 槽位零字节 pghook、4-KiB 脏页 cowsnap、QF_BV smt2、VClock/SMC、Fuzzer
+│   └── drivers/                # 双 16550A 串口 (COM1 终端 + COM2 NXIO/插件/GDB)、1280x800 BGA 帧缓冲、ATA PIO 磁盘
+├── re_core/                    # 二进制装载、中间表示提升、函数切片与求解模块
+│   ├── func_slicer.cpp         # 多基本块循环 + .rodata 常量表 + SSE2 向量 C99 切片器与 1,000 向量差分验证器
+│   ├── disasm_x86_64.cpp       # x86_64 / SSE2 / FS:GS 段前缀表驱动反汇编器
+│   ├── elf_analyzer.cpp / pe_loader.cpp / so_rebuilder.cpp  # ELF64、无节表 Phdr-only、Win64 PE32+ 与 SoFixer 重建
 │   ├── ssa_ir.cpp / decompiler.cpp # 四架构 NXIR SSA 中间表示优化与结构化伪 C 反编译
 │   ├── angr_engine.cpp         # 跨架构 SimManager 路径状态机与 Claripy 64 位位向量模逆求解
-│   ├── frida_dsl.cpp           # Frida Interceptor.attach 子集解析与 DR0-DR3 硬件断点绑定
-│   ├── minidump_loader.cpp     # Linux ELF64 ET_CORE 与 NXMD v1 进程内存快照加载器
-│   ├── artifact_bundler.cpp    # 导出标准 C99 源码、头文件、Python3 验证脚本与 POSIX .tar 归档
+│   ├── frida_dsl.cpp / minidump_loader.cpp / artifact_bundler.cpp
 │   └── unwind_plt.cpp / scale_index.cpp / vuln_audit.cpp / cpp_rtti_vtable.cpp / bindiff.cpp
 ├── plugin_sys/                 # 内核态 ELF64 ET_REL 重定位链接器与 16 个内置 .rpl 插件
 │   └── plugins/                # unidbg_jni.cpp, deflat_mba.cpp, symexec_smt.cpp, enterprise_loader.cpp 等
 ├── sdk/nexus_plugin.h          # 单头文件 C++20 插件开发接口
 ├── ui/                         # 1280x800 四分屏图形界面 (workbench_hud.cpp) 与交互式 Shell (shell.cpp)
-├── targets/                    # 16 个自研跨架构合成测试样本与宿主机辅助脚本 (targets/tools/)
-├── tests/run_regression.py     # 双次冷重启 QEMU 4 核 SMP + 宿主机编译对拍 38 项回归测试
+├── targets/                    # 17 个自研跨架构合成测试样本（含标准 -O2 SSE2/TLS .so）与宿主机工具集 (targets/tools/)
+├── tests/run_regression.py     # 双次冷重启 QEMU 4 核 SMP + 免重打包 nxre + 宿主机编译对拍 42 项回归测试
 └── docs/                       # GitHub Pages 静态站点、矢量架构图与 USER_GUIDE_CN.md
 ```
 
@@ -325,7 +328,7 @@ NEXUS_DECLARE_PLUGIN("inspect_hdr", "1.0.0", "Author", "COM2 hot-loadable plugin
 make plugin FILE=inspect_hdr.cpp
 python3 targets/tools/hotload_plugin.py build/ext_plugins/inspect_hdr.rpl --sock /tmp/nexus_com2.sock
 
-# 导出 12 项 MCP / Function-Calling JSON Schema 供外部自动化脚本或 LLM 客户端调用：
+# 导出 14 项 MCP / Function-Calling JSON Schema 供外部自动化脚本或 LLM 客户端调用：
 python3 targets/tools/ai_re_agent.py --dump-tools
 ```
 
@@ -339,24 +342,24 @@ python3 targets/tools/ai_re_agent.py --dump-tools
 
 | 对比项 | NEXUS-RE OS | IDA Pro + Hex-Rays | Ghidra | Frida | Unidbg |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 代码自检与硬件测时处理 | `DR0-DR3` 零字节断点 + `CR4.TSD` `RDTSC` / `CNTVCT_EL0` 固定步长 | 以静态分析为主，动态依赖外部调试器 | 无动态反测时沙箱 | Inline Hook 修改代码段；用户态无法拦截 `RDTSC` | 无 `CNTVCT_EL0` 虚拟时钟与 x86 内核态支持 |
+| 代码自检与多点零字节插桩 | 64 槽 `pghook` 页表陷阱 + `DR0-DR3` 断点 + `CR4.TSD` / `CNTVCT_EL0` 固定步长 | 以静态分析为主，动态依赖外部调试器 | 无动态反测时沙箱 | Inline Hook 修改代码段；用户态无法拦截 `RDTSC` | 无 `CNTVCT_EL0` 虚拟时钟与 x86 内核态支持 |
 | 内联 `SVC #0` 与 `/proc` 一致性 | 内置 ARM64 `SVC #0` 分发与包名/基址一致的合成 `ProcFS` | 无跨架构系统调用模拟 | 无跨架构系统调用模拟 | 依赖真机内核，易在 `maps` 与线程列表中留下特征 | 需手工实现 `SyscallHandler` 与 `IOResolver` |
-| 伪造签名分支检测 | `jnisolve` 自动比对默认路径并对耦合算术门控求模逆 | 需结合伪代码人工推导逆运算 | 需自行编写脚本接入外部求解器 | 仅观测当前已触发的执行路径 | 默认具体值模拟不会报错，易拿到伪造结果 |
-| 多波 SMC 与无节表 `.so` | 4-KiB `W^X` 页表切换逐波归档 + `SoFixer` 重建 `Elf64_Shdr` | 节表抹除时需先借助外部工具修复 | 无动态内存脱壳与节表重建 | 事后内存转储无法保留已被覆写的前序代码层 | 不含 ELF 节表修复与 x86/PE32+ 装载 |
-| 算法产物形态 | 导出独立 C99 `.c`/`.h`、Python3 脚本与单样本微镜像 | 导出伪 C 文本，不可直接编译 | 导出伪 C 文本，不可直接编译 | JS 脚本，运行时依赖目标进程 | 依赖 JVM 运行时 |
+| 伪造签名分支与标准 SMT 协作 | `jnisolve` 自动检测伪造分支并求模逆；`smt2` 导出标准 `QF_BV` 脚本 | 需结合伪代码人工推导逆运算 | 需自行编写脚本接入外部求解器 | 仅观测当前已触发的执行路径 | 默认具体值模拟不会报错，易拿到伪造结果 |
+| 多波 SMC、无节表 `.so` 与增量快照 | 4-KiB `W^X` 逐波脱壳 + `SoFixer` 节表重建 + 32 MiB 脏页 `cowsnap` | 节表抹除时需先借助外部工具修复 | 无动态内存脱壳与节表重建 | 事后内存转储无法保留已被覆写的前序代码层 | 不含 ELF 节表修复与 x86/PE32+ 装载 |
+| 函数提取与可编译验证形态 | `./nxre slice` 提取多块循环/S-Box/SSE2 为 C99 并做 1,000 向量硬件对拍 | 导出伪 C 文本，不可直接通过编译 | 导出伪 C 文本，不可直接通过编译 | JS 脚本，运行时依赖目标进程 | 依赖 JVM 运行时 |
 
-运行全套双冷重启 QEMU + 宿主机编译对拍回归测试（共 38 项）：
+运行全套双冷重启 QEMU + 免重打包 `nxre` + 宿主机编译对拍回归测试（共 42 项）：
 
 ```bash
 make test
 ```
 
 <details>
-<summary>查看 38 项自动化回归测试覆盖范围</summary>
+<summary>查看 42 项自动化回归测试覆盖范围</summary>
 
 - **第一次冷启动 (`#01` – `#31`)**：4 核 APIC SMP 并行扫描 (`#01`)、Ring-3 `CPL=3` `W^X` 页权限隔离 (`#02`–`#03`)、Win64 `PE32+` 与 ARM64/RISC-V64 反编译及虚拟执行 (`#04`–`#06`)、32 帧逆向单步 `rstep` 与硬件观察点 (`#07`)、`.nxproj` 工程持久化 (`#08`)、覆盖率差分与调用图导出 (`#09`–`#11`)、`NXIR SSA` 优化 + `.til` 类型库 + 位向量 SMT 求解 (`#12`–`#14`)、`CWE-121`/`190` 审计与 `SARIF v2.1.0` (`#15`)、C++ RTTI 虚表恢复 + OLLVM 反平坦化 + MBA 等价验证 (`#16`–`#17`)、覆盖率引导快照 Fuzzer (`#18`)、增量注释同步 (`#19`)、`1,067` 个无符号函数 `.eh_frame` 恢复与 `65K` 哈希索引 (`#20`–`#22`)、`SoFixer` 脱壳重建 (`#23`)、236 槽免补环境 ARM64 JNI (`#24`)、跨架构 `Trace` 与 `angr` `Claripy` 64 位求逆 (`#25`–`#26`)、`bundle pack` 产物打包 (`#27`)、`ET_CORE`/`NXMD` 堆快照桥接 (`#28`)、`DR0-DR3` 零字节 Frida 钩子 (`#29`)、`CR4.TSD` 虚拟时钟与 `W^X` 多波 SMC 脱壳 (`#30`)、反 Unidbg 四维模拟与 `jnisolve` 伪造分支求逆 (`#31`)。
-- **第二次冷启动 (`#32` – `#37`)**：断电重启后校验 `anti_unidbg_bundle.tar`、`.nxmd` 快照、Frida C++ 插件源码、`smc_wave2.bin`、`repaired_vault.so`、`.sarif` 与 `.nxproj` 在 `ATA NXFS` 磁盘上的完整性 (`#32`–`#35`)、`bindiff LIVE` 指令差分 (`#36`)、宿主机 `GNU gdb` 远程 RSP 调试挂载 (`#37`)。
-- **宿主机验证 (`#38`)**：解包导出的 `.tar` 归档，执行宿主机原生 `dlopen()`、Python3 校验脚本、`gcc -O2 -shared` 重编译 C99 代码对拍，并构建及冷启动裁剪版 `nexus-mini.iso`。
+- **第二次冷启动 (`#32` – `#40`)**：断电重启后校验 `anti_unidbg_bundle.tar`、`.nxmd` 快照、Frida C++ 插件源码、`smc_wave2.bin`、`repaired_vault.so`、`.sarif` 与 `.nxproj` 在 `ATA NXFS` 磁盘上的完整性 (`#32`–`#35`)、`bindiff LIVE` 指令差分 (`#36`)、标准 `-O2 -fstack-protector-strong -msse2` 产物 Ring-3 原生执行与 SSE2/`fs:[0x28]` 反汇编 (`#37`)、多块循环 + `.rodata` S-Box + SSE2 C99 函数切片与 128 向量硬件对拍 (`#38`)、9 槽并发零字节 `pghook`（`modified_bytes=0`）+ 4-KiB 脏页 `cowsnap` + `QF_BV` `smt2` 导出 (`#39`)、宿主机 `GNU gdb` 远程 RSP 调试挂载 (`#40`)。
+- **宿主机验证 (`#41` – `#42`)**：解包导出的 `.tar` 归档，执行宿主机原生 `dlopen()`、Python3 校验脚本、`gcc -O2 -shared` 重编译 C99 代码对拍与 `nexus-mini.iso` 冷启动验证 (`#41`)；通过 `./nxre` 对外部二进制执行 `COM2` `NXIO` 免重打包流式注入、1,000 组随机向量 C99 差分等价对拍（`dlopen` 核验）与加壳 `.so` 自动脱壳 `QF_BV` SMT-LIB2 见证求值 (`#42`)。
 
 </details>
 
@@ -364,6 +367,6 @@ make test
 
 ## 声明与开源许可
 
-- **测试样本与合规说明**：仓库 `targets/` 目录下的全部可执行文件、`.so`、`.dll` 及 `.core` 快照均为项目自研编写的合成基准测试代码（Synthetic Benchmarks），不包含任何第三方商业软件代码。本项目仅面向合法授权的二进制安全审计、沙箱对抗研究、固件评估与逆向工程教学。
-- **贡献代码**：提交 Pull Request 前请运行 `make -j$(nproc) all && make test && make demo`，确保编译零警告、内核 ELF 不含浮点/SSE 指令且 38 项回归测试全部通过。
+- **测试样本与合规说明**：仓库 `targets/` 目录下的全部可执行文件、`.so`、`.dll` 及 `.core` 快照均为项目自研编写的合成基准测试代码（Synthetic Benchmarks），不包含任何第三方商业软件代码。本项目仅面向合法授权的二进制安全审计、沙箱机制研究、固件评估与逆向工程教学。
+- **贡献代码**：提交 Pull Request 前请运行 `make -j$(nproc) all && make test && make demo`，确保编译零警告、内核 ELF 不含 XMM/SSE 指令且 42 项回归测试全部通过。
 - **开源许可**：[MIT License](LICENSE)。

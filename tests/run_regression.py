@@ -256,7 +256,7 @@ def main() -> int:
     print(
         f"\n{C_CYAN}{C_BOLD}"
         "==============================================================================\n"
-        "  NEXUS-RE OS v10.0 APEX // AUTOMATED 38-CHECK QEMU + ARTIFACT SUITE\n"
+        "  NEXUS-RE OS v11.0 // AUTOMATED 42-CHECK QEMU + NXRE + ARTIFACT SUITE\n"
         "=============================================================================="
         f"{C_RESET}"
     )
@@ -1361,8 +1361,96 @@ def main() -> int:
             check_36_bindiff_live,
         )
 
-        # 37. Live Host GNU gdb Remote RSP Attach
-        def check_37_live_gdb_rsp() -> str:
+        # 37. Wild -O2 SSE2 SIMD + fs:[0x28] TLS Shared Object Execution & Disassembly
+        def check_37_wild_simd_tls_exec() -> str:
+            out = vm2.run_cmd(
+                "open samples/wild_simd_tls_cipher.so; "
+                "pd 110 wild_seal_simd; "
+                "run",
+                timeout=30.0,
+            )
+            if not re.search(r"\bxmm[0-9]+\b", out, re.IGNORECASE):
+                raise AssertionError(f"Expected decoded SSE2 xmm registers in wild_seal_simd disassembly:\n{out}")
+            if "fs:[0x28]" not in out.lower() and "fs:[40]" not in out.lower():
+                raise AssertionError(f"Expected Linux TLS stack canary fs:[0x28] in wild_seal_simd disassembly:\n{out}")
+            if "[WILD-SIMD-TLS] PASS sbox=0x753402c75dc3b09b simd=0x98cb7db1c80c765c" not in out:
+                raise AssertionError(f"Wild -O2 SSE2+TLS binary failed Ring-3 execution self-test:\n{out}")
+            if "exit_code=0" not in out:
+                raise AssertionError(f"Expected clean exit_code=0 from wild_simd_tls_cipher.so:\n{out}")
+            return "Ring-3 CPL=3 executed unmodified -O2 -fstack-protector-strong -msse2 .so (XMM + fs:[0x28] PASS)"
+
+        run_check(
+            results,
+            37,
+            "Wild -O2 SSE2 SIMD + fs:[0x28] TLS Shared Object Execution & Disassembly",
+            check_37_wild_simd_tls_exec,
+        )
+
+        # 38. Multi-Block Loop + .rodata S-Box + SSE2 C99 Slicer & Hardware Differential Verifier
+        def check_38_multiblock_c99_slicer() -> str:
+            out = vm2.run_cmd(
+                "slice info wild_seal_simd; "
+                "slice c wild_seal_simd disk/wild_seal_simd_sliced.c; "
+                "slice verify wild_seal_simd 128",
+                timeout=35.0,
+            )
+            if not re.search(r"loop back-edge\(s\)", out, re.IGNORECASE):
+                raise AssertionError(f"Expected CFG loop closure telemetry in slice info:\n{out}")
+            if not re.search(r"SSE2/SIMD instruction\(s\)", out, re.IGNORECASE):
+                raise AssertionError(f"Expected SSE2/SIMD instruction count in slice info:\n{out}")
+            if not re.search(r"128\s*/\s*128", out):
+                raise AssertionError(f"Expected 128/128 in-kernel hardware vs lifted-IR differential match:\n{out}")
+            return "Multi-block loop + 256B .rodata S-Box + SSE2 lifted to C99 & verified 128/128 hardware vectors"
+
+        run_check(
+            results,
+            38,
+            "Multi-Block Loop + .rodata S-Box + SSE2 C99 Slicer & Differential Verifier",
+            check_38_multiblock_c99_slicer,
+        )
+
+        # 39. 9-Slot Zero-Byte Page-Guard Hooks (pghook), 4-KiB CoW Snapshots (cowsnap) & QF_BV smt2
+        def check_39_pghook_cowsnap_smt2() -> str:
+            vm2.run_cmd(
+                "pghook clear; "
+                "pghook add wild_sbox_stream; pghook add wild_seal_simd; "
+                "pghook add wild_verify_token; pghook add wild_stage_0; pghook add wild_stage_1",
+                timeout=25.0,
+            )
+            hook_out = vm2.run_cmd(
+                "pghook add wild_stage_2; pghook add wild_stage_3; "
+                "pghook add wild_stage_4; pghook add wild_stage_5; "
+                "run; pghook status; pghook clear",
+                timeout=35.0,
+            )
+            if not re.search(r"Active Hooks\s*:\s*9\s*/\s*64", hook_out):
+                raise AssertionError(f"Expected 9 active zero-byte page-guard hooks:\n{hook_out}")
+            if "modified_bytes=0" not in hook_out:
+                raise AssertionError(f"Expected modified_bytes=0 .text CRC32 invariance:\n{hook_out}")
+            if not re.search(r"Total Hits\s*:\s*17\b", hook_out):
+                raise AssertionError(f"Expected 17 total hits across 9 hooked functions:\n{hook_out}")
+
+            cow_out = vm2.run_cmd(
+                "reset; cowsnap clear; cowsnap base clean; step 24; cowsnap save s24; "
+                "cowsnap diff 1; cowsnap restore 0; "
+                "smt2 export wild_stage_0 --ret 0x1234 disk/wild_stage_0.smt2",
+                timeout=30.0,
+            )
+            if "Total dirty 4-KiB pages:" not in cow_out or "Restored slot #0" not in cow_out:
+                raise AssertionError(f"Expected 4-KiB dirty-page diff and slot #0 restore in cowsnap:\n{cow_out}")
+            if "Exported QF_BV script" not in cow_out:
+                raise AssertionError(f"Expected QF_BV SMT-LIB2 export confirmation:\n{cow_out}")
+            return "9 zero-byte pghooks (17 hits, modified_bytes=0) + 4-KiB dirty-page cowsnap + QF_BV smt2"
+
+        run_check(
+            results,
+            39,
+            "9-Slot Zero-Byte Page-Guard Hooks, 4-KiB CoW Snapshots & QF_BV SMT-LIB2",
+            check_39_pghook_cowsnap_smt2,
+        )
+
+        # 40. Live Host GNU gdb Remote RSP Attach
+        def check_40_live_gdb_rsp() -> str:
             vm2.enter_gdbstub_and_wait_banner(timeout=15.0)
 
             deadline = time.monotonic() + 5.0
@@ -1407,18 +1495,18 @@ def main() -> int:
 
         run_check(
             results,
-            37,
+            40,
             "Live Host GNU gdb Remote RSP Attach (COM2)",
-            check_37_live_gdb_rsp,
+            check_40_live_gdb_rsp,
         )
 
         print(f"\n{C_MAGENTA}{C_BOLD}[POWEROFF #2]{C_RESET} Halting QEMU Cold Boot #2 cleanly...")
         vm2.shutdown()
 
         # =====================================================================
-        # HOST DELIVERABLES & MINIMAL MICRO-ISO BOOT: Check 38
+        # HOST DELIVERABLES, MINIMAL MICRO-ISO & ZERO-REPACK NXRE CLI: Checks 41..42
         # =====================================================================
-        def check_38_host_deliverables_and_mini_iso() -> str:
+        def check_41_host_deliverables_and_mini_iso() -> str:
             import ctypes
 
             export_dir = REPO_ROOT / "build" / "exported_artifacts"
@@ -1559,9 +1647,74 @@ def main() -> int:
 
         run_check(
             results,
-            38,
+            41,
             "Host Artifact Extraction (dlopen/Python3/gcc C99) & Minimal Micro-ISO Boot",
-            check_38_host_deliverables_and_mini_iso,
+            check_41_host_deliverables_and_mini_iso,
+        )
+
+        # 42. Zero-ISO-Repack Host CLI (`./nxre slice --verify 1000` + `dlopen` + `./nxre solve` QF_BV)
+        def check_42_nxre_zero_repack_cli() -> str:
+            import ctypes
+
+            nxre_cli = REPO_ROOT / "nxre"
+            src_wild = REPO_ROOT / "build" / "initrd_root" / "samples" / "wild_simd_tls_cipher.so"
+            src_pack = REPO_ROOT / "build" / "initrd_root" / "samples" / "corrupted_packed_demo.so"
+            ext_wild = Path(f"/tmp/nexus_reg_ext_wild_{os.getpid()}.so")
+            nxre_out = REPO_ROOT / "build" / "nxre_regression_out"
+            if nxre_out.exists():
+                shutil.rmtree(nxre_out)
+            shutil.copy2(src_wild, ext_wild)
+            try:
+                sl_proc = subprocess.run(
+                    [
+                        str(nxre_cli), "slice", str(ext_wild), "wild_seal_simd",
+                        "-o", str(nxre_out), "--verify", "1000",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    timeout=60.0,
+                )
+                if sl_proc.returncode != 0 or "1000/1000 vectors matched" not in sl_proc.stdout:
+                    raise AssertionError(
+                        f"nxre slice --verify 1000 failed:\n{sl_proc.stdout}\n{sl_proc.stderr}"
+                    )
+
+                sliced_so = nxre_out / "libwild_seal_simd_sliced.so"
+                if not sliced_so.is_file():
+                    raise AssertionError(f"Missing compiled sliced shared library: {sliced_so}")
+                wlib = ctypes.CDLL(str(sliced_so))
+                wlib.wild_seal_simd.argtypes = [ctypes.c_uint64, ctypes.c_uint64, ctypes.c_uint64, ctypes.c_uint64]
+                wlib.wild_seal_simd.restype  = ctypes.c_uint64
+                tag = wlib.wild_seal_simd(0x1337CAFEBABE0001, 0x4E45585553524531, 0, 0)
+                if tag != 0x98CB7DB1C80C765C:
+                    raise AssertionError(
+                        f"dlopen(libwild_seal_simd_sliced.so) returned 0x{tag:016x}, expected 0x98cb7db1c80c765c"
+                    )
+
+                sv_proc = subprocess.run(
+                    [
+                        str(nxre_cli), "solve", str(src_pack), "compute_vault_token",
+                        "--ret", "0x1df8cfc551541af9", "-o", str(nxre_out),
+                    ],
+                    capture_output=True,
+                    text=True,
+                    timeout=45.0,
+                )
+                if sv_proc.returncode != 0 or "1337c0de" not in sv_proc.stdout.lower() or "eval=true" not in sv_proc.stdout.lower():
+                    raise AssertionError(
+                        f"nxre solve on packed .so failed:\n{sv_proc.stdout}\n{sv_proc.stderr}"
+                    )
+            finally:
+                if ext_wild.exists():
+                    ext_wild.unlink()
+
+            return "COM2 NXIO zero-repack slice matched 1000/1000 vectors (dlopen == 0x98cb7db1c80c765c) + QF_BV solve eval=True"
+
+        run_check(
+            results,
+            42,
+            "Zero-ISO-Repack nxre Host CLI (1000-Vector C99 Slice + dlopen + QF_BV Solve)",
+            check_42_nxre_zero_repack_cli,
         )
 
     finally:
@@ -1570,7 +1723,7 @@ def main() -> int:
 
     total_dt = time.monotonic() - suite_t0
     passed_n = sum(1 for r in results if r.passed)
-    total_n  = 38
+    total_n  = 42
 
     print(
         f"\n{C_CYAN}{C_BOLD}"
@@ -1579,7 +1732,7 @@ def main() -> int:
     )
     if len(results) == total_n and passed_n == total_n:
         print(
-            f"  {C_GREEN}{C_BOLD}ALL {passed_n}/{total_n} NEXUS-RE v10.0 APEX REGRESSION CHECKS PASSED!{C_RESET} "
+            f"  {C_GREEN}{C_BOLD}ALL {passed_n}/{total_n} NEXUS-RE v11.0 REGRESSION CHECKS PASSED{C_RESET} "
             f"{C_DIM}(total {total_dt:.2f}s){C_RESET}"
         )
         print(

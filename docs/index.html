@@ -15,7 +15,7 @@
     <div class="container nav-inner">
       <a href="#top" class="brand-mark" id="brand-home-link">
         <span>NEXUS-RE OS</span>
-        <span class="brand-code">v10.1</span>
+        <span class="brand-code">v11.0</span>
       </a>
       <nav class="nav-links" aria-label="主导航">
         <a href="#playground" id="nav-playground">在线终端</a>
@@ -29,7 +29,7 @@
       <div class="nav-actions">
         <a class="btn btn-secondary btn-sm" id="nav-guide-btn" href="https://github.com/overkazaf/nexus-re-os/blob/main/docs/USER_GUIDE_CN.md" target="_blank" rel="noopener">用户手册</a>
         <a class="btn btn-secondary btn-sm" id="nav-github-btn" href="https://github.com/overkazaf/nexus-re-os" target="_blank" rel="noopener">GitHub</a>
-        <a class="btn btn-primary btn-sm" id="nav-download-iso-btn" href="https://github.com/overkazaf/nexus-re-os/releases/tag/v10.1.0" target="_blank" rel="noopener">下载 ISO</a>
+        <a class="btn btn-primary btn-sm" id="nav-download-iso-btn" href="https://github.com/overkazaf/nexus-re-os/releases/tag/v11.0.0" target="_blank" rel="noopener">下载 ISO</a>
       </div>
     </div>
   </header>
@@ -39,17 +39,17 @@
     <section class="hero-section">
       <div class="container">
         <p class="hero-eyebrow">FREESTANDING C11/C++20 MICROKERNEL · 4-CORE SMP · x86_64 / PE32+ / ARM64 / RISC-V 64</p>
-        <h1 class="hero-title">基于裸机微内核的二进制逆向分析、硬件辅助插桩与跨架构沙箱系统</h1>
+        <h1 class="hero-title">基于裸机微内核的二进制逆向分析、多块 C99 函数切片与跨架构沙箱系统</h1>
         <p class="hero-lead">
-          无宿主 libc 依赖，单张 <strong>6.9 MB 可引导镜像（QEMU 冷启动约 1 秒）</strong> 集成四架构 SSA 伪 C 反编译器、Ring-3 页表隔离执行环境与 16 个可重定位内核插件。针对 Frida 与 Unidbg 受限的高强度对抗样本，提供 <strong><code>DR0-DR3</code> 零字节硬件断点、<code>CR4.TSD</code> 虚拟时钟、<code>W^X</code> 多波自修改代码捕获、离线 <code>ET_CORE</code> 堆内存水合、ARM64 内联 <code>SVC #0</code> 动态一致 <code>ProcFS</code> 及 <code>jnisolve</code> 伪造分支求逆</strong>，并支持直接导出不依赖 JVM 的标准 C99 代码。
+          无宿主 libc 依赖，单张 <strong>7.1 MB 可引导镜像（QEMU 冷启动约 1 秒）</strong> 集成四架构 SSA 伪 C 反编译器、支持原生 <code>-O2</code> SSE2/TLS 的 Ring-3 隔离沙箱与 16 个可重定位内核插件。提供宿主机免重打包命令入口 <strong><code>./nxre</code>（<code>COM2</code> <code>NXIO</code> 流式传输）、含循环与 <code>.rodata</code> S-Box/SSE2 的 C99 函数切片与 1,000 向量硬件对拍、64 槽零字节页表钩子 <code>pghook</code>、<code>CR4.TSD</code> 虚拟时钟、<code>W^X</code> 多波自修改代码捕获，以及 ARM64 内联 <code>SVC #0</code> 动态一致 <code>ProcFS</code> 与 <code>jnisolve</code> 伪造分支求逆</strong>。
         </p>
 
         <div class="topic-tags-row" aria-label="技术领域标签">
           <span class="topic-tag">reverse-engineering</span>
           <span class="topic-tag">operating-system</span>
           <span class="topic-tag">qemu</span>
-          <span class="topic-tag">decompiler</span>
-          <span class="topic-tag">hardware-breakpoints</span>
+          <span class="topic-tag">c99-function-slicer</span>
+          <span class="topic-tag">page-guard-hooks</span>
           <span class="topic-tag">arm64-jni</span>
           <span class="topic-tag">symbolic-execution</span>
           <span class="topic-tag">greybox-fuzzer</span>
@@ -62,8 +62,8 @@
           <a class="btn btn-primary" id="hero-playground-btn" href="#playground">
             打开浏览器交互终端
           </a>
-          <a class="btn btn-secondary" id="hero-release-btn" href="https://github.com/overkazaf/nexus-re-os/releases/tag/v10.1.0" target="_blank" rel="noopener">
-            获取 v10.1.0 发行版
+          <a class="btn btn-secondary" id="hero-release-btn" href="https://github.com/overkazaf/nexus-re-os/releases/tag/v11.0.0" target="_blank" rel="noopener">
+            获取 v11.0.0 发行版
           </a>
           <a class="btn btn-secondary" id="hero-guide-btn" href="https://github.com/overkazaf/nexus-re-os/blob/main/docs/USER_GUIDE_CN.md" target="_blank" rel="noopener">
             阅读完整用户手册
@@ -71,8 +71,8 @@
         </div>
 
         <div class="quickstart-strip">
-          <code id="quickstart-cmd">qemu-system-x86_64 -smp 4 -cdrom nexus-re.iso -m 512M -vga std -serial stdio</code>
-          <button type="button" class="copy-btn" id="copy-quickstart-btn" data-copy="qemu-system-x86_64 -smp 4 -cdrom nexus-re.iso -m 512M -vga std -serial stdio">复制命令</button>
+          <code id="quickstart-cmd">./nxre slice /path/to/lib.so wild_seal_simd -o out/ --verify 1000</code>
+          <button type="button" class="copy-btn" id="copy-quickstart-btn" data-copy="./nxre slice /path/to/lib.so wild_seal_simd -o out/ --verify 1000">复制命令</button>
         </div>
 
         <!-- ARCHITECTURE OVERVIEW BANNER -->
@@ -82,24 +82,24 @@
 
         <div class="metrics-strip">
           <div class="metric-item">
+            <div class="metric-val">1000-Vec C99</div>
+            <div class="metric-lbl">循环 + S-Box + SSE2 切片 · 千组硬件对拍验证</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-val">COM2 ./nxre</div>
+            <div class="metric-lbl">免重打包直传本地 .so/.dll · QF_BV SMT2 求解</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-val">64-Slot Guard</div>
+            <div class="metric-lbl">RO+NX 页表零字节钩子 + DR0-DR3 · 保持 CRC32</div>
+          </div>
+          <div class="metric-item">
             <div class="metric-val">ARM64 SVC + JNI</div>
             <div class="metric-lbl">内联 SVC #0 · 一致虚拟 ProcFS · jnisolve 门控求逆</div>
           </div>
           <div class="metric-item">
-            <div class="metric-val">DR0-DR3 Hook</div>
-            <div class="metric-lbl">兼容 Frida 脚本 · 代码段 0 字节写入 · 保持 CRC32</div>
-          </div>
-          <div class="metric-item">
-            <div class="metric-val">CR4.TSD + SMC</div>
-            <div class="metric-lbl">RDTSC 固定步长虚拟化 · W^X 页表捕获多波自修改代码</div>
-          </div>
-          <div class="metric-item">
-            <div class="metric-val">C99 Export</div>
-            <div class="metric-lbl">导出独立 C99 源码/头文件、Python3 脚本与裁剪微镜像</div>
-          </div>
-          <div class="metric-item">
-            <div class="metric-val">38 / 38</div>
-            <div class="metric-lbl">双次冷重启 QEMU 4 核 SMP 与宿主机 gcc/dlopen 回归测试</div>
+            <div class="metric-val">42 / 42</div>
+            <div class="metric-lbl">双冷重启 QEMU 4 核 SMP + 免重打包 nxre 回归测试</div>
           </div>
         </div>
 
@@ -124,7 +124,7 @@
           <div class="section-kicker">INTERACTIVE WORKBENCH PREVIEW</div>
           <h2 class="section-title">在线交互终端与多视图代码面板</h2>
           <p class="section-desc">
-            选择顶部预设样本，或在右侧命令行输入 <code>help</code>、<code>jnivfs status</code>、<code>jnirun</code>、<code>jnisolve</code>、<code>frida run</code>、<code>smc waves</code>、<code>sofix dump</code>、<code>pdc</code>、<code>angr solve</code>、<code>fuzz</code> 查看输出与左侧反编译视图变化。
+            选择顶部预设样本，或在右侧命令行输入 <code>help</code>、<code>slice verify</code>、<code>pghook status</code>、<code>cowsnap diff</code>、<code>smt2 export</code>、<code>jnisolve</code>、<code>frida run</code>、<code>smc waves</code>、<code>sofix dump</code>、<code>pdc</code>、<code>angr solve</code> 查看输出与左侧代码视图变化。
           </p>
         </div>
 
@@ -292,21 +292,20 @@
         <div class="advice-grid">
           <div class="advice-card">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
-              <h3 style="margin-bottom:0;">1. 导入外部样本并提取分析结果</h3>
-              <button type="button" class="copy-btn" id="copy-cookbook-1" data-copy="python3 targets/tools/nxartifact.py mini-iso --target ./my_lib.so -o build/my.iso&#10;make artifacts">复制命令</button>
+              <h3 style="margin-bottom:0;">1. 零重打包导入外部样本并导出千组对拍 C99</h3>
+              <button type="button" class="copy-btn" id="copy-cookbook-1" data-copy="./nxre inspect ./my_lib.so&#10;./nxre slice ./my_lib.so target_func -o ./lifted_func.c --verify 1000&#10;gcc -O2 -shared -fPIC ./lifted_func.c -o ./liblifted.so">复制命令</button>
             </div>
-            <p>使用 <code>nxartifact.py mini-iso --target</code> 将外部二进制打包至独立启动镜像；在系统内使用 <code>disk/</code> 前缀写入持久化磁盘，关机后执行 <code>make artifacts</code> 提取至宿主机：</p>
-            <pre class="terminal-body" style="margin-top:12px; font-size:0.79rem; padding:12px; border-radius:8px; min-height:170px;"># [宿主机] 生成包含目标样本的裁剪镜像并挂载持久盘启动
-python3 targets/tools/nxartifact.py mini-iso --target ./my_lib.so -o build/my.iso
-qemu-system-x86_64 -smp 4 -m 512M -cdrom build/my.iso \
-  -drive file=build/persist.img,format=raw,if=ide,index=0 -display none -serial stdio
+            <p>直接使用宿主机根目录 <code>./nxre</code> 经 <code>COM2</code> <code>NXIO</code> 二进制总线流式传入任意外部 <code>.so</code> / <code>.dll</code> / <code>.elf</code>，无需重打包 ISO 即可完成多基本块 C99 切片、1,000 组硬件随机对拍与 <code>SMT-LIB2</code> 求解：</p>
+            <pre class="terminal-body" style="margin-top:12px; font-size:0.79rem; padding:12px; border-radius:8px; min-height:170px;"># [宿主机] 零重打包巡检外部样本并导出经 1,000 组随机向量验证的独立 C99 源码
+./nxre inspect ./my_lib.so
+./nxre slice ./my_lib.so target_func -o ./lifted_func.c --verify 1000
+gcc -O2 -shared -fPIC ./lifted_func.c -o ./liblifted.so
 
-# [OS 内] 分析并将产物写入 disk/ 分区
-nexus&gt; open samples/my_lib.so ; sofix dump disk/clean.so
-nexus&gt; bundle pack disk/my_lib_sdk.tar ; poweroff
+# [宿主机] 64 位符号求逆并同步导出 Z3/Bitwuzla 标准 QF_BV 脚本
+./nxre solve ./my_lib.so target_func --ret 0x1df8cfc551541af9 --smt2 ./gate.smt2
 
-# [宿主机] 提取并解包至 build/exported_artifacts/
-make artifacts</pre>
+# [可选] 生成单样本独立可引导微镜像 (~6.4MB ISO)
+python3 targets/tools/nxartifact.py mini-iso --target ./my_lib.so -o build/my.iso</pre>
           </div>
 
           <div class="advice-card">
@@ -555,7 +554,7 @@ gcc -O2 -shared -fPIC -Wall \
             <tbody id="comp-tbody">
               <tr data-cat="mobile">
                 <td><strong>代码 CRC 自检、RDTSC 测时与多波 SMC</strong></td>
-                <td class="col-nexus">DR0-DR3 零字节断点 + CR4.TSD 固定步长时钟 + W^X 页表多波脱壳</td>
+                <td class="col-nexus">DR0-DR3 + 64 槽 RO+NX 页保护零字节钩子 (pghook) + CR4.TSD 时钟 + W^X 多波脱壳</td>
                 <td>静态分析为主，动态需配外部调试器</td>
                 <td>无内置硬件级反测时沙箱</td>
                 <td>Inline Hook 修改 .text 易触发自检，用户态无法拦截 RDTSC</td>
@@ -591,7 +590,7 @@ gcc -O2 -shared -fPIC -Wall \
               </tr>
               <tr data-cat="runtime">
                 <td><strong>还原代码导出与服务端集成</strong></td>
-                <td class="col-nexus">导出独立 C99 .c/.h、Python3 对拍脚本、修复库与 6.2MB 微镜像</td>
+                <td class="col-nexus">多基本块/SSE2/S-Box C99 切片 + 1,000 组硬件随机对拍 (./nxre slice) + 微镜像</td>
                 <td>导出伪 C 文本，不可直接编译</td>
                 <td>导出伪 C 文本，不可直接编译</td>
                 <td>Unidbg 运行依赖 JVM 环境</td>
@@ -609,7 +608,7 @@ gcc -O2 -shared -fPIC -Wall \
               </tr>
               <tr data-cat="runtime">
                 <td><strong>运行形态与宿主依赖</strong></td>
-                <td class="col-nexus">独立可引导微内核镜像 (~6.9MB ISO，仅需 QEMU)</td>
+                <td class="col-nexus">独立可引导微内核镜像 (~7.1MB ISO) + ./nxre COM2 零重打包流式导入</td>
                 <td>桌面原生软件 (Win/macOS/Linux)</td>
                 <td>桌面软件 (依赖 Java JVM)</td>
                 <td>需测试设备/模拟器与 Java/Maven 环境</td>
@@ -626,8 +625,8 @@ gcc -O2 -shared -fPIC -Wall \
                 <td>Python 与求解器依赖配置相对复杂</td>
               </tr>
               <tr data-cat="runtime">
-                <td><strong>执行隔离机制</strong></td>
-                <td class="col-nexus">x86_64 CPL=3 用户态页表 + 128MB 4-KiB W^X 权限隔离</td>
+                <td><strong>执行隔离机制与真实二进制兼容</strong></td>
+                <td class="col-nexus">CPL=3 W^X 页表 + FXSAVE64 XMM 隔离 + IA32_FS_BASE TLS + 4-KiB cowsnap</td>
                 <td>本地调试需另配虚拟机隔离</td>
                 <td>无内置样本执行沙箱</td>
                 <td>Unidbg 基于 Unicorn 用户态指令模拟</td>
@@ -636,7 +635,7 @@ gcc -O2 -shared -fPIC -Wall \
               </tr>
               <tr data-cat="analysis">
                 <td><strong>多架构伪 C 反编译与中间表示</strong></td>
-                <td class="col-nexus">内置 x86_64/Win64/ARM64/RV64 伪 C 与 NXIR SSA</td>
+                <td class="col-nexus">内置 x86_64 (含 SSE2/FS_BASE)/Win64/ARM64/RV64 伪 C 与 NXIR SSA</td>
                 <td>成熟商业反编译器（按架构授权）</td>
                 <td>支持数十种架构反编译（开源核心优势）</td>
                 <td>无静态反编译与伪代码生成</td>
@@ -654,7 +653,7 @@ gcc -O2 -shared -fPIC -Wall \
               </tr>
               <tr data-cat="security">
                 <td><strong>符号执行与位向量约束求解</strong></td>
-                <td class="col-nexus">内置 symexec / angr / jnisolve，求解结果直接回灌校验</td>
+                <td class="col-nexus">内置 symexec / angr / jnisolve + 标准 SMT-LIB2 QF_BV 脚本导出 (smt2)</td>
                 <td>需借助外部 Z3 插件</td>
                 <td>需编写脚本桥接外部求解器</td>
                 <td>需另行桥接外部求解库</td>
@@ -685,17 +684,17 @@ gcc -O2 -shared -fPIC -Wall \
       </div>
     </section>
 
-    <!-- SECTION 8: 16 DYNAMIC PLUGINS & KERNEL COMMAND SEARCH -->
+    <!-- SECTION 8: DYNAMIC PLUGINS & KERNEL COMMAND SEARCH -->
     <section class="section" id="plugins">
       <div class="container">
         <div class="section-header">
           <div class="section-kicker">PLUGINS &amp; COMMAND REFERENCE</div>
           <h2 class="section-title">内置 .rpl 插件与内核分析命令检索</h2>
-          <p class="section-desc">所有插件以 ELF64 可重定位目标文件 (.rpl) 编译，启动时自动重定位至 0x03000000 插件区，也支持运行期通过 COM2 串口动态加载。</p>
+          <p class="section-desc">所有插件以 ELF64 可重定位目标文件 (.rpl) 编译，启动时自动重定位至 0x03000000 插件区，也支持运行期通过 COM2 串口动态加载或由 ./nxre 宿主机命令行直接驱动。</p>
         </div>
 
         <div class="search-bar-row">
-          <input type="search" id="plugin-search-input" class="search-input" placeholder="按名称或功能筛选，如：jnisolve、jnivfs、frida、vclock、smc、sofix、bundle、angr、fuzz..." aria-label="检索插件或命令" />
+          <input type="search" id="plugin-search-input" class="search-input" placeholder="按名称或功能筛选，如：slice、pghook、cowsnap、smt2、nxre、jnisolve、frida、vclock、smc、sofix..." aria-label="检索插件或命令" />
         </div>
 
         <div class="plugin-grid" id="plugin-grid"></div>
@@ -712,8 +711,8 @@ gcc -O2 -shared -fPIC -Wall \
         <a href="#playground" id="footer-playground-link">在线终端</a>
         <a href="https://github.com/overkazaf/nexus-re-os/blob/main/docs/USER_GUIDE_CN.md" target="_blank" rel="noopener" id="footer-guide-link">用户手册</a>
         <a href="https://github.com/overkazaf/nexus-re-os" target="_blank" rel="noopener" id="footer-repo-link">GitHub</a>
-        <a href="https://github.com/overkazaf/nexus-re-os/releases/tag/v10.1.0" target="_blank" rel="noopener" id="footer-releases-link">Releases</a>
-        <a href="https://github.com/overkazaf/nexus-re-os/actions" target="_blank" rel="noopener" id="footer-ci-link">CI (38/38)</a>
+        <a href="https://github.com/overkazaf/nexus-re-os/releases/tag/v11.0.0" target="_blank" rel="noopener" id="footer-releases-link">Releases</a>
+        <a href="https://github.com/overkazaf/nexus-re-os/actions" target="_blank" rel="noopener" id="footer-ci-link">CI (42/42)</a>
       </div>
     </div>
   </footer>

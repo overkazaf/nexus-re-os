@@ -8,7 +8,9 @@
 #include "drivers.h"
 #include "exec_trace.h"
 #include "frida_dsl.h"
+#include "func_slicer.h"
 #include "fuzzer.h"
+#include "host_io_stealth.h"
 #include "klibc.h"
 #include "memory.h"
 #include "minidump_loader.h"
@@ -68,19 +70,19 @@ void print_boot_banner() {
                   " | |\\  | |___ /  \\| |_| |___) |_____|  _ <| |___  | |_| |___) |\n"
                   " |_| \\_|_____/_/\\_\\\\___/|____/      |_| \\_\\_____|  \\___/|____/ \n");
     kprintf_color(COLOR_NEON_MAGENTA, "\x1b[95m",
-                  " :: NEXUS-RE OS v10.0 APEX | 4-Core SMP APIC | Anti-Frida + Anti-Unidbg (Raw SVC/ProcFS/CNTVCT/jnisolve) | 16 .rpl Plugins ::\n");
+                  " :: NEXUS-RE OS v11.0 | 4-Core SMP APIC | Ring-3 SIMD/TLS + Multi-Block C99 Slicer + COM2 NXIO | 16 .rpl Plugins ::\n");
 
     if (g_fb.available) {
         kprintf_color(COLOR_NEON_GREEN, "\x1b[92m",
-                      "[BOOT] NEXUS-RE OS v10.0 APEX | 4-Core SMP APIC | Anti-Frida + Anti-Unidbg + Live-Dump + SoFixer + Zero-Mock JNI + angr + Forge | Display: %ux%ux32bpp @ 0x%llx\n",
+                      "[BOOT] NEXUS-RE OS v11.0 | 4-Core SMP APIC | Ring-3 SIMD/TLS + C99 Slicer + Page-Guard Hooks + Anti-Frida/Unidbg | Display: %ux%ux32bpp @ 0x%llx\n",
                       g_fb.width, g_fb.height, (unsigned long long)(uintptr_t)g_fb.hw_fb);
     } else {
         kprintf_color(COLOR_NEON_AMBER, "\x1b[93m",
-                      "[BOOT] NEXUS-RE OS v10.0 APEX | 4-Core SMP APIC | Anti-Frida + Anti-Unidbg + Live-Dump + SoFixer + Zero-Mock JNI + angr + Forge | Display: Headless ANSI Serial COM1\n");
+                      "[BOOT] NEXUS-RE OS v11.0 | 4-Core SMP APIC | Ring-3 SIMD/TLS + C99 Slicer + Page-Guard Hooks + Anti-Frida/Unidbg | Display: Headless ANSI Serial COM1\n");
     }
 
     kprintf_color(COLOR_NEON_GREEN, "\x1b[92m",
-                  "[BOOT] SMP APIC Pool: %u / %u x86_64 vCPU cores active | Ring-3 CPL=3 W^X | CR4.TSD VClock + DR0-DR3 Frida + Raw-SVC/jnisolve + SoFixer + angr\n",
+                  "[BOOT] SMP APIC Pool: %u / %u x86_64 vCPU cores active | Ring-3 CPL=3 W^X FXSAVE64/TLS | Page-Guard + VClock + Raw-SVC/jnisolve + SoFixer + angr\n",
                   (unsigned)smp_online_count(),
                   (unsigned)smp_cpu_count());
 
@@ -139,12 +141,14 @@ extern "C" void kmain(uint32_t magic, uint64_t mb2_addr) {
     trace_engine_init();
     angr_engine_init();
     bundler_init();
+    func_slicer_init();
     minidump_init();
     frida_dsl_init();
     vclock_smc_init();
     proj_db_init();
     til_init();
     sandbox_init();
+    host_io_stealth_init();
     ttd_init();
     cov_init();
     fuzz_init();

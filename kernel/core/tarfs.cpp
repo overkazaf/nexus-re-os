@@ -131,9 +131,10 @@ extern "C" void tarfs_init(const void *tar_addr, size_t tar_size) {
         if ((tf == '0' || tf == '\0') && norm[0] != '\0') {
             tarfs_entry_t *ent = &g_entries[g_entry_count++];
             kstrcpy(ent->name, norm);
-            ent->data       = (uint8_t *)(base + data_off);
-            ent->size       = file_size;
-            ent->is_dynamic = false;
+            ent->data          = (uint8_t *)(base + data_off);
+            ent->size          = file_size;
+            ent->is_dynamic    = false;
+            ent->is_enterprise = false;
         }
 
         const size_t aligned_data = (file_size + 511ULL) & ~511ULL;
@@ -174,10 +175,43 @@ extern "C" bool tarfs_write_file(const char *path, const void *data, size_t size
         return false;
     }
 
-    uint8_t *copy = (uint8_t *)kmalloc(size ? size : 1);
+    const size_t alloc_sz = (size > 0U) ? size : 1U;
+    bool         use_ent  = false;
+    uint8_t     *copy     = nullptr;
+
+    if (size >= (256U * 1024U)) {
+        copy = (uint8_t *)enterprise_alloc(alloc_sz);
+        if (copy != nullptr) {
+            use_ent = true;
+        } else {
+            copy    = (uint8_t *)kmalloc(alloc_sz);
+            use_ent = false;
+        }
+    } else {
+        copy = (uint8_t *)kmalloc(alloc_sz);
+        if (copy != nullptr) {
+            use_ent = false;
+        } else {
+            copy = (uint8_t *)enterprise_alloc(alloc_sz);
+            if (copy != nullptr) {
+                use_ent = true;
+            }
+        }
+    }
+
     if (!copy) {
         return false;
     }
+
+    const uintptr_t copy_addr = (uintptr_t)copy;
+    if (copy_addr >= (uintptr_t)NEXUS_ENTERPRISE_HEAP_BASE &&
+        copy_addr < (uintptr_t)(NEXUS_ENTERPRISE_HEAP_BASE + NEXUS_ENTERPRISE_HEAP_SIZE)) {
+        use_ent = true;
+    } else if (copy_addr >= (uintptr_t)NEXUS_HEAP_BASE &&
+               copy_addr < (uintptr_t)(NEXUS_HEAP_BASE + NEXUS_HEAP_SIZE)) {
+        use_ent = false;
+    }
+
     if (size > 0) {
         kmemcpy(copy, data, size);
     } else {
@@ -188,24 +222,34 @@ extern "C" bool tarfs_write_file(const char *path, const void *data, size_t size
     for (int i = 0; i < g_entry_count; ++i) {
         if (kstrcmp(g_entries[i].name, norm) == 0) {
             if (g_entries[i].is_dynamic && g_entries[i].data) {
-                kfree(g_entries[i].data);
+                if (g_entries[i].is_enterprise) {
+                    enterprise_free(g_entries[i].data);
+                } else {
+                    kfree(g_entries[i].data);
+                }
             }
-            g_entries[i].data       = copy;
-            g_entries[i].size       = size;
-            g_entries[i].is_dynamic = true;
+            g_entries[i].data          = copy;
+            g_entries[i].size          = size;
+            g_entries[i].is_dynamic    = true;
+            g_entries[i].is_enterprise = use_ent;
             return true;
         }
     }
 
     if (g_entry_count >= TARFS_MAX_FILES) {
-        kfree(copy);
+        if (use_ent) {
+            enterprise_free(copy);
+        } else {
+            kfree(copy);
+        }
         return false;
     }
 
     tarfs_entry_t *ent = &g_entries[g_entry_count++];
     kstrcpy(ent->name, norm);
-    ent->data       = copy;
-    ent->size       = size;
-    ent->is_dynamic = true;
+    ent->data          = copy;
+    ent->size          = size;
+    ent->is_dynamic    = true;
+    ent->is_enterprise = use_ent;
     return true;
 }

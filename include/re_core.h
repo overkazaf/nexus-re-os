@@ -5,16 +5,17 @@
 
 EXTERN_C_BEGIN
 
-#define RE_MAX_SECTIONS   32
-#define RE_MAX_SEGMENTS   16
-#define RE_MAX_SYMBOLS    256
-#define RE_MAX_STRINGS    256
-#define RE_MAX_XREFS      512
+#define RE_MAX_SECTIONS   64
+#define RE_MAX_SEGMENTS   32
+#define RE_MAX_SYMBOLS    1024
+#define RE_MAX_STRINGS    512
+#define RE_MAX_XREFS      2048
 #define RE_MAX_COMMENTS   256
 #define RE_MAX_BOOKMARKS  64
 #define RE_MAX_PATCHES    256
-#define RE_MAX_FUNCTIONS  128
-#define RE_MAX_CFG_BLOCKS 64
+#define RE_MAX_FUNCTIONS  512
+#define RE_MAX_CFG_BLOCKS 256
+#define RE_MAX_IMPORTS    128
 
 typedef struct {
     char     name[32];
@@ -149,7 +150,7 @@ typedef struct {
         uint64_t iat_vaddr;
         uint64_t thunk_vaddr;
         uint32_t winapi_id;
-    } imports[64];
+    } imports[128];
 } re_target_t;
 
 extern re_target_t g_target;

@@ -160,6 +160,8 @@ long_mode_entry:
     and rsp, -16
     xor rbp, rbp
 
+    call arch_enable_fpu_sse
+
     mov edi, dword [rel saved_mb2_magic]
     mov esi, dword [rel saved_mb2_addr]     ; zero-extends 32-bit phys addr to 64-bit RSI
     call kmain
@@ -168,6 +170,32 @@ long_mode_entry:
     cli
     hlt
     jmp .halt_loop
+
+; void arch_enable_fpu_sse(void)
+; Configure CR0 (clear EM/TS, set MP), CR4 (set OSFXSR/OSXMMEXCPT), and initialize x87 FPU
+global arch_enable_fpu_sse
+arch_enable_fpu_sse:
+    mov rax, cr0
+    and rax, ~((1 << 2) | (1 << 3))
+    or  rax, (1 << 1)
+    mov cr0, rax
+    mov rax, cr4
+    or  rax, (1 << 9) | (1 << 10)
+    mov cr4, rax
+    fninit
+    ret
+
+; void arch_fxsave64(void *buf_512_aligned16)
+global arch_fxsave64
+arch_fxsave64:
+    fxsave64 [rdi]
+    ret
+
+; void arch_fxrstor64(const void *buf_512_aligned16)
+global arch_fxrstor64
+arch_fxrstor64:
+    fxrstor64 [rdi]
+    ret
 
 ; void gdt_tss_load(const void *gdtr_ptr, uint16_t tss_selector)
 global gdt_tss_load

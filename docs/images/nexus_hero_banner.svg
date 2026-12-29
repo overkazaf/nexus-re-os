@@ -125,19 +125,19 @@
       <circle cx="54" cy="56" r="5.5" fill="#059669" opacity="0.28" class="pulse-ring"/>
       <circle cx="54" cy="56" r="3.5" fill="#059669"/>
     </g>
-<text x="68" y="61" class="mono" font-size="11.2" font-weight="700" letter-spacing="0.3" fill="#059669">ANTI-FRIDA RING-0 · ANTI-UNIDBG 4D · SOFIXER · ANGR · C99 CODE EXPORT · v10.1</text>
+<text x="68" y="61" class="mono" font-size="11.2" font-weight="700" letter-spacing="0.3" fill="#059669">RING-3 SIMD/TLS · MULTI-BLOCK C99 SLICER · COM2 NXIO · ANTI-FRIDA/UNIDBG · v11.0</text>
 <text x="46" y="114" class="sans" font-size="40" font-weight="800" letter-spacing="-0.8" fill="#0F172A">NEXUS-RE OS</text>
 
     <g>
       <rect x="334" y="84" width="142" height="30" rx="15" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
-      <text x="405.0" y="103.5" text-anchor="middle" class="mono" font-size="12.5" font-weight="700" fill="#2563EB">v10.1 APEX</text>
+      <text x="405.0" y="103.5" text-anchor="middle" class="mono" font-size="12.5" font-weight="700" fill="#2563EB">v11.0 CORE</text>
     </g>
-<text x="46" y="156" class="sans" font-size="17.2" font-weight="600" fill="#334155">硬件断点零字节插桩 · ARM64 系统调用模拟 · ELF 重建与 C99 导出微内核</text>
-<text x="46" y="188" class="sans" font-size="13" fill="#64748B">处理 CRC32/RDTSC/SMC 与内联 SVC#0/伪造分支 · 导出独立 C99 源码、Python 脚本与裁剪微镜像</text>
+<text x="46" y="156" class="sans" font-size="17.2" font-weight="600" fill="#334155">多基本块 C99 函数切片 · 免重打包 nxre CLI · 零字节页表插桩 · ARM64 系统调用沙箱</text>
+<text x="46" y="188" class="sans" font-size="13" fill="#64748B">原生执行 -O2 SSE2/TLS 编译产物 · 1000 向量硬件对拍 C99 提取 · 处理 CRC32/RDTSC/SMC 与内联 SVC#0</text>
 
     <g>
       <rect x="46" y="214" width="186" height="30" rx="15" fill="#F0F9FF" stroke="#BAE6FD" stroke-width="1"/>
-      <text x="139.0" y="233.5" text-anchor="middle" class="sans" font-size="12.5" font-weight="600" fill="#0284C7">损坏 .so 脱壳重建 SoFixer</text>
+      <text x="139.0" y="233.5" text-anchor="middle" class="sans" font-size="12.5" font-weight="600" fill="#0284C7">多块 S-Box/SSE2 C99 切片</text>
     </g>
 
     <g>
@@ -147,27 +147,27 @@
 
     <g>
       <rect x="434" y="214" width="182" height="30" rx="15" fill="#FFFBEB" stroke="#FDE68A" stroke-width="1"/>
-      <text x="525.0" y="233.5" text-anchor="middle" class="sans" font-size="12.5" font-weight="600" fill="#D97706">angr 路径 &amp; Claripy 求解</text>
+      <text x="525.0" y="233.5" text-anchor="middle" class="sans" font-size="12.5" font-weight="600" fill="#D97706">angr 求解 &amp; QF_BV SMT2</text>
     </g>
 
     <g>
       <rect x="46" y="254" width="186" height="30" rx="15" fill="#F0FDFA" stroke="#99F6E4" stroke-width="1"/>
-      <text x="139.0" y="273.5" text-anchor="middle" class="sans" font-size="12.5" font-weight="600" fill="#0D9488">独立导出: C99/Py/微镜像</text>
+      <text x="139.0" y="273.5" text-anchor="middle" class="sans" font-size="12.5" font-weight="600" fill="#0D9488">免重打包 COM2 nxre CLI</text>
     </g>
 
     <g>
       <rect x="242" y="254" width="182" height="30" rx="15" fill="#FFF1F2" stroke="#FECDD3" stroke-width="1"/>
-      <text x="333.0" y="273.5" text-anchor="middle" class="sans" font-size="12.5" font-weight="600" fill="#E11D48">反 Frida 0字节 DR0 Hook</text>
+      <text x="333.0" y="273.5" text-anchor="middle" class="sans" font-size="12.5" font-weight="600" fill="#E11D48">64 槽位 0字节 Page-Guard</text>
     </g>
 
     <g>
       <rect x="434" y="254" width="182" height="30" rx="15" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
-      <text x="525.0" y="273.5" text-anchor="middle" class="sans" font-size="12.5" font-weight="600" fill="#2563EB">4 核 SMP 千函数 O(1) 索引</text>
+      <text x="525.0" y="273.5" text-anchor="middle" class="sans" font-size="12.5" font-weight="600" fill="#2563EB">Ring-3 SIMD + TLS 栈保护</text>
     </g>
 <g filter="url(#chip-shadow)">
   <rect x="46" y="308" width="570" height="72" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2"/>
-  <text x="64" y="332" class="mono" font-size="11.5" font-weight="700" fill="#64748B">ONE-LINE QEMU / 5-CASE AI AUTONOMOUS DEMO (`make run` OR `make demo`)</text>
-  <text x="64" y="359" class="mono" font-size="13" font-weight="600" fill="#0F172A">$ qemu-system-x86_64 -smp 4 -cdrom nexus-re.iso -m 512M -vga std</text>
+  <text x="64" y="332" class="mono" font-size="11.5" font-weight="700" fill="#64748B">ZERO-ISO-REPACK HOST CLI (`./nxre`) &amp; 6-CASE AUTOMATED SUITE (`make demo`)</text>
+  <text x="64" y="359" class="mono" font-size="12.5" font-weight="600" fill="#0F172A">$ ./nxre slice /path/to/lib.so wild_seal_simd -o out/ --verify 1000</text>
 </g>
 <path id="hero-bus-1" d="M 820 124 C 820 152, 820 160, 820 184" fill="none" stroke="#93C5FD" stroke-width="2" class="flow-line"/>
 <path id="hero-bus-2" d="M 1060 124 C 1060 152, 1060 160, 1060 184" fill="none" stroke="#6EE7B7" stroke-width="2" class="flow-line"/>
@@ -176,33 +176,33 @@
 <g class="float-slow" filter="url(#card-shadow)">
   <rect x="668" y="44" width="564" height="82" rx="14" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.5"/>
   <rect x="668" y="44" width="8" height="82" rx="4" fill="#2563EB"/>
-  <text x="692" y="72" class="sans" font-size="15" font-weight="700" fill="#0F172A">1280x800 图形工作台 · 双串口 MCP 接口 · C99 产物导出</text>
-  <text x="692" y="96" class="mono" font-size="11.5" fill="#475569">jnisolve · frida · vclock · smc · sofix · angr · bundle pack</text>
+  <text x="692" y="72" class="sans" font-size="15" font-weight="700" fill="#0F172A">1280x800 图形工作台 · COM2 NXIO 免重打包 · 1000 向量对拍</text>
+  <text x="692" y="96" class="mono" font-size="11.5" fill="#475569">slice · pghook · cowsnap · smt2 · jnisolve · frida · sofix · angr</text>
 
     <g>
       <rect x="1126" y="56" width="88" height="24" rx="12" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
-      <text x="1170.0" y="71.96" text-anchor="middle" class="mono" font-size="11" font-weight="600" fill="#2563EB">AI + VBE</text>
+      <text x="1170.0" y="71.96" text-anchor="middle" class="mono" font-size="11" font-weight="600" fill="#2563EB">NXRE + VBE</text>
     </g>
 </g>
 <g class="float-mid" filter="url(#card-shadow)">
   <rect x="668" y="176" width="272" height="90" rx="14" fill="#FFFFFF" stroke="#A7F3D0" stroke-width="1.5"/>
   <rect x="668" y="176" width="8" height="90" rx="4" fill="#059669"/>
-  <text x="690" y="204" class="sans" font-size="14.5" font-weight="700" fill="#0F172A">ARM64 内联 SVC 与门控求逆</text>
-  <text x="690" y="226" class="mono" font-size="11.5" fill="#059669">Raw SVC#0 · ProcFS · jnisolve</text>
-  <text x="690" y="246" class="sans" font-size="12" fill="#64748B">236 槽 JNIEnv + 伪造签名分支检测</text>
+  <text x="690" y="204" class="sans" font-size="14.5" font-weight="700" fill="#0F172A">多块函数 C99 切片与对拍</text>
+  <text x="690" y="226" class="mono" font-size="11.5" fill="#059669">Loops · .rodata S-Box · SSE2</text>
+  <text x="690" y="246" class="sans" font-size="12" fill="#64748B">1000/1000 随机向量硬件等价验证</text>
 </g>
 <g class="float-mid" filter="url(#card-shadow)">
   <rect x="960" y="176" width="272" height="90" rx="14" fill="#FFFFFF" stroke="#FECDD3" stroke-width="1.5"/>
   <rect x="960" y="176" width="8" height="90" rx="4" fill="#E11D48"/>
-  <text x="982" y="204" class="sans" font-size="14.5" font-weight="700" fill="#0F172A">Ring-0 硬件断点与 C99 导出</text>
-  <text x="982" y="226" class="mono" font-size="11.5" fill="#E11D48">DR0-DR3 · CR4.TSD · W⊕X SMC</text>
-  <text x="982" y="246" class="sans" font-size="12" fill="#64748B">代码段 0 字节写入 + 标准 C99 源码</text>
+  <text x="982" y="204" class="sans" font-size="14.5" font-weight="700" fill="#0F172A">零字节插桩与跨架构沙箱</text>
+  <text x="982" y="226" class="mono" font-size="11.5" fill="#E11D48">64-Slot pghook · Raw SVC#0</text>
+  <text x="982" y="246" class="sans" font-size="12" fill="#64748B">.text 0 字节写入 + jnisolve 门控求逆</text>
 </g>
 <g class="float-fast" filter="url(#card-shadow)">
   <rect x="668" y="308" width="564" height="76" rx="14" fill="#FFFFFF" stroke="#FDE68A" stroke-width="1.5"/>
   <rect x="668" y="308" width="8" height="76" rx="4" fill="#D97706"/>
   <text x="692" y="335" class="sans" font-size="14.5" font-weight="700" fill="#0F172A">Ring-0 四核 SMP 并行微内核 &amp; 320MB 零跳板地址空间</text>
-  <text x="692" y="359" class="mono" font-size="11.5" fill="#64748B">38/38 QEMU+HOST PASS · ET_CORE + .SO + .DLL + ARM64 + RV64</text>
+  <text x="692" y="359" class="mono" font-size="11.5" fill="#64748B">42/42 QEMU+NXRE PASS · FXSAVE64 SIMD · FS_BASE TLS · 4-KiB CoW</text>
   <g transform="translate(1072, 322)">
     <text x="0" y="10" class="mono" font-size="10.5" font-weight="700" fill="#D97706">SMP 4-CORE LIVE</text>
     <rect x="0" y="18" width="138" height="6" rx="3" fill="#FEF3C7"/>

@@ -47,6 +47,11 @@ static const char *const kSegRegs[8] = {
     "es", "cs", "ss", "ds", "fs", "gs", "seg6", "seg7"
 };
 
+static const char *const kXmmRegs[16] = {
+    "xmm0",  "xmm1",  "xmm2",  "xmm3",  "xmm4",  "xmm5",  "xmm6",  "xmm7",
+    "xmm8",  "xmm9",  "xmm10", "xmm11", "xmm12", "xmm13", "xmm14", "xmm15"
+};
+
 typedef struct {
     const uint8_t *buf;
     size_t         avail;
@@ -98,10 +103,11 @@ static const char *reg_name(uint8_t idx, int size_bytes, bool has_rex) {
 
 static const char *size_ptr_prefix(int size_bytes) {
     switch (size_bytes) {
-        case 1: return "byte ptr ";
-        case 2: return "word ptr ";
-        case 4: return "dword ptr ";
-        case 8: return "qword ptr ";
+        case 1:  return "byte ptr ";
+        case 2:  return "word ptr ";
+        case 4:  return "dword ptr ";
+        case 8:  return "qword ptr ";
+        case 16: return "xmmword ptr ";
         default: return "";
     }
 }
@@ -245,7 +251,7 @@ static void format_rm_operand(const disasm_ctx_t *ctx,
         return;
     }
 
-    const char *sz_pfx  = show_mem_size ? size_ptr_prefix(op_size) : "";
+    const char *sz_pfx  = (show_mem_size || ctx->seg_pfx != nullptr) ? size_ptr_prefix(op_size) : "";
     const char *seg_pfx = ctx->seg_pfx ? ctx->seg_pfx : "";
     int addr_sz         = ctx->pfx_67 ? 4 : 8;
 
@@ -303,10 +309,15 @@ static void format_rm_operand(const disasm_ctx_t *ctx,
     }
 
     if (!has_term) {
-        // Absolute disp32 addressing [0x...]
-        uint64_t abs_addr = (uint64_t)(int64_t)m->disp;
-        if (ctx->pfx_67) abs_addr &= 0xFFFFFFFFULL;
-        ksnprintf(inner, sizeof(inner), "0x%llx", (unsigned long long)abs_addr);
+        // Absolute disp32 addressing [0x...] (with signed TLS offset formatting for fs:/gs:)
+        if (ctx->seg_pfx != nullptr && m->disp < 0) {
+            uint32_t mag = (uint32_t)(-(int64_t)m->disp);
+            ksnprintf(inner, sizeof(inner), "-0x%x", mag);
+        } else {
+            uint64_t abs_addr = (uint64_t)(int64_t)m->disp;
+            if (ctx->pfx_67) abs_addr &= 0xFFFFFFFFULL;
+            ksnprintf(inner, sizeof(inner), "0x%llx", (unsigned long long)abs_addr);
+        }
     } else if (m->has_disp && m->disp != 0) {
         char combined[40];
         if (m->disp > 0) {
@@ -320,6 +331,21 @@ static void format_rm_operand(const disasm_ctx_t *ctx,
     }
 
     ksnprintf(out_str, out_cap, "%s%s[%s]", sz_pfx, seg_pfx, inner);
+}
+
+static void format_xmm_rm_operand(const disasm_ctx_t *ctx,
+                                  const modrm_info_t *m,
+                                  int mem_bytes,
+                                  char *out_str,
+                                  size_t out_cap,
+                                  nexus_insn_t *insn,
+                                  bool *out_rip_used) {
+    if (m->is_reg) {
+        if (out_rip_used) *out_rip_used = false;
+        ksnprintf(out_str, out_cap, "%s", kXmmRegs[m->rm & 15U]);
+        return;
+    }
+    format_rm_operand(ctx, m, mem_bytes, true, out_str, out_cap, insn, out_rip_used);
 }
 
 static void append_rip_comment(nexus_insn_t *insn) {
@@ -395,6 +421,127 @@ static void format_imm_op(char *buf, size_t cap, uint64_t imm, int op_size, bool
     } else {
         ksnprintf(buf, cap, "0x%llx", (unsigned long long)imm);
     }
+}
+
+static const char *lookup_sse2_66_binop(uint8_t op2) {
+    switch (op2) {
+        case 0x60U: return "punpcklbw";
+        case 0x61U: return "punpcklwd";
+        case 0x62U: return "punpckldq";
+        case 0x63U: return "packsswb";
+        case 0x64U: return "pcmpgtb";
+        case 0x65U: return "pcmpgtw";
+        case 0x66U: return "pcmpgtd";
+        case 0x67U: return "packuswb";
+        case 0x68U: return "punpckhbw";
+        case 0x69U: return "punpckhwd";
+        case 0x6AU: return "punpckhdq";
+        case 0x6BU: return "packssdw";
+        case 0x6CU: return "punpcklqdq";
+        case 0x6DU: return "punpckhqdq";
+        case 0x74U: return "pcmpeqb";
+        case 0x75U: return "pcmpeqw";
+        case 0x76U: return "pcmpeqd";
+        case 0xD1U: return "psrlw";
+        case 0xD2U: return "psrld";
+        case 0xD3U: return "psrlq";
+        case 0xD4U: return "paddq";
+        case 0xD5U: return "pmullw";
+        case 0xD8U: return "psubusb";
+        case 0xD9U: return "psubusw";
+        case 0xDAU: return "pminub";
+        case 0xDBU: return "pand";
+        case 0xDCU: return "paddusb";
+        case 0xDDU: return "paddusw";
+        case 0xDEU: return "pmaxub";
+        case 0xDFU: return "pandn";
+        case 0xE0U: return "pavgb";
+        case 0xE1U: return "psraw";
+        case 0xE2U: return "psrad";
+        case 0xE3U: return "pavgw";
+        case 0xE4U: return "pmulhuw";
+        case 0xE5U: return "pmulhw";
+        case 0xE8U: return "psubsb";
+        case 0xE9U: return "psubsw";
+        case 0xEAU: return "pminsw";
+        case 0xEBU: return "por";
+        case 0xECU: return "paddsb";
+        case 0xEDU: return "paddsw";
+        case 0xEEU: return "pmaxsw";
+        case 0xEFU: return "pxor";
+        case 0xF1U: return "psllw";
+        case 0xF2U: return "pslld";
+        case 0xF3U: return "psllq";
+        case 0xF4U: return "pmuludq";
+        case 0xF5U: return "pmaddwd";
+        case 0xF6U: return "psadbw";
+        case 0xF8U: return "psubb";
+        case 0xF9U: return "psubw";
+        case 0xFAU: return "psubd";
+        case 0xFBU: return "psubq";
+        case 0xFCU: return "paddb";
+        case 0xFDU: return "paddw";
+        case 0xFEU: return "paddd";
+        default:    return nullptr;
+    }
+}
+
+static bool decode_three_byte_0f38(disasm_ctx_t *ctx, nexus_insn_t *insn) {
+    uint8_t op3 = 0;
+    if (!read_u8(ctx, &op3)) return false;
+
+    if (ctx->pfx_66 && !ctx->pfx_f2 && !ctx->pfx_f3) {
+        const char *mn   = nullptr;
+        int         msz  = 16;
+        switch (op3) {
+            case 0x00U: mn = "pshufb";   break;
+            case 0x08U: mn = "psignb";   break;
+            case 0x09U: mn = "psignw";   break;
+            case 0x0AU: mn = "psignd";   break;
+            case 0x17U: mn = "ptest";    break;
+            case 0x1CU: mn = "pabsb";    break;
+            case 0x1DU: mn = "pabsw";    break;
+            case 0x1EU: mn = "pabsd";    break;
+            case 0x20U: mn = "pmovsxbw"; msz = 8; break;
+            case 0x21U: mn = "pmovsxbd"; msz = 4; break;
+            case 0x22U: mn = "pmovsxbq"; msz = 2; break;
+            case 0x23U: mn = "pmovsxwd"; msz = 8; break;
+            case 0x24U: mn = "pmovsxwq"; msz = 4; break;
+            case 0x25U: mn = "pmovsxdq"; msz = 8; break;
+            case 0x28U: mn = "pmuldq";   break;
+            case 0x29U: mn = "pcmpeqq";  break;
+            case 0x30U: mn = "pmovzxbw"; msz = 8; break;
+            case 0x31U: mn = "pmovzxbd"; msz = 4; break;
+            case 0x32U: mn = "pmovzxbq"; msz = 2; break;
+            case 0x33U: mn = "pmovzxwd"; msz = 8; break;
+            case 0x34U: mn = "pmovzxwq"; msz = 4; break;
+            case 0x35U: mn = "pmovzxdq"; msz = 8; break;
+            case 0x37U: mn = "pcmpgtq";  break;
+            case 0x38U: mn = "pminsb";   break;
+            case 0x39U: mn = "pminsd";   break;
+            case 0x3AU: mn = "pminuw";   break;
+            case 0x3BU: mn = "pminud";   break;
+            case 0x3CU: mn = "pmaxsb";   break;
+            case 0x3DU: mn = "pmaxsd";   break;
+            case 0x3EU: mn = "pmaxuw";   break;
+            case 0x3FU: mn = "pmaxud";   break;
+            case 0x40U: mn = "pmulld";   break;
+            default: break;
+        }
+        if (mn != nullptr) {
+            modrm_info_t m;
+            if (!decode_modrm(ctx, &m)) return false;
+            kstrcpy(insn->mnemonic, mn);
+            char rm_str[48];
+            bool rip_used = false;
+            format_xmm_rm_operand(ctx, &m, msz, rm_str, sizeof(rm_str), insn, &rip_used);
+            ksnprintf(insn->operands, sizeof(insn->operands), "%s, %s",
+                      kXmmRegs[m.reg & 15U], rm_str);
+            if (rip_used) append_rip_comment(insn);
+            return true;
+        }
+    }
+    return false;
 }
 
 static bool decode_two_byte_0f(disasm_ctx_t *ctx, nexus_insn_t *insn, int std_op_sz) {
@@ -655,6 +802,379 @@ static bool decode_two_byte_0f(disasm_ctx_t *ctx, nexus_insn_t *insn, int std_op
         kstrcpy(insn->mnemonic, "bswap");
         ksnprintf(insn->operands, sizeof(insn->operands), "%s", reg_name(r, sz, true));
         return true;
+    }
+
+    // 0F 38: three-byte SSSE3/SSE4.1 opcode escape
+    if (op2 == 0x38U) {
+        return decode_three_byte_0f38(ctx, insn);
+    }
+
+    // 0F 10 /r & 0F 11 /r: movups / movupd / movss / movsd
+    if (op2 == 0x10U || op2 == 0x11U) {
+        modrm_info_t m;
+        if (!decode_modrm(ctx, &m)) return false;
+        const char *mn  = "movups";
+        int         msz = 16;
+        if (ctx->pfx_f3) {
+            mn  = "movss";
+            msz = 4;
+        } else if (ctx->pfx_f2) {
+            mn  = "movsd";
+            msz = 8;
+        } else if (ctx->pfx_66) {
+            mn  = "movupd";
+            msz = 16;
+        }
+        kstrcpy(insn->mnemonic, mn);
+        char rm_str[48];
+        bool rip_used = false;
+        format_xmm_rm_operand(ctx, &m, msz, rm_str, sizeof(rm_str), insn, &rip_used);
+        if (op2 == 0x10U) {
+            ksnprintf(insn->operands, sizeof(insn->operands), "%s, %s",
+                      kXmmRegs[m.reg & 15U], rm_str);
+        } else {
+            ksnprintf(insn->operands, sizeof(insn->operands), "%s, %s",
+                      rm_str, kXmmRegs[m.reg & 15U]);
+        }
+        if (rip_used) append_rip_comment(insn);
+        return true;
+    }
+
+    // 0F 12..17: movlps/movhlps/movlpd/movddup/movsldup, unpckl/hps/pd, movhps/movlhps/movhpd/movshdup
+    if (op2 >= 0x12U && op2 <= 0x17U) {
+        modrm_info_t m;
+        if (!decode_modrm(ctx, &m)) return false;
+        const char *mn      = nullptr;
+        int         msz     = 8;
+        bool        dir_dst = true;
+        if (op2 == 0x12U) {
+            if (ctx->pfx_f3)      { mn = "movsldup"; msz = 16; }
+            else if (ctx->pfx_f2) { mn = "movddup";  msz = 8; }
+            else if (ctx->pfx_66) { if (m.is_reg) return false; mn = "movlpd"; }
+            else                  { mn = m.is_reg ? "movhlps" : "movlps"; }
+        } else if (op2 == 0x13U) {
+            if (m.is_reg || ctx->pfx_f2 || ctx->pfx_f3) return false;
+            mn      = ctx->pfx_66 ? "movlpd" : "movlps";
+            dir_dst = false;
+        } else if (op2 == 0x14U || op2 == 0x15U) {
+            if (ctx->pfx_f2 || ctx->pfx_f3) return false;
+            msz = 16;
+            if (op2 == 0x14U) mn = ctx->pfx_66 ? "unpcklpd" : "unpcklps";
+            else              mn = ctx->pfx_66 ? "unpckhpd" : "unpckhps";
+        } else if (op2 == 0x16U) {
+            if (ctx->pfx_f3)      { mn = "movshdup"; msz = 16; }
+            else if (ctx->pfx_f2) { return false; }
+            else if (ctx->pfx_66) { if (m.is_reg) return false; mn = "movhpd"; }
+            else                  { mn = m.is_reg ? "movlhps" : "movhps"; }
+        } else {
+            if (m.is_reg || ctx->pfx_f2 || ctx->pfx_f3) return false;
+            mn      = ctx->pfx_66 ? "movhpd" : "movhps";
+            dir_dst = false;
+        }
+        kstrcpy(insn->mnemonic, mn);
+        char rm_str[48];
+        bool rip_used = false;
+        format_xmm_rm_operand(ctx, &m, msz, rm_str, sizeof(rm_str), insn, &rip_used);
+        if (dir_dst) {
+            ksnprintf(insn->operands, sizeof(insn->operands), "%s, %s",
+                      kXmmRegs[m.reg & 15U], rm_str);
+        } else {
+            ksnprintf(insn->operands, sizeof(insn->operands), "%s, %s",
+                      rm_str, kXmmRegs[m.reg & 15U]);
+        }
+        if (rip_used) append_rip_comment(insn);
+        return true;
+    }
+
+    // 0F 28 /r & 0F 29 /r: movaps / movapd (plus 0F 2B /r: movntps / movntpd)
+    if (op2 == 0x28U || op2 == 0x29U || op2 == 0x2BU) {
+        if (ctx->pfx_f2 || ctx->pfx_f3) return false;
+        modrm_info_t m;
+        if (!decode_modrm(ctx, &m)) return false;
+        if (op2 == 0x2BU && m.is_reg) return false;
+        const char *mn = (op2 == 0x2BU)
+                             ? (ctx->pfx_66 ? "movntpd" : "movntps")
+                             : (ctx->pfx_66 ? "movapd"  : "movaps");
+        kstrcpy(insn->mnemonic, mn);
+        char rm_str[48];
+        bool rip_used = false;
+        format_xmm_rm_operand(ctx, &m, 16, rm_str, sizeof(rm_str), insn, &rip_used);
+        if (op2 == 0x28U) {
+            ksnprintf(insn->operands, sizeof(insn->operands), "%s, %s",
+                      kXmmRegs[m.reg & 15U], rm_str);
+        } else {
+            ksnprintf(insn->operands, sizeof(insn->operands), "%s, %s",
+                      rm_str, kXmmRegs[m.reg & 15U]);
+        }
+        if (rip_used) append_rip_comment(insn);
+        return true;
+    }
+
+    // 0F 2E /r & 0F 2F /r: ucomiss/ucomisd & comiss/comisd
+    if (op2 == 0x2EU || op2 == 0x2FU) {
+        if (ctx->pfx_f2 || ctx->pfx_f3) return false;
+        modrm_info_t m;
+        if (!decode_modrm(ctx, &m)) return false;
+        const char *mn = (op2 == 0x2EU)
+                             ? (ctx->pfx_66 ? "ucomisd" : "ucomiss")
+                             : (ctx->pfx_66 ? "comisd"  : "comiss");
+        kstrcpy(insn->mnemonic, mn);
+        char rm_str[48];
+        bool rip_used = false;
+        format_xmm_rm_operand(ctx, &m, ctx->pfx_66 ? 8 : 4, rm_str, sizeof(rm_str), insn, &rip_used);
+        ksnprintf(insn->operands, sizeof(insn->operands), "%s, %s",
+                  kXmmRegs[m.reg & 15U], rm_str);
+        if (rip_used) append_rip_comment(insn);
+        return true;
+    }
+
+    // 0F 54..57 /r: andps/andpd, andnps/andnpd, orps/orpd, xorps/xorpd
+    if (op2 >= 0x54U && op2 <= 0x57U) {
+        if (ctx->pfx_f2 || ctx->pfx_f3) return false;
+        modrm_info_t m;
+        if (!decode_modrm(ctx, &m)) return false;
+        static const char *const kBitPs[4] = { "andps", "andnps", "orps", "xorps" };
+        static const char *const kBitPd[4] = { "andpd", "andnpd", "orpd", "xorpd" };
+        kstrcpy(insn->mnemonic, ctx->pfx_66 ? kBitPd[op2 - 0x54U] : kBitPs[op2 - 0x54U]);
+        char rm_str[48];
+        bool rip_used = false;
+        format_xmm_rm_operand(ctx, &m, 16, rm_str, sizeof(rm_str), insn, &rip_used);
+        ksnprintf(insn->operands, sizeof(insn->operands), "%s, %s",
+                  kXmmRegs[m.reg & 15U], rm_str);
+        if (rip_used) append_rip_comment(insn);
+        return true;
+    }
+
+    // 0F 51, 0F 58..59, 0F 5C..5F /r: sqrt/add/mul/sub/min/div/max (ps/pd/ss/sd)
+    if (op2 == 0x51U || op2 == 0x58U || op2 == 0x59U || (op2 >= 0x5CU && op2 <= 0x5FU)) {
+        modrm_info_t m;
+        if (!decode_modrm(ctx, &m)) return false;
+        const char *stem = "add";
+        switch (op2) {
+            case 0x51U: stem = "sqrt"; break;
+            case 0x58U: stem = "add";  break;
+            case 0x59U: stem = "mul";  break;
+            case 0x5CU: stem = "sub";  break;
+            case 0x5DU: stem = "min";  break;
+            case 0x5EU: stem = "div";  break;
+            case 0x5FU: stem = "max";  break;
+            default: break;
+        }
+        const char *suf = "ps";
+        int         msz = 16;
+        if (ctx->pfx_f3)      { suf = "ss"; msz = 4; }
+        else if (ctx->pfx_f2) { suf = "sd"; msz = 8; }
+        else if (ctx->pfx_66) { suf = "pd"; msz = 16; }
+        ksnprintf(insn->mnemonic, sizeof(insn->mnemonic), "%s%s", stem, suf);
+        char rm_str[48];
+        bool rip_used = false;
+        format_xmm_rm_operand(ctx, &m, msz, rm_str, sizeof(rm_str), insn, &rip_used);
+        ksnprintf(insn->operands, sizeof(insn->operands), "%s, %s",
+                  kXmmRegs[m.reg & 15U], rm_str);
+        if (rip_used) append_rip_comment(insn);
+        return true;
+    }
+
+    // 66 0F 6E /r: movd/movq xmm, r/m32 or r/m64
+    if (op2 == 0x6EU && ctx->pfx_66 && !ctx->pfx_f2 && !ctx->pfx_f3) {
+        modrm_info_t m;
+        if (!decode_modrm(ctx, &m)) return false;
+        int gpr_sz = ctx->rex_w ? 8 : 4;
+        kstrcpy(insn->mnemonic, ctx->rex_w ? "movq" : "movd");
+        char rm_str[48];
+        bool rip_used = false;
+        format_rm_operand(ctx, &m, gpr_sz, !m.is_reg, rm_str, sizeof(rm_str), insn, &rip_used);
+        ksnprintf(insn->operands, sizeof(insn->operands), "%s, %s",
+                  kXmmRegs[m.reg & 15U], rm_str);
+        if (rip_used) append_rip_comment(insn);
+        return true;
+    }
+
+    // 66/F3 0F 6F /r & 66/F3 0F 7F /r: movdqa / movdqu
+    if ((op2 == 0x6FU || op2 == 0x7FU) && (ctx->pfx_66 || ctx->pfx_f3) && !ctx->pfx_f2) {
+        modrm_info_t m;
+        if (!decode_modrm(ctx, &m)) return false;
+        kstrcpy(insn->mnemonic, ctx->pfx_f3 ? "movdqu" : "movdqa");
+        char rm_str[48];
+        bool rip_used = false;
+        format_xmm_rm_operand(ctx, &m, 16, rm_str, sizeof(rm_str), insn, &rip_used);
+        if (op2 == 0x6FU) {
+            ksnprintf(insn->operands, sizeof(insn->operands), "%s, %s",
+                      kXmmRegs[m.reg & 15U], rm_str);
+        } else {
+            ksnprintf(insn->operands, sizeof(insn->operands), "%s, %s",
+                      rm_str, kXmmRegs[m.reg & 15U]);
+        }
+        if (rip_used) append_rip_comment(insn);
+        return true;
+    }
+
+    // 66/F3/F2 0F 70 /r ib: pshufd / pshufhw / pshuflw xmm1, xmm2/m128, imm8
+    if (op2 == 0x70U && (ctx->pfx_66 || ctx->pfx_f3 || ctx->pfx_f2)) {
+        modrm_info_t m;
+        if (!decode_modrm(ctx, &m)) return false;
+        uint8_t imm8 = 0;
+        if (!read_u8(ctx, &imm8)) return false;
+        const char *mn = ctx->pfx_f3 ? "pshufhw" : (ctx->pfx_f2 ? "pshuflw" : "pshufd");
+        kstrcpy(insn->mnemonic, mn);
+        char rm_str[48];
+        bool rip_used = false;
+        format_xmm_rm_operand(ctx, &m, 16, rm_str, sizeof(rm_str), insn, &rip_used);
+        ksnprintf(insn->operands, sizeof(insn->operands), "%s, %s, 0x%x",
+                  kXmmRegs[m.reg & 15U], rm_str, (unsigned)imm8);
+        if (rip_used) append_rip_comment(insn);
+        return true;
+    }
+
+    // 66 0F 71..73 /subop ib: immediate packed shifts on xmm
+    if ((op2 >= 0x71U && op2 <= 0x73U) && ctx->pfx_66 && !ctx->pfx_f2 && !ctx->pfx_f3) {
+        modrm_info_t m;
+        if (!decode_modrm(ctx, &m) || !m.is_reg) return false;
+        uint8_t imm8 = 0;
+        if (!read_u8(ctx, &imm8)) return false;
+        const char *mn = nullptr;
+        if (op2 == 0x71U) {
+            if (m.subop == 2U)      mn = "psrlw";
+            else if (m.subop == 4U) mn = "psraw";
+            else if (m.subop == 6U) mn = "psllw";
+        } else if (op2 == 0x72U) {
+            if (m.subop == 2U)      mn = "psrld";
+            else if (m.subop == 4U) mn = "psrad";
+            else if (m.subop == 6U) mn = "pslld";
+        } else {
+            if (m.subop == 2U)      mn = "psrlq";
+            else if (m.subop == 3U) mn = "psrldq";
+            else if (m.subop == 6U) mn = "psllq";
+            else if (m.subop == 7U) mn = "pslldq";
+        }
+        if (mn == nullptr) return false;
+        kstrcpy(insn->mnemonic, mn);
+        ksnprintf(insn->operands, sizeof(insn->operands), "%s, 0x%x",
+                  kXmmRegs[m.rm & 15U], (unsigned)imm8);
+        return true;
+    }
+
+    // F3 0F 7E /r (movq xmm1, xmm2/m64) & 66 0F 7E /r (movd/movq r/m32/64, xmm)
+    if (op2 == 0x7EU && !ctx->pfx_f2 && (ctx->pfx_f3 || ctx->pfx_66)) {
+        modrm_info_t m;
+        if (!decode_modrm(ctx, &m)) return false;
+        char rm_str[48];
+        bool rip_used = false;
+        if (ctx->pfx_f3) {
+            kstrcpy(insn->mnemonic, "movq");
+            format_xmm_rm_operand(ctx, &m, 8, rm_str, sizeof(rm_str), insn, &rip_used);
+            ksnprintf(insn->operands, sizeof(insn->operands), "%s, %s",
+                      kXmmRegs[m.reg & 15U], rm_str);
+        } else {
+            int gpr_sz = ctx->rex_w ? 8 : 4;
+            kstrcpy(insn->mnemonic, ctx->rex_w ? "movq" : "movd");
+            format_rm_operand(ctx, &m, gpr_sz, !m.is_reg, rm_str, sizeof(rm_str), insn, &rip_used);
+            ksnprintf(insn->operands, sizeof(insn->operands), "%s, %s",
+                      rm_str, kXmmRegs[m.reg & 15U]);
+        }
+        if (rip_used) append_rip_comment(insn);
+        return true;
+    }
+
+    // 66 0F C4 /r ib: pinsrw xmm, r32/m16, imm8 | 66 0F C5 /r ib: pextrw r32/r64, xmm, imm8
+    if ((op2 == 0xC4U || op2 == 0xC5U) && ctx->pfx_66 && !ctx->pfx_f2 && !ctx->pfx_f3) {
+        modrm_info_t m;
+        if (!decode_modrm(ctx, &m)) return false;
+        if (op2 == 0xC5U && !m.is_reg) return false;
+        uint8_t imm8 = 0;
+        if (!read_u8(ctx, &imm8)) return false;
+        if (op2 == 0xC4U) {
+            kstrcpy(insn->mnemonic, "pinsrw");
+            char rm_str[48];
+            bool rip_used = false;
+            if (m.is_reg) {
+                ksnprintf(rm_str, sizeof(rm_str), "%s", reg_name(m.rm, ctx->rex_w ? 8 : 4, true));
+            } else {
+                format_rm_operand(ctx, &m, 2, true, rm_str, sizeof(rm_str), insn, &rip_used);
+            }
+            ksnprintf(insn->operands, sizeof(insn->operands), "%s, %s, 0x%x",
+                      kXmmRegs[m.reg & 15U], rm_str, (unsigned)imm8);
+            if (rip_used) append_rip_comment(insn);
+        } else {
+            kstrcpy(insn->mnemonic, "pextrw");
+            ksnprintf(insn->operands, sizeof(insn->operands), "%s, %s, 0x%x",
+                      reg_name(m.reg, ctx->rex_w ? 8 : 4, true),
+                      kXmmRegs[m.rm & 15U],
+                      (unsigned)imm8);
+        }
+        return true;
+    }
+
+    // 0F C6 /r ib: shufps / shufpd xmm1, xmm2/m128, imm8
+    if (op2 == 0xC6U && !ctx->pfx_f2 && !ctx->pfx_f3) {
+        modrm_info_t m;
+        if (!decode_modrm(ctx, &m)) return false;
+        uint8_t imm8 = 0;
+        if (!read_u8(ctx, &imm8)) return false;
+        kstrcpy(insn->mnemonic, ctx->pfx_66 ? "shufpd" : "shufps");
+        char rm_str[48];
+        bool rip_used = false;
+        format_xmm_rm_operand(ctx, &m, 16, rm_str, sizeof(rm_str), insn, &rip_used);
+        ksnprintf(insn->operands, sizeof(insn->operands), "%s, %s, 0x%x",
+                  kXmmRegs[m.reg & 15U], rm_str, (unsigned)imm8);
+        if (rip_used) append_rip_comment(insn);
+        return true;
+    }
+
+    // 66 0F D6 /r: movq xmm2/m64, xmm1
+    if (op2 == 0xD6U && ctx->pfx_66 && !ctx->pfx_f2 && !ctx->pfx_f3) {
+        modrm_info_t m;
+        if (!decode_modrm(ctx, &m)) return false;
+        kstrcpy(insn->mnemonic, "movq");
+        char rm_str[48];
+        bool rip_used = false;
+        format_xmm_rm_operand(ctx, &m, 8, rm_str, sizeof(rm_str), insn, &rip_used);
+        ksnprintf(insn->operands, sizeof(insn->operands), "%s, %s",
+                  rm_str, kXmmRegs[m.reg & 15U]);
+        if (rip_used) append_rip_comment(insn);
+        return true;
+    }
+
+    // 66 0F D7 /r: pmovmskb reg32/64, xmm
+    if (op2 == 0xD7U && ctx->pfx_66 && !ctx->pfx_f2 && !ctx->pfx_f3) {
+        modrm_info_t m;
+        if (!decode_modrm(ctx, &m) || !m.is_reg) return false;
+        int dst_sz = ctx->rex_w ? 8 : 4;
+        kstrcpy(insn->mnemonic, "pmovmskb");
+        ksnprintf(insn->operands, sizeof(insn->operands), "%s, %s",
+                  reg_name(m.reg, dst_sz, true), kXmmRegs[m.rm & 15U]);
+        return true;
+    }
+
+    // 66 0F E7 /r: movntdq m128, xmm
+    if (op2 == 0xE7U && ctx->pfx_66 && !ctx->pfx_f2 && !ctx->pfx_f3) {
+        modrm_info_t m;
+        if (!decode_modrm(ctx, &m) || m.is_reg) return false;
+        kstrcpy(insn->mnemonic, "movntdq");
+        char rm_str[48];
+        bool rip_used = false;
+        format_rm_operand(ctx, &m, 16, true, rm_str, sizeof(rm_str), insn, &rip_used);
+        ksnprintf(insn->operands, sizeof(insn->operands), "%s, %s",
+                  rm_str, kXmmRegs[m.reg & 15U]);
+        if (rip_used) append_rip_comment(insn);
+        return true;
+    }
+
+    // 66 0F <binop> /r: packed SSE2 integer ALU, unpack, pack, compare, and shift-by-xmm
+    if (ctx->pfx_66 && !ctx->pfx_f2 && !ctx->pfx_f3) {
+        const char *sse2_mn = lookup_sse2_66_binop(op2);
+        if (sse2_mn != nullptr) {
+            modrm_info_t m;
+            if (!decode_modrm(ctx, &m)) return false;
+            kstrcpy(insn->mnemonic, sse2_mn);
+            char rm_str[48];
+            bool rip_used = false;
+            format_xmm_rm_operand(ctx, &m, 16, rm_str, sizeof(rm_str), insn, &rip_used);
+            ksnprintf(insn->operands, sizeof(insn->operands), "%s, %s",
+                      kXmmRegs[m.reg & 15U], rm_str);
+            if (rip_used) append_rip_comment(insn);
+            return true;
+        }
     }
 
     return false;

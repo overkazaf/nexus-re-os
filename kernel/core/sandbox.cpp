@@ -22,12 +22,91 @@ void     hw_debug_deactivate_hardware(void);
 
 namespace {
 
-constexpr uint32_t kMsrIa32GsBase = 0xC0000101U;
+constexpr uint32_t kMsrIa32FsBase     = 0xC0000100U;
+constexpr uint32_t kMsrIa32GsBase     = 0xC0000101U;
+
+constexpr uint64_t kLinuxTlsCanary    = 0x4E58544C5343414EULL;
+constexpr uint64_t kLinuxTlsPtrGuard  = 0x4E58505452475244ULL;
+constexpr uint64_t kCallHarnessRetVa  = NEXUS_LINUX_TLS_PAGE + 0xFF0ULL;
+
+constexpr uint64_t kArchSetGs         = 0x1001ULL;
+constexpr uint64_t kArchSetFs         = 0x1002ULL;
+constexpr uint64_t kArchGetFs         = 0x1003ULL;
+constexpr uint64_t kArchGetGs         = 0x1004ULL;
+constexpr uint64_t kUserCanonicalLim  = 0x0000800000000000ULL;
+
+static_assert((__builtin_offsetof(sandbox_t, fxsave_state) & 0xFULL) == 0ULL,
+              "sandbox_t::fxsave_state must be 16-byte aligned");
+static_assert(alignof(sandbox_t) >= 16U,
+              "sandbox_t must be 16-byte aligned");
+
+ALIGNED(16) uint8_t  g_host_fxsave_state[512];
+sandbox_trap_hook_fn g_core_trap_hook     = nullptr;
+sandbox_tf_query_fn  g_core_tf_query_hook = nullptr;
+
+inline void write_msr_fs_base(uint64_t val) {
+    uint16_t sel = 0U;
+    __asm__ volatile("mov %%fs, %0" : "=r"(sel));
+    if ((sel & 0xFFFCU) != 0U) {
+        const uint16_t null_sel = 0U;
+        __asm__ volatile("mov %0, %%fs" : : "r"(null_sel));
+    }
+    const uint32_t lo = (uint32_t)(val & 0xFFFFFFFFULL);
+    const uint32_t hi = (uint32_t)(val >> 32);
+    __asm__ volatile("wrmsr" : : "c"(kMsrIa32FsBase), "a"(lo), "d"(hi));
+}
 
 inline void write_msr_gs_base(uint64_t val) {
+    uint16_t sel = 0U;
+    __asm__ volatile("mov %%gs, %0" : "=r"(sel));
+    if ((sel & 0xFFFCU) != 0U) {
+        const uint16_t null_sel = 0U;
+        __asm__ volatile("mov %0, %%gs" : : "r"(null_sel));
+    }
     const uint32_t lo = (uint32_t)(val & 0xFFFFFFFFULL);
     const uint32_t hi = (uint32_t)(val >> 32);
     __asm__ volatile("wrmsr" : : "c"(kMsrIa32GsBase), "a"(lo), "d"(hi));
+}
+
+void init_default_fxsave_state(uint8_t *fx) {
+    kmemset(fx, 0, 512);
+    *(uint16_t *)(fx + 0)  = 0x037FU;     // x87 FCW
+    *(uint32_t *)(fx + 24) = 0x00001F80U; // SSE MXCSR (all SIMD FP exceptions masked)
+    *(uint32_t *)(fx + 28) = 0x0000FFFFU; // MXCSR_MASK
+}
+
+void init_linux_tls_page() {
+    uint8_t *tls = (uint8_t *)(uintptr_t)NEXUS_LINUX_TLS_PAGE;
+    kmemset(tls, 0, 0x1000);
+    *(uint64_t *)(tls + 0x00) = NEXUS_LINUX_TLS_PAGE; // glibc/Bionic TCB self-pointer fs:[0x0]
+    *(uint64_t *)(tls + 0x10) = NEXUS_LINUX_TLS_PAGE; // dtv pointer fs:[0x10]
+    *(uint64_t *)(tls + 0x28) = kLinuxTlsCanary;      // stack-protector canary fs:[0x28]
+    *(uint64_t *)(tls + 0x30) = kLinuxTlsPtrGuard;    // pointer guard fs:[0x30]
+    g_sandbox.fs_base         = NEXUS_LINUX_TLS_PAGE;
+    g_sandbox.tls_canary      = kLinuxTlsCanary;
+    write_msr_fs_base(g_sandbox.fs_base);
+}
+
+void sync_target_segment_bases() {
+    if (g_target.is_pe64) {
+        write_msr_gs_base(NEXUS_WINAPI_TEB_PEB_PAGE);
+    } else {
+        if (g_sandbox.fs_base == 0ULL) {
+            init_linux_tls_page();
+        } else {
+            write_msr_fs_base(g_sandbox.fs_base);
+        }
+    }
+}
+
+bool needs_forced_tf_multiplex() {
+    if (frida_dsl_needs_tf_multiplex()) {
+        return true;
+    }
+    if (g_core_tf_query_hook != nullptr && g_core_tf_query_hook()) {
+        return true;
+    }
+    return false;
 }
 
 enum exec_mode_t {
@@ -48,11 +127,15 @@ uint64_t    g_current_insn_rip        = 0;
 bool        g_sw_bp_armed[SANDBOX_MAX_SW_BPS];
 
 bool is_valid_sandbox_range(uint64_t addr, size_t len) {
-    if (len > NEXUS_SANDBOX_SIZE) {
+    const uint64_t active_span = (g_target.loaded &&
+                                  g_target.end_vaddr > (NEXUS_SANDBOX_BASE + NEXUS_SANDBOX_SIZE))
+                                     ? (NEXUS_SANDBOX_EXT_LIMIT - NEXUS_SANDBOX_BASE)
+                                     : NEXUS_SANDBOX_SIZE;
+    if (len > active_span) {
         return false;
     }
     return addr >= NEXUS_SANDBOX_BASE &&
-           (addr + len) <= (NEXUS_SANDBOX_BASE + NEXUS_SANDBOX_SIZE) &&
+           (addr + len) <= (NEXUS_SANDBOX_BASE + active_span) &&
            (addr + len) >= addr;
 }
 
@@ -151,6 +234,7 @@ bool unwind_to_kernel(cpu_context_t *ctx) {
     disarm_sw_bps();
     hw_debug_deactivate_hardware();
     vclock_sync_hw_cr4_for_kernel_exit();
+    arch_fxrstor64(g_host_fxsave_state);
     g_sandbox.in_target_context = false;
     g_stepping_over_bp          = false;
 
@@ -176,7 +260,7 @@ bool resume_target_from_trap(cpu_context_t *ctx, bool allow_step_over_bp) {
         arm_sw_bps(true, ctx->rip);
     } else {
         g_stepping_over_bp = false;
-        if (g_exec_mode == EXEC_CONTINUE_UNBOUNDED && !frida_dsl_needs_tf_multiplex()) {
+        if (g_exec_mode == EXEC_CONTINUE_UNBOUNDED && !needs_forced_tf_multiplex()) {
             ctx->rflags &= ~RFLAGS_TF;
             g_sandbox_forced_tf = false;
         } else {
@@ -191,8 +275,10 @@ bool resume_target_from_trap(cpu_context_t *ctx, bool allow_step_over_bp) {
     }
 
     g_current_insn_rip          = ctx->rip;
+    sync_target_segment_bases();
     vclock_sync_hw_cr4_for_target_entry();
     hw_debug_activate_hardware();
+    arch_fxrstor64(g_sandbox.fxsave_state);
     g_sandbox.in_target_context = true;
     return true;
 }
@@ -202,6 +288,13 @@ int invoke_plugin_trap(int event_type, cpu_context_t *ctx, uint64_t fault_or_dr6
         ctx->rflags &= ~RFLAGS_TF;
     }
     nexus_regs_t *nregs = reinterpret_cast<nexus_regs_t *>(ctx);
+    if (g_core_trap_hook != nullptr) {
+        const int crc = g_core_trap_hook(event_type, nregs, fault_or_dr6);
+        if (crc != NEXUS_TRAP_PASS) {
+            sync_regs_from_ctx(ctx);
+            return crc;
+        }
+    }
     if (event_type == NEXUS_EVENT_FAULT || event_type == NEXUS_EVENT_SINGLE_STEP) {
         const int vrc = vclock_smc_handle_trap(event_type, nregs, fault_or_dr6);
         if (vrc != NEXUS_TRAP_PASS) {
@@ -245,6 +338,16 @@ void print_target_stdout_live(const char *data, size_t len) {
 
 // Emulate Linux x86_64 syscalls & Win64 IAT traps triggered via INT 0x80 or `syscall` (0F 05)
 bool emulate_linux_syscall(cpu_context_t *ctx, uint64_t insn_rip) {
+    if (ctx->rax == 60ULL &&
+        insn_rip >= NEXUS_CALL_HARNESS_PAGE &&
+        insn_rip < (NEXUS_CALL_HARNESS_PAGE + 64ULL)) {
+        g_sandbox.exit_code = (int)ctx->rdi;
+        g_sandbox.total_steps_executed++;
+        sync_regs_from_ctx(ctx);
+        g_sandbox.state = SANDBOX_EXITED;
+        return unwind_to_kernel(ctx);
+    }
+
     sync_regs_from_ctx(ctx);
     const int hook_rc = invoke_plugin_trap(NEXUS_EVENT_SYSCALL, ctx, ctx->rax);
     if (hook_rc == NEXUS_TRAP_HANDLED_STOP) {
@@ -325,6 +428,32 @@ bool emulate_linux_syscall(cpu_context_t *ctx, uint64_t insn_rip) {
                 }
                 case 101: { // SYS_ptrace (anti-ptrace auto-pass!)
                     ctx->rax = 0ULL;
+                    break;
+                }
+                case 158: { // SYS_arch_prctl(code=rdi, addr=rsi)
+                    if (ctx->rdi == kArchSetFs) {
+                        if (ctx->rsi < kUserCanonicalLim) {
+                            g_sandbox.fs_base = ctx->rsi;
+                            write_msr_fs_base(g_sandbox.fs_base);
+                            ctx->rax = 0ULL;
+                        } else {
+                            ctx->rax = (uint64_t)(int64_t)-22;
+                        }
+                    } else if (ctx->rdi == kArchGetFs) {
+                        if (is_valid_sandbox_range(ctx->rsi, sizeof(uint64_t))) {
+                            *(uint64_t *)(uintptr_t)ctx->rsi = g_sandbox.fs_base;
+                            ctx->rax = 0ULL;
+                        } else {
+                            ctx->rax = (uint64_t)(int64_t)-14;
+                        }
+                    } else if (ctx->rdi == kArchSetGs || ctx->rdi == kArchGetGs) {
+                        if (ctx->rdi == kArchGetGs && is_valid_sandbox_range(ctx->rsi, sizeof(uint64_t))) {
+                            *(uint64_t *)(uintptr_t)ctx->rsi = 0ULL;
+                        }
+                        ctx->rax = 0ULL;
+                    } else {
+                        ctx->rax = (uint64_t)(int64_t)-22;
+                    }
                     break;
                 }
                 case 60:  // SYS_exit
@@ -430,7 +559,7 @@ bool launch_target_execution(exec_mode_t mode, uint32_t step_budget, bool record
         arm_sw_bps(true, enter_ctx.rip);
     } else {
         g_stepping_over_bp = false;
-        if (mode == EXEC_CONTINUE_UNBOUNDED && !frida_dsl_needs_tf_multiplex()) {
+        if (mode == EXEC_CONTINUE_UNBOUNDED && !needs_forced_tf_multiplex()) {
             g_sandbox_forced_tf = false;
         } else {
             g_sandbox_forced_tf = true;
@@ -444,13 +573,17 @@ bool launch_target_execution(exec_mode_t mode, uint32_t step_budget, bool record
     }
 
     hw_debug_write_dr6(0);
+    sync_target_segment_bases();
     vclock_sync_hw_cr4_for_target_entry();
     hw_debug_activate_hardware();
+    arch_fxsave64(g_host_fxsave_state);
+    arch_fxrstor64(g_sandbox.fxsave_state);
     g_sandbox.in_target_context = true;
 
     sandbox_enter_context(&enter_ctx);
 
     // Guaranteed clean post-exit state on return from sandbox_exit_trampoline
+    arch_fxrstor64(g_host_fxsave_state);
     g_ttd_record_intermediate   = false;
     g_sandbox.in_target_context = false;
     vclock_sync_hw_cr4_for_kernel_exit();
@@ -461,9 +594,18 @@ bool launch_target_execution(exec_mode_t mode, uint32_t step_budget, bool record
 
 } // namespace
 
+extern "C" void sandbox_register_core_trap_hook(sandbox_trap_hook_fn fn) {
+    g_core_trap_hook = fn;
+}
+
+extern "C" void sandbox_register_tf_query_hook(sandbox_tf_query_fn fn) {
+    g_core_tf_query_hook = fn;
+}
+
 extern "C" void sandbox_init(void) {
     kmemset(&g_sandbox, 0, sizeof(g_sandbox));
     kmemset(g_sw_bp_armed, 0, sizeof(g_sw_bp_armed));
+    init_default_fxsave_state(g_sandbox.fxsave_state);
     g_sandbox.state           = SANDBOX_IDLE;
     g_sandbox.max_trace_steps = SANDBOX_MAX_TRACE_LOG;
     g_sandbox.trace_recording = false;
@@ -516,7 +658,7 @@ extern "C" bool sandbox_reset_target(const char *arg_or_stdin) {
         }
     }
 
-    // Clear captured stdout & execution telemetry
+    // Clear captured stdout, execution telemetry, and target FPU/SIMD state
     kmemset(g_sandbox.stdout_buf, 0, sizeof(g_sandbox.stdout_buf));
     g_sandbox.stdout_len           = 0;
     g_sandbox.exit_code            = 0;
@@ -524,6 +666,7 @@ extern "C" bool sandbox_reset_target(const char *arg_or_stdin) {
     g_sandbox.last_fault_addr      = 0;
     g_sandbox.total_steps_executed = 0;
     g_sandbox.trace_count          = 0;
+    init_default_fxsave_state(g_sandbox.fxsave_state);
 
     if (!cross_arch_is_native_x86_64()) {
         kmemset(&g_sandbox.regs, 0, sizeof(g_sandbox.regs));
@@ -532,6 +675,8 @@ extern "C" bool sandbox_reset_target(const char *arg_or_stdin) {
         g_sandbox.regs.cs           = sandbox_get_ring3_mode() ? GDT_USER_CS : GDT_KERNEL_CS;
         g_sandbox.regs.ss           = sandbox_get_ring3_mode() ? GDT_USER_DS : GDT_KERNEL_DS;
         g_sandbox.regs.rflags       = 0x002ULL;
+        g_sandbox.fs_base           = 0ULL;
+        g_sandbox.tls_canary        = 0ULL;
         g_sandbox.prev_regs         = g_sandbox.regs;
         g_sandbox.state             = SANDBOX_IDLE;
         g_sandbox.in_target_context = false;
@@ -585,7 +730,7 @@ extern "C" bool sandbox_reset_target(const char *arg_or_stdin) {
         // Synthesize BaseThreadInitThunk return stub at 0x05F00F00:
         //   mov ecx, eax; mov eax, (0x80000000 | exit_idx); int 0x80
         uint32_t exit_syscall_eax = (uint32_t)NEXUS_WINAPI_SYSCALL_TAG;
-        for (int i = 0; i < g_target.import_count && i < 64; ++i) {
+        for (int i = 0; i < g_target.import_count && i < RE_MAX_IMPORTS; ++i) {
             if (kstrcasecmp(g_target.imports[i].func_name, "ExitProcess") == 0) {
                 const uint64_t tv = g_target.imports[i].thunk_vaddr;
                 if (is_valid_sandbox_range(tv, 5)) {
@@ -655,12 +800,15 @@ extern "C" bool sandbox_reset_target(const char *arg_or_stdin) {
         const uint64_t win64_rsp         = caller_rsp - 8ULL; // RSP % 16 == 8 right after CALL EntryPoint
         *(uint64_t *)(uintptr_t)win64_rsp = exit_stub_vaddr;
 
-        g_sandbox.regs.rsp = win64_rsp;
-        g_sandbox.regs.rcx = peb_vaddr; // BaseThreadInitThunk passes PEB in RCX
-        g_sandbox.regs.rdx = 0ULL;
-        g_sandbox.regs.r8  = 0ULL;
-        g_sandbox.regs.r9  = 0ULL;
+        g_sandbox.regs.rsp   = win64_rsp;
+        g_sandbox.regs.rcx   = peb_vaddr; // BaseThreadInitThunk passes PEB in RCX
+        g_sandbox.regs.rdx   = 0ULL;
+        g_sandbox.regs.r8    = 0ULL;
+        g_sandbox.regs.r9    = 0ULL;
+        g_sandbox.fs_base    = 0ULL;
+        g_sandbox.tls_canary = 0ULL;
 
+        write_msr_fs_base(0ULL);
         write_msr_gs_base(teb_vaddr);
     } else {
         // Build Linux x86_64 SysV ABI initial stack frame at 16-byte aligned RSP
@@ -697,6 +845,7 @@ extern "C" bool sandbox_reset_target(const char *arg_or_stdin) {
         g_sandbox.regs.rsi = stack_rsp + 8ULL;
         g_sandbox.regs.rdx = stack_rsp + 8ULL + (uint64_t)(argc + 1) * 8ULL;
 
+        init_linux_tls_page();
         write_msr_gs_base(0ULL);
     }
 
@@ -734,6 +883,112 @@ extern "C" bool sandbox_continue(uint32_t max_insns) {
     }
     const uint32_t budget = (max_insns == 0) ? 500000U : max_insns;
     return launch_target_execution(EXEC_CONTINUE_BOUNDED, budget, g_sandbox.trace_recording);
+}
+
+extern "C" bool sandbox_call_function(uint64_t func_vaddr,
+                                      uint64_t arg0,
+                                      uint64_t arg1,
+                                      uint64_t arg2,
+                                      uint64_t arg3,
+                                      uint64_t *out_rax,
+                                      uint32_t max_insns) {
+    if (!g_target.loaded || !cross_arch_is_native_x86_64() ||
+        !is_valid_sandbox_range(func_vaddr, 1)) {
+        return false;
+    }
+
+    if (g_target.is_pe64) {
+        const uint64_t teb_self = *(const uint64_t *)(uintptr_t)(NEXUS_WINAPI_TEB_PEB_PAGE + 0x30ULL);
+        if (teb_self != NEXUS_WINAPI_TEB_PEB_PAGE) {
+            if (!sandbox_reset_target("")) {
+                return false;
+            }
+        }
+        write_msr_gs_base(NEXUS_WINAPI_TEB_PEB_PAGE);
+    } else {
+        const uint64_t cur_canary = *(const uint64_t *)(uintptr_t)(NEXUS_LINUX_TLS_PAGE + 0x28ULL);
+        if (g_sandbox.fs_base == 0ULL || cur_canary == 0ULL) {
+            init_linux_tls_page();
+        } else {
+            write_msr_fs_base(g_sandbox.fs_base);
+        }
+    }
+
+    paging_set_sandbox_page_perms(NEXUS_LINUX_TLS_PAGE, true, false);
+    volatile uint64_t *ret_slot = (volatile uint64_t *)(uintptr_t)kCallHarnessRetVa;
+    *ret_slot = 0ULL;
+
+    // Synthesize Ring-3 return harness at NEXUS_CALL_HARNESS_PAGE (0x05F03000):
+    //   movabs [0x05F02FF0], rax ; xor edi, edi ; mov eax, 60 ; int 0x80
+    uint8_t *stub = (uint8_t *)(uintptr_t)NEXUS_CALL_HARNESS_PAGE;
+    const uint64_t ret_va = kCallHarnessRetVa;
+    stub[0]  = 0x48U;
+    stub[1]  = 0xA3U;
+    kmemcpy(&stub[2], &ret_va, sizeof(uint64_t));
+    stub[10] = 0x31U;
+    stub[11] = 0xFFU;
+    stub[12] = 0xB8U;
+    stub[13] = 0x3CU;
+    stub[14] = 0x00U;
+    stub[15] = 0x00U;
+    stub[16] = 0x00U;
+    stub[17] = 0xCDU;
+    stub[18] = 0x80U;
+    stub[19] = 0xEBU;
+    stub[20] = 0xFEU;
+    paging_set_sandbox_page_perms(NEXUS_CALL_HARNESS_PAGE, false, true);
+
+    // Construct ABI-compliant 16-byte aligned call frame (RSP % 16 == 8 on function entry)
+    uint64_t caller_rsp = (NEXUS_SANDBOX_STACK_TOP - 0x2000ULL) & ~0xFULL;
+    kmemset((void *)(uintptr_t)(caller_rsp - 0x1000ULL), 0, 0x1100U);
+    if (g_target.is_pe64) {
+        caller_rsp -= 32ULL; // 32-byte Microsoft x64 shadow home space
+    }
+    const uint64_t call_rsp = caller_rsp - 8ULL;
+    *(uint64_t *)(uintptr_t)call_rsp = NEXUS_CALL_HARNESS_PAGE;
+
+    kmemset(&g_sandbox.regs, 0, sizeof(g_sandbox.regs));
+    g_sandbox.regs.rip    = func_vaddr;
+    g_sandbox.regs.rsp    = call_rsp;
+    g_sandbox.regs.rbp    = caller_rsp;
+    g_sandbox.regs.cs     = sandbox_get_ring3_mode() ? GDT_USER_CS : GDT_KERNEL_CS;
+    g_sandbox.regs.ss     = sandbox_get_ring3_mode() ? GDT_USER_DS : GDT_KERNEL_DS;
+    g_sandbox.regs.rflags = 0x002ULL;
+
+    if (g_target.is_pe64) {
+        g_sandbox.regs.rcx = arg0;
+        g_sandbox.regs.rdx = arg1;
+        g_sandbox.regs.r8  = arg2;
+        g_sandbox.regs.r9  = arg3;
+    } else {
+        g_sandbox.regs.rdi = arg0;
+        g_sandbox.regs.rsi = arg1;
+        g_sandbox.regs.rdx = arg2;
+        g_sandbox.regs.rcx = arg3;
+    }
+
+    init_default_fxsave_state(g_sandbox.fxsave_state);
+    g_sandbox.exit_code         = 0;
+    g_sandbox.last_fault_vector = 0;
+    g_sandbox.last_fault_addr   = 0;
+    g_sandbox.state             = SANDBOX_IDLE;
+
+    const exec_mode_t mode = (max_insns == 0U) ? EXEC_CONTINUE_UNBOUNDED : EXEC_CONTINUE_BOUNDED;
+    if (!launch_target_execution(mode, max_insns, false)) {
+        return false;
+    }
+    if (g_sandbox.state != SANDBOX_EXITED ||
+        g_sandbox.regs.rip < NEXUS_CALL_HARNESS_PAGE ||
+        g_sandbox.regs.rip >= (NEXUS_CALL_HARNESS_PAGE + 64ULL)) {
+        return false;
+    }
+
+    const uint64_t ret_val = *ret_slot;
+    g_sandbox.regs.rax     = ret_val;
+    if (out_rax != nullptr) {
+        *out_rax = ret_val;
+    }
+    return true;
 }
 
 extern "C" bool sandbox_set_sw_bp(uint64_t vaddr) {
@@ -783,6 +1038,9 @@ extern "C" const sw_bp_t *sandbox_find_sw_bp(uint64_t vaddr) {
 }
 
 extern "C" bool sandbox_handle_exception(cpu_context_t *ctx) {
+    // Capture live target FPU and XMM0..XMM15 state immediately before any C or hook logic runs
+    arch_fxsave64(g_sandbox.fxsave_state);
+
     // Disarm 0xCC bytes & hardware DR7 immediately so kernel/UI/plugin hooks
     // always inspect pristine target memory and never re-trap on IST1!
     g_sandbox.in_target_context = false;

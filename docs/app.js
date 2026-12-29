@@ -59,6 +59,84 @@ const HUD_SLIDES = [
    1. Interactive Split-Pane Browser Workbench Playground Data (#playground)
    ========================================================================== */
 const PLAYGROUND_SCENARIOS = {
+  wildslice: {
+    label: '00 多块 S-Box/SSE2 C99 切片与千组对拍 (slice/pghook)',
+    target: 'samples/wild_simd_tls_cipher.so',
+    promptAddr: '0x040012c0',
+    isa: 'x86_64 ELF64 (-O2 -fPIC -msse2)',
+    guard: 'FXSAVE64 XMM + IA32_FS_BASE TLS',
+    engine: 'Multi-BB C99 Slice · 1000/1000 Diff · 64-Slot pghook',
+    quickCmds: [
+      'pd 24 wild_seal_simd',
+      'slice wild_seal_simd disk/wild_seal.c 1000',
+      'pghook status',
+      'cowsnap diff s0',
+      'smt2 compute_vault_token 0x1df8cfc551541af9'
+    ],
+    views: {
+      disasm: `; wild_seal_simd @ 0x040012c0 (-O2 -fPIC -fstack-protector-strong -msse2)
+0x040012c4:  64 48 8b 04 25 28 00 00 00     mov    rax, qword ptr fs:[0x28]   ; Linux TLS stack canary
+0x040012cd:  48 89 44 24 28                 mov    qword ptr [rsp + 0x28], rax
+0x04001390:  f3 0f 6f 0c 24                 movdqu xmm1, xmmword ptr [rsp]    ; 128-bit state v0
+0x04001395:  f3 0f 6f 54 24 10              movdqu xmm2, xmmword ptr [rsp+16] ; 128-bit state v1
+0x040013a2:  fe d4 01                       paddd  xmm0, xmm1                 ; _mm_add_epi32(v0, rk_vec)
+0x040013a6:  66 0f ef c2                    pxor   xmm0, xmm2                 ; _mm_xor_si128(v0, v1)
+0x040013aa:  66 0f 70 c8 4e                 pshufd xmm1, xmm0, 0x4e           ; _mm_shuffle_epi32(v0, 0x4e)
+0x040013af:  66 0f 72 f1 07                 pslld  xmm1, 0x07                 ; rotl32 lane << 7
+0x040013e8:  0f b6 04 03                    movzx  eax, byte ptr [rbx + rax]  ; .rodata kWildSbox[256]`,
+      ssa: `; NXIR Multi-Block CFG + 128-Bit XMM Vector & .rodata Table Recovery
+func wild_seal_simd(key_rdi_0, msg_rsi_0):
+  bb_entry:
+    canary_0 = LOAD64_FS(0x28)                  ; IA32_FS_BASE @ 0x05f02000 -> 0x4e58544c5343414e
+    STORE_STACK_LE128(rsp+0x00, key_rdi_0, msg_rsi_0)
+    BR bb_round_loop (r = 0..5)
+  bb_round_loop:
+    xmm0_1   = PADDD_128(LOAD128(rsp+0x00), RODATA_RK[(r & 1) * 16])
+    xmm0_2   = PXOR_128(xmm0_1, LOAD128(rsp+0x10))
+    xmm1_3   = PADD_128(xmm2, PXOR_128(PSLLD(PSHUFD(xmm0_2, 0x4e), 7), PSRLD(..., 25)))
+    sbox_sub = LOOP_16B_RODATA_LOOKUP(kWildSbox@0x04002020, rsp+0x00..0x1f)
+    BR_COND (r < 6), bb_round_loop, bb_epilogue`,
+      decomp: `// Structured Multi-Block Pseudo-C (Loops + .rodata kWildSbox[256] + SSE2 XMM)
+uint64_t wild_seal_simd(uint64_t key, uint64_t msg) {
+    uint64_t tls_canary = __readfsqword(0x28);  // verified against fs:[0x28]
+    uint8_t state_buf[32];
+    init_state_32b(state_buf, key, msg);
+    for (int r = 0; r < 6; ++r) {
+        sse2_arx_round_128(state_buf, &kWildRoundK[(r & 1) * 4]);
+        for (int i = 0; i < 16; ++i) {
+            state_buf[i]      = kWildSbox[state_buf[i] ^ (uint8_t)(r * 17 + i)];
+            state_buf[i + 16] ^= kWildSbox[state_buf[i]];
+        }
+    }
+    sse2_final_fold_128(state_buf);
+    return load_le64(&state_buf[0]) ^ rotl64(load_le64(&state_buf[8]), 13U);
+}`,
+      forged: `/* Exported by: ./nxre slice samples/wild_simd_tls_cipher.so wild_seal_simd -o wild_seal.c --verify 1000 */
+#include <stdint.h>
+#include <string.h>
+
+/* Auto-extracted .rodata nonlinear table: kWildSbox (256 bytes) + kWildRoundK (32 bytes) */
+static const uint8_t nx_rodata_04002020[288] = {
+    0x63, 0x7c, 0x77, 0x7b, 0xf2, 0x6b, 0x6f, 0xc5, /* ... 280 bytes ... */
+};
+typedef union { uint8_t u8[16]; uint32_t u32[4]; uint64_t u64[2]; } nx_xmm128_t;
+
+uint64_t wild_seal_simd(uint64_t arg0_rdi, uint64_t arg1_rsi) {
+    /* Portable C99 state-machine + 128-bit vector lane emulation (compiles with gcc -O2 -shared -fPIC) */
+    /* Differential Equivalence Proof: 1000 / 1000 hardware Ring-3 vectors matched (mismatches=0) */
+    /* Reference vector: wild_seal_simd(0x1337cafebabe0001ULL, 0x4e45585553524531ULL) == 0x98cb7db1c80c765cULL */
+}`
+    },
+    initialLog: `nexus:0x00000000> open samples/wild_simd_tls_cipher.so ; run
+[SANDBOX ] FXSAVE64 Ring-3 SIMD enabled | IA32_FS_BASE=0x05f02000 (fs:[0x28]=0x4e58544c5343414e)
+[STDOUT  ] [WILD-SIMD-TLS] PASS sbox=0x753402c75dc3b09b simd=0x98cb7db1c80c765c
+nexus:0x040012c0> slice wild_seal_simd disk/wild_seal.c 1000
+[SLICER  ] Lifted 9 basic blocks (22 SSE2 XMM ops, fs:[0x28] canary, 288B .rodata S-Box/RoundK)
+[DIFFTEST] Hardware Ring-3 vs Lifted C99 IR: 1000 / 1000 randomized 64-bit vector pairs MATCHED (0 mismatches)
+nexus:0x040012c0> pghook status
+[PGHOOK  ] 9 / 64 non-invasive RO+NX page-guard hooks active | modified_bytes=0 in .text`
+  },
+
   antiunidbg: {
     label: '01 ARM64 JNI 伪造分支求逆 (jnisolve)',
     target: 'samples/arm64_anti_unidbg_demo.so',
@@ -436,17 +514,17 @@ jnitrace signWithGuard "pay=999"`,
   },
   {
     id: 'frida_crc',
-    cat: 'Frida 受限场景 · 代码段完整性校验',
+    cat: 'Frida 受限场景 · 代码段完整性校验与多点监控',
     catClass: 'cat-frida',
-    title: '挂载 Frida Interceptor.attach 后进程崩溃，或计算出的结果发生改变',
-    verdict: '建议方案：NEXUS-RE OS (DR0-DR3 硬件断点)',
+    title: '挂载 Frida Interceptor.attach 后进程崩溃，或需同时无损监控超过 4 个导出函数',
+    verdict: '建议方案：NEXUS-RE OS (DR0-DR3 + 64 槽 pghook 页保护钩子)',
     playgroundKey: 'antifrida',
-    rootCause: '用户态 Interceptor 需要在目标函数入口写入 0xE9/0xCC 跳板指令字节。当样本在校验逻辑中对 .text 段计算 IEEE CRC32 时，内存写入会被检出。',
-    recipe: `open samples/anti_frida_smc_lab
-vclock on ; vclock step 16
-frida load docs/demo_frida_zero_hook.js
-frida run`,
-    outcome: '复用标准 Frida Interceptor.attach({ onEnter, onLeave }) 脚本语法，由内核绑定到 CPU DR0-DR3 硬件执行断点与返回地址断点，不修改 .text 段字节，保持 CRC32=0x52748084 不变。'
+    rootCause: '用户态 Interceptor 需要在目标函数入口写入 0xE9/0xCC 跳板字节，易触发 .text 段 CRC32 自检；而纯硬件调试寄存器仅有 DR0-DR3 四个槽位。',
+    recipe: `# 4 个以内目标可使用 DR0-DR3 执行 Frida 脚本：
+open samples/anti_frida_smc_lab ; vclock on ; frida load docs/demo_frida_zero_hook.js ; frida run
+# 超过 4 个目标可使用 64 槽 RO+NX 页保护零字节钩子 (宿主机一键执行)：
+./nxre hook samples/wild_simd_tls_cipher.so wild_sbox_stream wild_seal_simd wild_stage_0 wild_stage_1 wild_stage_2`,
+    outcome: '结合 CPU DR0-DR3 硬件断点与 64 槽 4-KiB RO+NX 页表执行陷阱 (pghook) + TF 单步重装机制，在 .text 段零字节改写 (modified_bytes=0) 前提下完成多函数入参追踪与返回值替换。'
   },
   {
     id: 'rdtsc_cntvct',
@@ -506,17 +584,17 @@ pdc compute_vault_token`,
   },
   {
     id: 'c99_forge',
-    cat: '工程集成场景 · 独立 C99 导出',
+    cat: '工程集成场景 · 多基本块 C99 切片与千组对拍',
     catClass: 'cat-unidbg',
-    title: '算法逻辑已跑通，需要不依赖 JVM 的原生 C 接口用于服务端集成（含 Win64 .dll）',
-    verdict: '建议方案：NEXUS-RE OS (bundle pack C99 导出)',
-    playgroundKey: 'win64dll',
-    rootCause: '在生产服务中直接部署 JVM 模拟器内存开销较高，而人工将汇编改写为 C 代码容易在位宽扩展或循环移位处引入误差；Windows x64 .dll 也难以直接在 Linux 服务中调用。',
-    recipe: `open samples/win64_crypto_sdk.dll
-trace func ComputeLicenseMac 0xcafebabe
-bundle pack disk/win64_dll_bundle.tar ComputeLicenseMac
-# 宿主机: make artifacts && gcc -O2 -shared -fPIC ...`,
-    outcome: '将目标函数提升为无外部依赖的标准 C99 源码 (.c/.h) 与 Python3 对拍脚本，可在 Linux 宿主机直接通过 gcc -O2 -shared 编译为原生共享库并对拍验证输出一致性。'
+    title: '含循环、S-Box 查表、SSE2 向量与 TLS 金丝雀的函数需提取为独立 C99 并验证等价性',
+    verdict: '建议方案：NEXUS-RE OS (./nxre slice --verify 1000)',
+    playgroundKey: 'wildslice',
+    rootCause: '生产环境带 -O2 -fPIC -fstack-protector-strong -msse2 编译的二进制普遍包含 XMM 128 位向量指令、.rodata 查找表与 fs:[0x28] 校验；人工翻译汇编易出错且缺乏自动化等价证明。',
+    recipe: `./nxre slice samples/wild_simd_tls_cipher.so wild_seal_simd -o ./wild_seal.c --verify 1000
+gcc -O2 -shared -fPIC ./wild_seal.c -o ./libwild_seal.so
+# Win64 PE32+ .dll 同样支持零重打包切片与千组硬件对拍：
+./nxre slice samples/win64_crypto_sdk.dll ComputeLicenseMac -o ./win64_mac.c --verify 1000`,
+    outcome: '自动提取目标函数 CFG 闭包、内部辅助子函数与 .rodata 只读表，生成无外部依赖的可编译 C99 源码，并在 Ring-3 硬件沙箱内执行 1,000 组随机输入差分对拍（0 误差后落盘）。'
   }
 ];
 
@@ -559,9 +637,9 @@ const ENTERPRISE_SIMS = {
         detail: '无需向目标进程注入代理，直接将 Linux core dump 的堆、栈与寄存器原址映射至沙箱，由 Claripy 读取堆上密钥求解输入参数。'
       },
       {
-        title: '2. 零字节 DR0-DR3 Frida 脚本执行',
-        badge: 'Interceptor.attach -> .text 0-Byte Write',
-        detail: '兼容 Frida onEnter/onLeave (retval.replace) 语法，底层绑定到 CPU DR0-DR3 硬件执行断点，不改动 .text 字节，保持 CRC32 校验一致。'
+        title: '2. 零字节 DR0-DR3 Frida 脚本与 64 槽 pghook',
+        badge: 'Interceptor.attach + 64-Slot RO+NX Hook',
+        detail: '兼容 Frida onEnter/onLeave 语法绑定 DR0-DR3，并提供 64 槽 4-KiB 页保护零字节钩子 (pghook)，不改动 .text 字节，保持 CRC32 一致。'
       },
       {
         title: '3. CR4.TSD 虚拟时钟与 W^X 多波 SMC 捕获',
@@ -578,29 +656,29 @@ const ENTERPRISE_SIMS = {
 [HEX-LIFT] int64_t smc_wave_2(uint64_t arg1_rdi) { rax = (0x534d435741564532 ^ rdi) * 0x1337; return eax; }`
   },
   aiforge: {
-    cmd: 'host$ make demo   # Runs 5 end-to-end cases (.so + ARM64 JNI + Win64 .dll + Anti-Frida + Anti-Unidbg) & host verification',
+    cmd: 'host$ make demo   # Runs 6 end-to-end cases (.so + ARM64 JNI + Win64 .dll + Anti-Frida + Anti-Unidbg + Wild SSE2/TLS C99 Slice) & host verification',
     metrics: [
       {
-        title: '1. 双串口批处理控制与在线插件注入',
-        badge: 'COM1 12 MCP Tools + COM2 Live .rpl',
-        detail: '通过 COM1 发送分析指令并解析输出，按特征编译 C++20 插件 ai_const_tagger.rpl 经 COM2 动态加载至运行中的内核。'
+        title: '1. 双串口批处理控制、NXIO 流式导入与热插件',
+        badge: 'COM1 14 MCP Tools + COM2 NXIO / .rpl',
+        detail: '通过 COM1 驱动 14 个标准化分析工具，COM2 同时支持零重打包流式传入任意宿主机二进制 (NXIO) 与在线编译注入 .rpl 内核插件。'
       },
       {
-        title: '2. 标准 C99 源码、头文件与 Python 对拍脚本',
-        badge: 'scripts/*.py + src/*.c + lib/*.so/.dll',
-        detail: 'bundle pack 将目标函数提升为可由宿主机 gcc -O2 -shared 编译的 C99 代码，修复后的 ELF .so 可直接由 glibc dlopen() 调用。'
+        title: '2. 多基本块 C99 函数切片与 1,000 组硬件对拍',
+        badge: 'SSE2 + S-Box + TLS -> 1000/1000 Verified C99',
+        detail: 'slice 将含循环、.rodata S-Box 与 XMM 指令的真实 -O2 函数提升为独立 C99，经 1,000 组硬件随机输入对拍一致后交由宿主机 gcc 编译加载。'
       },
       {
-        title: '3. POSIX .tar 归档与单样本裁剪微镜像',
-        badge: '*_bundle.tar + nexus-mini.iso (~6.2MB)',
-        detail: 'nxartifact.py 从持久化磁盘提取并校验全部归档包，支持按需打包仅含单个目标样本的可引导微镜像。'
+        title: '3. SMT-LIB2 QF_BV 导出与单样本微镜像',
+        badge: 'QF_BV .smt2 + *_bundle.tar + ~6.4MB ISO',
+        detail: '同步导出标准 SMT-LIB2 位向量约束脚本、POSIX .tar 工程包以及单样本可引导微镜像。'
       }
     ],
-    output: `[CASE 01..03] Rebuilt wiped .so (0x1337c0de), solved Zero-Mock JNI ("NXSIGN-A64-..."), lifted Win64 DLL to Linux .so (0xcafebabe)
-[CASE 04    ] Hydrated ET_CORE heap @ 0x04802000 -> Nonce 0x5150cafe | DR0 Frida (.text CRC32 intact) | CR4.TSD + SMC Wave #2 Pseudo-C
-[CASE 05    ] Handled Raw SVC #0 + ProcFS + CNTVCT -> Detected decoy "HONEYPOT-FAKE-0000DEAD" -> jnisolve 0x41504558 -> "NXAPEX-REAL-9C576F0BFE295662"
-[HOST-CHECK ] python3 *_repro.py [PASS] | gcc -O2 -shared vault_reconstructed.c & win64_dll.c -> dlopen() verified [PASS]
-[MINI-ISO   ] Built standalone bootable image: build/demo_deliverables/nexus-mini.iso (6332 KiB)`
+    output: `[CASE 01..03] Rebuilt wiped .so (0x1337c0de + QF_BV .smt2), solved Zero-Mock JNI, lifted Win64 DLL to Linux .so (0xcafebabe)
+[CASE 04..05] Hydrated ET_CORE heap -> 0x5150cafe | DR0 Frida + SMC Wave #2 | Raw SVC #0 + jnisolve 0x41504558 -> "NXAPEX-REAL-9C576F0BFE295662"
+[CASE 06    ] Wild -O2 SSE2+TLS .so: 9 simultaneous pghook (modified_bytes=0) + wild_seal_simd C99 slice (1000/1000 Ring-3 vectors PASS)
+[HOST-CHECK ] gcc -O2 -shared -fPIC wild_seal_simd.c, vault_reconstructed.c & win64_dll.c -> dlopen()/ctypes verified [PASS]
+[MINI-ISO   ] Built standalone bootable image: build/demo_deliverables/nexus-mini.iso (~6.4 MiB)`
   },
   sofix: {
     cmd: 'nexus> open samples/corrupted_packed_demo.so  ;  sofix dump disk/repaired_vault.so  ;  pdc compute_vault_token',
@@ -844,17 +922,19 @@ const TIER_WORKSHOPS = {
       },
       {
         num: 'ARCH 04',
-        title: '导出 12 项 MCP 工具定义与运行 38 项双冷重启回归测试',
+        title: '导出 14 项 MCP 工具定义与运行 42 项双冷重启回归测试',
         cmd: 'python3 targets/tools/ai_re_agent.py --dump-tools  &&  make test',
-        output: `[MCP-SCHEMA] Printed 12 Function-Calling JSON Tool Schemas (COM1 + COM2 + NXFS)
-[REGRESSION] Cold Boot #1 (31/31) -> Poweroff -> Cold Boot #2 (6/6) -> Host gcc/dlopen/Mini-ISO (38/38 PASS)`,
-        plain: '提供结构化 JSON 工具定义以便接入外部自动化编排脚本，并通过双次断电冷重启与宿主机编译测试保障各子系统行为一致。'
+        output: `[MCP-SCHEMA] Printed 14 Function-Calling JSON Tool Schemas (COM1 + COM2 NXIO + NXFS)
+[REGRESSION] Cold Boot #1 -> Poweroff -> Cold Boot #2 -> ./nxre Host CLI & gcc/dlopen/Z3 (42/42 PASS)`,
+        plain: '提供结构化 JSON 工具定义以便接入外部自动化编排脚本，并通过双次断电冷重启、宿主机 ./nxre CLI 与千组硬件差分对拍测试保障各子系统行为一致。'
       }
     ]
   }
 };
 
 const PLUGINS = [
+  { name: 'func_slicer (Core)', ver: 'Core', cmd: 'slice <fn> <out.c> [N] | ./nxre slice <bin> <fn> --verify 1000', desc: '多基本块 x86_64/Win64 函数切片与千组随机差分验证引擎：支持循环、条件分支、.rodata 查找表、SSE2 128 位向量与 fs:[0x28] 金丝雀提升为可编译 C99。' },
+  { name: 'host_io_stealth (Core)', ver: 'Core', cmd: 'pghook <add|status> | cowsnap <save|restore|diff> | smt2 <fn> <ret> | hostio', desc: 'COM2 NXIO 零重打包二进制总线、64 槽 RO+NX 页保护零字节钩子 (modified_bytes=0)、32-MiB 4-KiB 增量写时复制快照与标准 SMT-LIB2 QF_BV 约束导出。' },
   { name: 'unidbg_jni.rpl', ver: 'Plugin', cmd: 'jnirun | jnitrace | jnisolve | jnivfs | jnisnap', desc: 'ARM64 Bionic 与 236 槽 JNIEnv 模拟环境：支持内联 SVC #0 分发、三方一致合成 ProcFS (jnivfs)、CNTVCT_EL0 虚拟计时、ARM64 SMC 同步与 jnisolve 伪造分支求逆。' },
   { name: 'frida_dsl (Kernel)', ver: 'Core', cmd: 'frida load <js> | frida run | nxfrida2rpl.py', desc: '解析 Frida Interceptor.attach({ onEnter, onLeave }) 子集并绑定至 CPU DR0-DR3 硬件执行断点，不修改 .text 段代码字节。' },
   { name: 'vclock_smc (Kernel)', ver: 'Core', cmd: 'vclock on | vclock step 16 | smc arm | smc waves', desc: '基于 CR4.TSD 的用户态 RDTSC/RDTSCP 虚拟时钟与基于 4-KiB W^X 页表权限切换的多波自修改代码（SMC）捕获模块。' },
@@ -911,7 +991,7 @@ document.addEventListener('DOMContentLoaded', () => {
   selectHudSlide(0);
 
   /* 2. Interactive Split-Pane Workbench Playground (#playground) */
-  let activePgKey = 'antiunidbg';
+  let activePgKey = 'wildslice';
   let activePgView = 'decomp';
   const pgPresetListEl = document.getElementById('pg-preset-list');
   const pgTelemTargetEl = document.getElementById('pg-telem-target');
@@ -975,14 +1055,39 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let reply = '';
     if (low === 'help' || low === '?') {
-      reply = `=== NEXUS-RE OS // COMMAND SUMMARY ===
+      reply = `=== NEXUS-RE OS v11.0 // COMMAND SUMMARY ===
+  [C99 & Stealth] slice <fn> <out.c> [N] | pghook <add|status> | cowsnap <save|restore|diff> | smt2 <fn> <ret>
   [ARM64 JNI/SVC] jnisolve <m> "<arg>" | jnivfs <status|cat> | jnirun | jnitrace
-  [Ring-0 Stealth] frida <load|run|clear> | vclock <on|step 16> | smc <arm|waves> | minidump load
+  [Ring-0 Hooks ] frida <load|run|clear> | vclock <on|step 16> | smc <arm|waves> | minidump load
   [ELF & Export ] sofix <status|dump> | bundle pack disk/<out.tar> [fn] | pdc (F6) | ir (SSA)
   [SMT & Fuzz   ] angr <solve|explore> | trace func <fn> <arg> | unwind | fuzz | audit | sarif`;
     } else if (low === 'ls') {
-      reply = `samples/: arm64_anti_unidbg_demo.so  anti_frida_smc_lab  live_heap_session.core  corrupted_packed_demo.so  arm64_jni_sign_demo.so  win64_crypto_sdk.dll  commercial_stripped_app.elf  cpp_ollvm_lab
+      reply = `samples/: wild_simd_tls_cipher.so  arm64_anti_unidbg_demo.so  anti_frida_smc_lab  live_heap_session.core  corrupted_packed_demo.so  arm64_jni_sign_demo.so  win64_crypto_sdk.dll  commercial_stripped_app.elf  cpp_ollvm_lab
 docs/   : demo_anti_unidbg.nx  demo_hyperion_antifrida.nx  demo_frida_zero_hook.js  demo_sofix.nx  demo_win64_dll.nx`;
+    } else if (low.startsWith('slice') || low.includes('wild_simd') || low.includes('wild_seal')) {
+      if (activePgKey !== 'wildslice') loadPlaygroundScenario('wildslice');
+      if (low.startsWith('pd ') || low.startsWith('dis')) {
+        setPgView('disasm');
+        reply = `[DISASM] Decoded SSE2 XMM instructions (movdqu/paddd/pxor/pshufd/pslld) + qword ptr fs:[0x28] TLS canary.`;
+      } else {
+        setPgView('forged');
+        reply = `[SLICER  ] Lifted multi-block CFG + .rodata kWildSbox[256] + 128-bit SSE2 XMM ops -> standalone C99
+[DIFFTEST] Hardware Ring-3 vs Lifted C99: 1000 / 1000 randomized vector pairs MATCHED (0 mismatches)`;
+      }
+    } else if (low.startsWith('pghook')) {
+      if (activePgKey !== 'wildslice') loadPlaygroundScenario('wildslice');
+      reply = `[PGHOOK] 9 / 64 RO+NX page-guard hooks active (wild_sbox_stream, wild_seal_simd, wild_stage_0..5, wild_pipeline_verify)
+  .text modified_bytes = 0 | single-step TF re-arm hits = 9 | Ring-3 FXSAVE64 XMM state preserved`;
+    } else if (low.startsWith('cowsnap')) {
+      reply = `[COWSNAP] 32-MiB 4-KiB incremental CoW snapshot 's0': dirty_pages=3 (12 KiB delta), FXSAVE64 XMM + FS_BASE restored`;
+    } else if (low.startsWith('smt2')) {
+      reply = `[SMT-LIB2] Exported standard QF_BV script:
+  (set-logic QF_BV)
+  (declare-const arg0 (_ BitVec 64))
+  (assert (= (bvxor (bvadd (bvxor (bvmul (bvxor arg0 #x4e58534f46495838) #x00000100000001b3) ...) ...) ...) #x1df8cfc551541af9))
+  (check-sat) (get-model) ; witness: #x000000001337c0de`;
+    } else if (low.startsWith('hostio')) {
+      reply = `[HOSTIO] COM2 (0x2F8) NXIO binary streaming bus ready (PUT/GET/CMD with IEEE CRC32 verification).`;
     } else if (low.includes('arm64_anti_unidbg') || low.startsWith('jnisolve') || low.startsWith('jnivfs') || low.startsWith('jnirun')) {
       if (activePgKey !== 'antiunidbg') loadPlaygroundScenario('antiunidbg');
       if (low.startsWith('jnivfs cat')) {
@@ -1063,7 +1168,7 @@ docs/   : demo_anti_unidbg.nx  demo_hyperion_antifrida.nx  demo_frida_zero_hook.
       setPgView('ssa');
       reply = `[FUZZER] OLLVM transitions recovered + MBA 256/256 verified + Snapshot Fuzzer found "FUZ!" in 77 executions.`;
     } else {
-      reply = `[SHELL] Executed '${cmd}' on ${PLAYGROUND_SCENARIOS[activePgKey].target}. Available demos: help, jnisolve, jnivfs status, frida run, smc waves, sofix dump, pdc, ir, bundle pack, fuzz`;
+      reply = `[SHELL] Executed '${cmd}' on ${PLAYGROUND_SCENARIOS[activePgKey].target}. Available demos: help, slice, pghook status, cowsnap diff s0, smt2, jnisolve, frida run, smc waves, sofix dump, pdc, ir`;
     }
 
     pgConsoleLogEl.textContent += `\n${pgPromptLabelEl.textContent} ${cmd}\n${reply}`;
@@ -1103,7 +1208,7 @@ docs/   : demo_anti_unidbg.nx  demo_hyperion_antifrida.nx  demo_frida_zero_hook.
     } catch (_) {}
   });
 
-  loadPlaygroundScenario('antiunidbg');
+  loadPlaygroundScenario('wildslice');
 
   /* 3. Interactive 8-Scenario Diagnostic Router (#router) */
   let activeRouteIdx = 0;

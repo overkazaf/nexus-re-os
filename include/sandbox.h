@@ -10,6 +10,9 @@ EXTERN_C_BEGIN
 #define SANDBOX_MAX_TRACE_LOG   128
 #define SANDBOX_STDOUT_CAP      2048
 
+#define NEXUS_LINUX_TLS_PAGE    0x05F02000ULL
+#define NEXUS_CALL_HARNESS_PAGE 0x05F03000ULL
+
 typedef struct {
     bool     active;
     uint64_t addr;
@@ -52,6 +55,11 @@ typedef struct {
     cpu_context_t   regs;
     cpu_context_t   prev_regs;
 
+    // Target FPU/XMM0..XMM15 state (512-byte FXSAVE64 format) and Linux x86_64 TLS metadata
+    ALIGNED(16) uint8_t fxsave_state[512];
+    uint64_t            fs_base;
+    uint64_t            tls_canary;
+
     // Target arguments / stdin buffer for crackme testing!
     char            arg_input[128];
     size_t          stdin_pos;
@@ -70,6 +78,17 @@ typedef struct {
 
 extern sandbox_t g_sandbox;
 
+// Low-level x87/SSE enablement and 512-byte FXSAVE64 context helpers (boot.asm)
+void arch_enable_fpu_sse(void);
+void arch_fxsave64(void *buf_512_aligned16);
+void arch_fxrstor64(const void *buf_512_aligned16);
+
+// Core Ring-0 trap and single-step multiplex registration callbacks
+typedef int  (*sandbox_trap_hook_fn)(int event_type, nexus_regs_t *regs, uint64_t fault_or_dr6);
+typedef bool (*sandbox_tf_query_fn)(void);
+void sandbox_register_core_trap_hook(sandbox_trap_hook_fn fn);
+void sandbox_register_tf_query_hook(sandbox_tf_query_fn fn);
+
 void sandbox_init(void);
 bool sandbox_reset_target(const char *arg_or_stdin);
 
@@ -77,6 +96,15 @@ bool sandbox_reset_target(const char *arg_or_stdin);
 bool sandbox_step_single(void);              // Execute 1 instruction via hardware RFLAGS.TF!
 bool sandbox_step_n(uint32_t count);         // Execute N instructions recording trace & checking BPs
 bool sandbox_continue(uint32_t max_insns);   // Run until exit, breakpoint, watchpoint, or fault
+
+// Standalone Ring-3 native function execution harness (SysV ELF64 and Win64 PE32+)
+bool sandbox_call_function(uint64_t func_vaddr,
+                           uint64_t arg0,
+                           uint64_t arg1,
+                           uint64_t arg2,
+                           uint64_t arg3,
+                           uint64_t *out_rax,
+                           uint32_t max_insns);
 
 // Software Breakpoints (INT 3 / 0xCC)
 bool sandbox_set_sw_bp(uint64_t vaddr);

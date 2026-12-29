@@ -24,6 +24,8 @@
 #include "exec_trace.h"
 #include "angr_engine.h"
 #include "artifact_bundler.h"
+#include "func_slicer.h"
+#include "host_io_stealth.h"
 #include "minidump_loader.h"
 #include "frida_dsl.h"
 #include "vclock_smc.h"
@@ -49,7 +51,7 @@ extern "C" void ui_console_clear(void);
 #define ANSI_CYAN    "\x1b[96m"
 #define ANSI_WHITE   "\x1b[97m"
 
-#define SHELL_LINE_MAX    256
+#define SHELL_LINE_MAX    512
 #define SHELL_HISTORY_CAP 16
 #define SHELL_MAX_ARGS    32
 
@@ -566,7 +568,14 @@ int hex_nibble(char c) {
 int cmd_help(int argc, char **argv) {
     (void)argc; (void)argv;
     kprintf_color(COLOR_NEON_CYAN, ANSI_CYAN,
-                  "=== NEXUS-RE OS v10.0 APEX // MULTI-ARCH & SMP RING-0/RING-3 RE WORKBENCH ===\n");
+                  "=== NEXUS-RE OS v11.0 // MULTI-ARCH & SMP RING-0/RING-3 RE WORKBENCH ===\n");
+
+    kprintf_color(COLOR_NEON_GREEN, ANSI_GREEN, "[v11.0: Multi-Block C99 Slicer, COM2 NXIO Bus, Page-Guard Hooks, CoW TTD & SMT2]\n");
+    kprintf("  slice <info|c|verify> <fn> [out]      Lift multi-block/loop/S-Box/SSE2 fn to C99 & differential-verify\n");
+    kprintf("  hostio <push|pull|ls> [path]          Zero-ISO-repack COM2 NXIO binary stream into/out of TarFS\n");
+    kprintf("  pghook <add|del|list|clear|status>    64-slot zero-byte RO+NX page-guard execution hooks\n");
+    kprintf("  cowsnap <base|save|restore|diff|list> 4-KiB incremental dirty-page Copy-on-Write sandbox snapshots\n");
+    kprintf("  smt2 export <fn> [--ret <hex>] [out]  Export standard QF_BV SMT-LIB2 constraint script\n");
 
     kprintf_color(COLOR_NEON_GREEN, ANSI_GREEN, "[v10.0 APEX: Anti-Unidbg 4D Engine (Raw SVC #0, Coherent ProcFS, CNTVCT_EL0 & Honeypot Solver)]\n");
     kprintf("  jnisolve [m] [arg]           Detect honeypot decoy branches & invert BV32/BV64 algebraic guard\n");
@@ -770,6 +779,7 @@ int cmd_open(int argc, char **argv) {
         return 1;
     }
 
+    pghook_clear_all();
     til_reset_target();
     til_apply_auto(false);
     fuzz_reset();
@@ -1646,6 +1656,7 @@ int cmd_reset(int argc, char **argv) {
         kprintf_color(COLOR_NEON_RED, ANSI_RED, "[!] Failed to reset sandbox target.\n");
         return 1;
     }
+    pghook_sync_pages();
 
     g_ui.disasm_cursor = g_sandbox.regs.rip;
     g_ui.dirty         = true;
@@ -1669,6 +1680,7 @@ int cmd_run(int argc, char **argv) {
         kprintf_color(COLOR_NEON_RED, ANSI_RED, "[!] Failed to initialize sandbox for run.\n");
         return 1;
     }
+    pghook_sync_pages();
 
     kprintf_color(COLOR_NEON_CYAN, ANSI_CYAN,
                   "[RUN] Executing '%s' (arg=\"%s\", max_steps=200000)...\n",
@@ -1735,6 +1747,7 @@ int cmd_step(int argc, char **argv) {
                       (g_sandbox.state == SANDBOX_EXITED) ? "EXITED" : "FAULTED",
                       (unsigned long long)g_target.entry_vaddr);
         sandbox_reset_target(saved_arg);
+        pghook_sync_pages();
     }
 
     bool ok = (count == 1) ? sandbox_step_single() : sandbox_step_n(count);
@@ -1873,6 +1886,7 @@ int cmd_trace(int argc, char **argv) {
                       (g_sandbox.state == SANDBOX_EXITED) ? "EXITED" : "FAULTED",
                       (unsigned long long)g_target.entry_vaddr);
         sandbox_reset_target(saved_arg);
+        pghook_sync_pages();
     }
 
     uint64_t base_step_no     = g_sandbox.total_steps_executed;
@@ -4855,6 +4869,36 @@ int cmd_smc(int argc, char **argv) {
     return rc;
 }
 
+int cmd_slice_wrap(int argc, char **argv) {
+    const int rc = cmd_slice(argc, argv);
+    g_ui.dirty = true;
+    return rc;
+}
+
+int cmd_hostio_wrap(int argc, char **argv) {
+    const int rc = cmd_hostio(argc, argv);
+    g_ui.dirty = true;
+    return rc;
+}
+
+int cmd_pghook_wrap(int argc, char **argv) {
+    const int rc = cmd_pghook(argc, argv);
+    g_ui.dirty = true;
+    return rc;
+}
+
+int cmd_cowsnap_wrap(int argc, char **argv) {
+    const int rc = cmd_cowsnap(argc, argv);
+    g_ui.dirty = true;
+    return rc;
+}
+
+int cmd_smt2_wrap(int argc, char **argv) {
+    const int rc = cmd_smt2(argc, argv);
+    g_ui.dirty = true;
+    return rc;
+}
+
 int execute_single_command(char *subline) {
     char *argv[SHELL_MAX_ARGS];
     int argc = ktokenize(subline, argv, SHELL_MAX_ARGS);
@@ -4868,18 +4912,25 @@ int execute_single_command(char *subline) {
     if (kstrcasecmp(c, "ls") == 0 || kstrcasecmp(c, "dir") == 0) return cmd_ls(argc, argv);
     if (kstrcasecmp(c, "cat") == 0)                              return cmd_cat(argc, argv);
     if (kstrcasecmp(c, "open") == 0 || kstrcasecmp(c, "load") == 0) return cmd_open(argc, argv);
+    if (kstrcasecmp(c, "slice") == 0 || kstrcasecmp(c, "slicer") == 0) return cmd_slice_wrap(argc, argv);
+    if (kstrcasecmp(c, "hostio") == 0 || kstrcasecmp(c, "nxio") == 0)  return cmd_hostio_wrap(argc, argv);
+    if (kstrcasecmp(c, "pghook") == 0)                           return cmd_pghook_wrap(argc, argv);
+    if (kstrcasecmp(c, "cowsnap") == 0)                          return cmd_cowsnap_wrap(argc, argv);
+    if (kstrcasecmp(c, "smt2") == 0)                             return cmd_smt2_wrap(argc, argv);
     if (kstrcasecmp(c, "minidump") == 0 || kstrcasecmp(c, "coredump") == 0 ||
         kstrcasecmp(c, "livedump") == 0 || kstrcasecmp(c, "nxmd") == 0) return cmd_minidump(argc, argv);
     if (kstrcasecmp(c, "frida") == 0 || kstrcasecmp(c, "hook") == 0 ||
         kstrcasecmp(c, "gum") == 0)                              return cmd_frida(argc, argv);
     if (kstrcasecmp(c, "vclock") == 0 || kstrcasecmp(c, "rdtsc") == 0)  return cmd_vclock(argc, argv);
     if (kstrcasecmp(c, "smc") == 0)                              return cmd_smc(argc, argv);
-    if (kstrcasecmp(c, "info") == 0)                             return cmd_info(argc, argv);
+    if (kstrcasecmp(c, "info") == 0 || kstrcasecmp(c, "elf") == 0 ||
+        kstrcasecmp(c, "pe") == 0)                               return cmd_info(argc, argv);
     if (kstrcasecmp(c, "imports") == 0 || kstrcasecmp(c, "iat") == 0 ||
         kstrcasecmp(c, "imp") == 0)                              return cmd_imports(argc, argv);
     if (kstrcasecmp(c, "sec") == 0 || kstrcasecmp(c, "sections") == 0) return cmd_sec(argc, argv);
     if (kstrcasecmp(c, "sym") == 0 || kstrcasecmp(c, "symbols") == 0)  return cmd_sym(argc, argv);
-    if (kstrcasecmp(c, "func") == 0 || kstrcasecmp(c, "afl") == 0)     return cmd_func(argc, argv);
+    if (kstrcasecmp(c, "func") == 0 || kstrcasecmp(c, "functions") == 0 ||
+        kstrcasecmp(c, "afl") == 0)                              return cmd_func(argc, argv);
     if (kstrcasecmp(c, "str") == 0 || kstrcasecmp(c, "strings") == 0)  return cmd_str(argc, argv);
     if (kstrcasecmp(c, "ent") == 0 || kstrcasecmp(c, "entropy") == 0)  return cmd_ent(argc, argv);
     if (kstrcasecmp(c, "s") == 0 || kstrcasecmp(c, "seek") == 0)       return cmd_seek(argc, argv);
@@ -5020,8 +5071,8 @@ void shell_init(void) {
     g_history_head  = 0;
 
     kprintf_color(COLOR_NEON_CYAN, ANSI_CYAN,
-                  "[SHELL] NEXUS-RE v10.0 APEX online (Anti-Frida + Anti-Unidbg Raw-SVC/ProcFS/CNTVCT/jnisolve + Live-Dump + SoFixer + angr + Forge). Type 'help' or F1..F9.\n");
-    ui_notify("NEXUS-RE v10.0 APEX Ready");
+                  "[SHELL] NEXUS-RE v11.0 online (Ring-3 SIMD/TLS + Multi-Block C99 Slicer + COM2 NXIO + Page-Guard Hooks + Anti-Frida/Unidbg). Type 'help' or F1..F9.\n");
+    ui_notify("NEXUS-RE v11.0 Ready");
 }
 
 int shell_execute_line(const char *cmdline) {
