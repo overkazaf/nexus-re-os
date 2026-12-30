@@ -38,10 +38,11 @@
     <!-- HERO SECTION -->
     <section class="hero-section">
       <div class="container">
-        <p class="hero-eyebrow">FREESTANDING C11/C++20 MICROKERNEL · 4-CORE SMP · x86_64 / PE32+ / ARM64 / RISC-V 64</p>
-        <h1 class="hero-title">基于裸机微内核的二进制逆向分析、多块 C99 函数切片与跨架构沙箱系统</h1>
+        <p class="hero-eyebrow">QEMU 逆向专用微内核 · 7.1 MB 镜像 1 秒启动 · 支持 x86_64 / Win64 / ARM64 / RISC-V 64</p>
+        <h1 class="hero-title">专治反调试、免补环境跑 JNI、把二进制函数直接提取成可编译 C 代码</h1>
         <p class="hero-lead">
-          无宿主 libc 依赖，单张 <strong>7.1 MB 可引导镜像（QEMU 冷启动约 1 秒）</strong> 集成四架构 SSA 伪 C 反编译器、支持原生 <code>-O2</code> SSE2/TLS 的 Ring-3 隔离沙箱与 16 个可重定位内核插件。提供宿主机免重打包命令入口 <strong><code>./nxre</code>（<code>COM2</code> <code>NXIO</code> 流式传输）、含循环与 <code>.rodata</code> S-Box/SSE2 的 C99 函数切片与 1,000 向量硬件对拍、64 槽零字节页表钩子 <code>pghook</code>、<code>CR4.TSD</code> 虚拟时钟、<code>W^X</code> 多波自修改代码捕获，以及 ARM64 内联 <code>SVC #0</code> 动态一致 <code>ProcFS</code> 与 <code>jnisolve</code> 伪造分支求逆</strong>。
+          不用进虚拟机折腾，在宿主机一条命令 <code>./nxre</code> 即可分析本地 <code>.so</code> / <code>.dll</code> / <code>.elf</code>：<br />
+          <strong>代码零修改无痕 Hook（最多 64 点）</strong> · <strong>Android ARM64 免补环境与假签名识别</strong> · <strong>导出标准 C99 代码并自动跑 1,000 组随机输入对拍验算</strong>。
         </p>
 
         <div class="topic-tags-row" aria-label="技术领域标签">
@@ -82,24 +83,24 @@
 
         <div class="metrics-strip">
           <div class="metric-item">
-            <div class="metric-val">1000-Vec C99</div>
-            <div class="metric-lbl">循环 + S-Box + SSE2 切片 · 千组硬件对拍验证</div>
+            <div class="metric-val">提取可编译 C</div>
+            <div class="metric-lbl">带循环/查表/SSE2 函数导出 C99 · 1000 次随机验算</div>
           </div>
           <div class="metric-item">
-            <div class="metric-val">COM2 ./nxre</div>
-            <div class="metric-lbl">免重打包直传本地 .so/.dll · QF_BV SMT2 求解</div>
+            <div class="metric-val">一条命令即用</div>
+            <div class="metric-lbl">宿主机 ./nxre 直传本地文件 · 免重新打包镜像</div>
           </div>
           <div class="metric-item">
-            <div class="metric-val">64-Slot Guard</div>
-            <div class="metric-lbl">RO+NX 页表零字节钩子 + DR0-DR3 · 保持 CRC32</div>
+            <div class="metric-val">64 点无痕 Hook</div>
+            <div class="metric-lbl">不改代码一字节 · 绕过 CRC 自检与耗时检测</div>
           </div>
           <div class="metric-item">
-            <div class="metric-val">ARM64 SVC + JNI</div>
-            <div class="metric-lbl">内联 SVC #0 · 一致虚拟 ProcFS · jnisolve 门控求逆</div>
+            <div class="metric-val">免补环境 JNI</div>
+            <div class="metric-lbl">直接跑 ARM64 .so · 自动反推隐藏参数识破假签名</div>
           </div>
           <div class="metric-item">
-            <div class="metric-val">42 / 42</div>
-            <div class="metric-lbl">双冷重启 QEMU 4 核 SMP + 免重打包 nxre 回归测试</div>
+            <div class="metric-val">42 / 42 通过</div>
+            <div class="metric-lbl">全自动双次重启与宿主机 gcc 编译回归验证</div>
           </div>
         </div>
 
@@ -229,39 +230,39 @@
 
         <div class="sim-tabs" role="tablist">
           <button type="button" class="sim-tab-btn active" id="sim-btn-antiunidbg" data-sim="antiunidbg" style="grid-column: 1 / -1;">
-            <span class="sim-tab-tag">SUBSYSTEM 01 · ARM64 RAW SVC #0, COHERENT PROCFS &amp; JNISOLVE</span>
-            <div class="sim-tab-title">跨架构 ARM64 内联系统调用、动态一致虚拟 ProcFS 与伪造签名分支求逆</div>
-            <div class="sim-tab-sub">自动同步 JNI 包名、cmdline 与 maps 基址 · 识别默认参数落入的伪造分支 · 模 2^32 求逆还原 0x41504558 ("APEX")</div>
+            <span class="sim-tab-tag">SUBSYSTEM 01 · ARM64 JNI &amp; JNISOLVE</span>
+            <div class="sim-tab-title">Android ARM64 免补环境运行与“假签名”分支自动反推</div>
+            <div class="sim-tab-sub">自动补齐 /proc 文件与系统属性 · 识别默认参数触发的假签名 · 反推隐藏校验参数拿到真结果</div>
           </button>
           <button type="button" class="sim-tab-btn" id="sim-btn-hyperion" data-sim="hyperion" style="grid-column: 1 / -1;">
-            <span class="sim-tab-tag">SUBSYSTEM 02 · DR0-DR3 HARDWARE HOOK, CR4.TSD VCLOCK &amp; W^X SMC</span>
-            <div class="sim-tab-title">Ring-0 零字节 Frida 钩子、RDTSC 虚拟时钟、多波 SMC 页表捕获与 ET_CORE 快照水合</div>
-            <div class="sim-tab-sub">代码段 0 字节写入保持 CRC32=0x52748084 · CR4.TSD 固定步长 16 周期 · 逐波归档原地覆写指令并生成伪 C</div>
+            <span class="sim-tab-tag">SUBSYSTEM 02 · ZERO-BYTE HOOK, VCLOCK &amp; SMC</span>
+            <div class="sim-tab-title">不改代码字节的无痕 Hook（最多 64 点）、虚拟时钟与自修改代码逐层捕获</div>
+            <div class="sim-tab-sub">代码段 0 字节改动绕过 CRC 自检 · 固定计时步长绕过耗时检测 · 自动保存每一层动态解密代码</div>
           </button>
           <button type="button" class="sim-tab-btn" id="sim-btn-aiforge" data-sim="aiforge" style="grid-column: 1 / -1;">
-            <span class="sim-tab-tag">SUBSYSTEM 03 · DUAL-SERIAL MCP AUTOMATION &amp; C99 ARTIFACT BUNDLER</span>
-            <div class="sim-tab-title">双串口自动化批处理（12 项 MCP 接口 + COM2 热插件）与独立 C99 工程导出</div>
-            <div class="sim-tab-sub">依次验证损坏 .so、ARM64 JNI、Win64 .dll、反插桩与伪造分支样本，导出可由宿主机 gcc 编译的标准 C99 代码</div>
+            <span class="sim-tab-tag">SUBSYSTEM 03 · C99 SLICER &amp; BATCH AUTOMATION</span>
+            <div class="sim-tab-title">函数提取为可编译 C99（1,000 次随机输入对拍）与 14 项 MCP 自动化接口</div>
+            <div class="sim-tab-sub">支持循环、S-Box 查表与 SSE2 指令函数导出独立 C 代码 · 宿主机 gcc 直接编译为原生 .so</div>
           </button>
           <button type="button" class="sim-tab-btn" id="sim-btn-sofix" data-sim="sofix">
             <span class="sim-tab-tag">SUBSYSTEM 04 · SOFIXER ELF REBUILDER</span>
-            <div class="sim-tab-title">无节表加壳 .so 构造器脱壳与节头表重建</div>
-            <div class="sim-tab-sub">仅凭 PT_LOAD/PT_DYNAMIC 装载并重建 13 项 Elf64_Shdr</div>
+            <div class="sim-tab-title">损坏 / 无节表 .so 自动脱壳修复</div>
+            <div class="sim-tab-sub">跑完初始化解密函数后重建标准 ELF 节头表</div>
           </button>
           <button type="button" class="sim-tab-btn" id="sim-btn-zeromock" data-sim="zeromock">
             <span class="sim-tab-tag">SUBSYSTEM 05 · ZERO-MOCK JNI &amp; TRACE</span>
-            <div class="sim-tab-title">236 槽 JNIEnv 惰性句柄与指令/内存轨迹记录</div>
-            <div class="sim-tab-sub">UC-SMT 自动回填环境属性约束 + 寄存器差分追踪</div>
+            <div class="sim-tab-title">236 槽 JNI 自动回填与指令追踪</div>
+            <div class="sim-tab-sub">遇到缺失环境属性自动推导回填 + 寄存器读写记录</div>
           </button>
           <button type="button" class="sim-tab-btn" id="sim-btn-angr" data-sim="angr">
-            <span class="sim-tab-tag">SUBSYSTEM 06 · CLARIPY BV64 &amp; SIMMANAGER</span>
-            <div class="sim-tab-title">跨架构路径状态探索与 64 位位向量模逆求解</div>
-            <div class="sim-tab-sub">支持 Linux .so、Win64 .dll、ARM64 与快照堆内存</div>
+            <span class="sim-tab-tag">SUBSYSTEM 06 · SYMBOLIC SOLVER &amp; SMT2</span>
+            <div class="sim-tab-title">根据返回值反推输入参数 (angr / smt2)</div>
+            <div class="sim-tab-sub">支持 .so / .dll / ARM64 与导出 Z3 标准约束脚本</div>
           </button>
           <button type="button" class="sim-tab-btn" id="sim-btn-scale" data-sim="scale">
-            <span class="sim-tab-tag">SUBSYSTEM 07 · .EH_FRAME UNWIND &amp; SMP INDEX</span>
-            <div class="sim-tab-title">无符号二进制函数边界恢复与 4 核并发哈希索引</div>
-            <div class="sim-tab-sub">恢复 1,067 个 stripped -O2 函数 + 131K 槽位 FNV-1a 索引</div>
+            <span class="sim-tab-tag">SUBSYSTEM 07 · STRIPPED BINARY RECOVERY</span>
+            <div class="sim-tab-title">去符号大型程序函数恢复与 4 核并行索引</div>
+            <div class="sim-tab-sub">从无符号二进制恢复 1,067 个函数边界</div>
           </button>
         </div>
 

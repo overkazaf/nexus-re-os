@@ -20,24 +20,27 @@
 
 ---
 
-## 简介与适用范围
+## 这是什么
 
-`NEXUS-RE OS` 是一个运行在 QEMU `x86_64` 虚拟机中的专用逆向工程微内核系统。内核本体无宿主 `libc` 依赖（`-ffreestanding -nostdlib -mno-sse`），同时通过硬件 `FXSAVE64`/`FXRSTOR64` 上下文隔离与 `IA32_FS_BASE`（`fs:[0x28]` TLS 栈保护金丝雀）支持在 Ring-3 用户态直接执行由标准 `-O2 -fPIC -fstack-protector-strong -msse2` 编译的原生二进制与动态库。编译后的可引导镜像约 `7.1 MB`，冷启动耗时约 1 秒；宿主机可通过 `./nxre` 命令行工具经 `COM2` `NXIO` 串口协议直接推送本地文件执行分析与代码提取，无需重新打包 ISO。
+`NEXUS-RE OS` 是一个运行在 QEMU 中的轻量级逆向工程专用系统（镜像 `7.1 MB`，约 1 秒启动）。  
+它主要解决日常逆向中最耗时的三件事：**Frida 一挂就崩、Unidbg 补环境繁琐、反编译伪代码没法直接编译复用**。
 
-在实际逆向工作中，本系统主要针对传统反编译器、用户态插桩（Frida）与纯用户态模拟（Unidbg）存在局限的场景提供补充能力：
+### 核心功能
 
-- **多基本块函数级 C99 切片与 1,000 向量硬件对拍（`slice`）**：结构化反编译器的伪代码通常无法直接通过 `gcc` 编译。`slice` 模块可将包含循环回边、条件分支、栈帧局部缓冲、`fs:[0x28]` 栈保护、`.rodata` 常量表（如 256 字节 S-Box）及 SSE2 128 位向量指令的 `x86_64` / `Win64` 函数自动切片为无外部依赖的可编译 C99 源码，并在 Ring-3 硬件与 `gcc -O2` 编译产物之间执行 1,000 组随机输入差分等价验证。
-- **针对反插桩检测（Frida 受限场景）**：除 `DR0-DR3` 硬件断点执行 Frida 脚本外，系统提供基于 4-KiB 页表 `RO+NX` 取指陷阱的 `pghook` 机制，支持同时挂载最多 64 个零字节函数钩子（突破 x86 硬件调试寄存器的 4 槽位上限，`.text` 段零字节改动）；同时通过 `CR4.TSD` 虚拟化 `RDTSC` 返回固定步长，并以 `W^X` 页表乒乓切换逐波捕获自修改代码（SMC）。
-- **针对跨架构内联系统调用与伪造分支（Unidbg 受限场景）**：`unidbg_jni.rpl` 集成内联 ARM64 `SVC #0` 分发、包名/`cmdline`/`maps` 基址三方一致的动态虚拟 `ProcFS`、`CNTVCT_EL0` 虚拟计数器，以及基于位向量模逆的伪造签名分支检测与门控求解工具 `jnisolve`。
+- **把函数直接提取成可编译的 C 代码**：IDA / Ghidra 的伪代码通常编不过。本系统支持把带循环、查表（如 S-Box）和 SSE2 向量指令的二进制函数直接导出为标准 C99 代码，并自动用 **1,000 组随机输入对比原程序**，验证结果完全一致才输出。
+- **不改代码字节的无痕 Hook**：针对会自检代码段 CRC 或测算执行耗时的样本，从内核层直接拦截（最多同时监控 64 个函数，目标代码零字节改动），并能逐层抓出运行期自修改（SMC）的代码。
+- **Android `.so` 免补环境与假签名识别**：直接运行 ARM64 JNI 动态库，自动补齐系统属性与一致的虚拟 `/proc` 文件；若样本在缺少隐藏参数时偷偷返回“假签名”，`jnisolve` 可自动反推正确参数拿到真结果。
+- **损坏 / 无节表 `.so` 自动脱壳修复**：针对抹掉节头表、IDA 打不开的加壳 `.so`，跑完初始化解密函数后自动修复为标准可加载 `.so`。
+- **宿主机一条命令即用**：不用手动打包镜像或进虚拟机，直接在宿主机执行 `./nxre inspect`、`./nxre slice`、`./nxre solve` 就能传入本地 `.so` / `.dll` / `.elf` 并拿回结果。
 
-| 子系统模块 | 核心机制 | 主要命令 |
+| 你想做的事 | 用哪条命令 | 底层原理（简述） |
 | :--- | :--- | :--- |
-| 函数级 C99 切片与对拍 | 多基本块 CFG/循环闭包、`.rodata` S-Box 自动提取、SSE2 向量降级为可移植 C99、1,000 组 SplitMix64 随机向量硬件对拍 | `slice info` · `slice c` · `slice verify` · `./nxre slice` |
-| 免重打包传输与快照 | `COM2` `NXIO` 4-KiB 分块流式推送/拉取；覆盖 32 MiB 沙箱的 4-KiB 脏页增量快照；标准 `QF_BV` SMT-LIB2 脚本导出 | `hostio` · `cowsnap` · `smt2` · `./nxre` |
-| 零字节插桩与反测时 | 64 槽位页表 `RO+NX` 零字节钩子 (`pghook`)、`DR0-DR3` Frida 脚本、`CR4.TSD` `RDTSC` 虚拟化、`W^X` 多波 SMC 脱壳、`ET_CORE` 快照水合 | `pghook` · `frida` · `vclock` · `smc` · `minidump` |
-| ARM64 JNI 沙箱 | 236 槽 `JNIEnv` 惰性句柄、`UC-SMT` 环境约束回填、内联 `SVC #0`、一致虚拟 `ProcFS`、`CNTVCT_EL0`、`jnisolve` 门控求逆 | `jnirun` · `jnitrace` · `jnivfs` · `jnisolve` |
-| 畸形 ELF 脱壳与多架构反编译 | 仅凭 `PT_LOAD`/`PT_DYNAMIC` 装载无节表 `.so` 并重建 `Elf64_Shdr`；四架构 `NXIR SSA` 伪 C 反编译；解析 `.eh_frame`/`.pdata` 恢复无符号函数 | `sofix` · `pd` · `ir` · `pdc` (`F6`) · `unwind` · `scale` |
-| 约束求解与灰盒测试 | 内置 `Claripy` 64 位位向量求逆与 `SimManager` 路径探索；覆盖率引导内核快照 Fuzzer；CWE 栈边界审计与 `SARIF 2.1.0` 导出 | `angr` · `symexec` · `fuzz` · `audit` · `sarif` |
+| 提取函数为可编译 C99 并做千次验算 | `./nxre slice <文件> <函数> --verify 1000` | 多基本块 CFG 切片 + Ring-3 原生执行差分对拍 |
+| 反推函数输入参数 / 导出 Z3 约束 | `./nxre solve <文件> <函数> --ret <目标值>` | 内置 64 位位向量求解器 + 标准 `SMT-LIB2` 导出 |
+| 多函数无痕监控（规避代码自检与测时） | `./nxre hook <文件> <函数1,函数2...>` / `vclock` | 64 槽页表执行拦截 + `DR0-DR3` 断点 + 虚拟时钟 |
+| Android ARM64 JNI 模拟与假分支排查 | `jnirun` · `jnitrace` · `jnisolve` | 236 槽惰性 `JNIEnv` + 内联 `SVC #0` + 虚拟 `ProcFS` |
+| 修复无节表 `.so` / 查看四架构伪 C | `sofix dump` · `pdc` (`F6`) · `unwind` | 构造器脱壳重建节头表 + x86_64/Win64/ARM64/RV64 反编译 |
+| 自动跑测试找漏洞或状态机输入 | `fuzz` · `deflat` · `audit` · `cowsnap` | 内核态覆盖率快照 Fuzzer + OLLVM 反平坦化 + 增量快照 |
 
 ---
 
