@@ -63,7 +63,7 @@ make -j$(nproc) all
 
 ```bash
 # 1. 看文件架构、节区、导出接口和函数列表（加 --json 可输出结构化数据）
-./nxre inspect /path/to/libtarget.so
+./nxre inspect /path/to/libtarget.so --json
 
 # 2. 把某个函数提取成可编译的 C99 代码，自动调 gcc 编译成新 .so，并跑 1000 次随机输入对拍
 ./nxre slice /path/to/libtarget.so wild_seal_simd -o build/sliced_out --verify 1000
@@ -76,15 +76,28 @@ make -j$(nproc) all
 ./nxre hook /path/to/libtarget.so fn_a,fn_b,fn_c,fn_d,fn_e
 ```
 
+**`./nxre` 各个参数的作用：**
+
+| 参数 | 填什么 | 作用说明 |
+| :--- | :--- | :--- |
+| `<文件>`（第 1 参数） | 本地二进制路径（如 `libtarget.so`、`sdk.dll`） | 通过串口临时送入虚拟机内存分析，不会修改宿主机原文件 |
+| `<函数>`（第 2 参数） | 函数名（如 `wild_seal_simd`）或地址（如 `0x04001051`） | 指定要提取代码或求解的目标函数；去符号文件直接填十六进制起始地址 |
+| `-o <目录>` | 宿主机文件夹路径（默认 `build/nxre_out`） | 指定导出的 `.c` 源码、新编译 `.so` 或 Z3 `.smt2` 求解脚本存放在哪里 |
+| `--verify <次数>` | 整数（默认 `64`，推荐 `1000`） | 自动生成 N 组随机输入，逐一对比“导出的 C 代码”和“原程序”结果是否完全一致 |
+| `--ret <返回值>` | 十六进制或十进制数（如 `0x1df8cfc551541af9`） | 用于 `solve`：告诉求解器“我想要函数算出这个返回值”，让它反推输入参数 |
+| `--arg "<字符串>"` | 业务明文入参（如 `"pay=999"`） | 用于 ARM64 JNI `solve`（传入业务字符串以反推隐藏参数），或 `hook` 时传给目标程序的启动参数 |
+| `<函数1,函数2,...>` | 逗号分隔的函数名（可加 `:ret=1` 强改返回值） | 用于 `hook`：同时在多个函数入口挂零字节修改钩子，打印每次调用的入参与返回值 |
+| `--json` / `--iso` | 可选参数 | `--json` 让 `inspect` 输出 JSON；`--iso <路径>` 可指定自定义启动镜像 |
+
 #### 方式 2：交互模式下把结果存回宿主机（`disk/` 目录）
 
 如果你用 `make run` 进了系统交互终端：
-1. 保存任何文件时加上 **`disk/` 前缀**，就会写入持久化磁盘；
-2. 退出虚拟机后执行 **`make artifacts`**，所有文件就会自动提取并解包到宿主机的 `build/exported_artifacts/` 目录。
+1. 保存任何文件时加上 **`disk/` 前缀**（表示写入 `16 MB` 持久化磁盘，若不加则只存在当前内存里）；
+2. 退出虚拟机后执行 **`make artifacts`**，所有文件会自动提取并解包到宿主机的 `build/exported_artifacts/` 目录。
 
 ```text
-nexus> sofix dump disk/clean_repaired.so
-nexus> bundle pack disk/my_case_bundle.tar
+nexus> sofix dump disk/clean_repaired.so       # disk/clean_repaired.so: 修复后的 .so 保存名
+nexus> bundle pack disk/my_case_bundle.tar     # disk/my_case_bundle.tar: 打包导出的工程归档名
 nexus> poweroff
 ```
 
@@ -95,10 +108,18 @@ make artifacts
 #### 方式 3：打包单样本微镜像或导入进程内存快照
 
 ```bash
-# 把某个外部文件直接打成一张 6.4MB 的独立可启动 ISO（无需重编内核）
+# 打包 6.4MB 单样本可启动 ISO
+#   --target: 要放进镜像 samples/ 目录的外部文件
+#   -o      : 生成的新 ISO 文件路径
 python3 targets/tools/nxartifact.py mini-iso --target /path/to/libtarget.so -o build/my-case.iso
 
-# 把离线采集的堆内存数据打包成 core dump 快照，供系统内 minidump load 加载
+# 将离线采集的堆内存打包为 core dump 快照
+#   --elf       : 对应的原始二进制文件
+#   --core-out  : 输出的标准 Linux ELF64 core dump 路径
+#   --entry-sym : 恢复执行时的起始函数名（如 verify_session_mac）
+#   --rdi       : 恢复执行时的第 1 个寄存器参数值（如 0x5150cafe）
+#   --heap-va   : 堆数据在原进程中的虚拟地址（如 0x04802000）
+#   --heap-hex  : 堆内存二进制文件路径（前面加 @ 号表示读文件）
 python3 targets/tools/nxminidump.py pack-elf --elf /path/to/target_binary \
     --out build/initrd_root/samples/my_live.nxmd --core-out build/initrd_root/samples/my_live.core \
     --entry-sym verify_session_mac --rdi 0x5150cafe --heap-va 0x04802000 --heap-hex @/path/to/dumped_heap.bin
@@ -121,7 +142,7 @@ python3 targets/tools/nxminidump.py pack-elf --elf /path/to/target_binary \
 | 7 | **Unidbg 报未处理系统调用**，或 `/proc/self/maps` 校验失败 | 样本绕过 `libc` 直接发 `SVC #0` 核对包名和基址 | 用 `jnivfs` + `jnitrace`，自动生成包名与基址一致的虚拟 `/proc` |
 | 8 | **模拟没报错、也拿到了签名，但发给服务器总被拒** | 缺少隐藏参数时样本偷偷走了“假签名”分支 | 用 `jnisolve <方法> "<入参>"` 自动反推隐藏参数拿到真签名 |
 | 9 | **IDA 打不开 `.so` 报节表损坏**，代码段全是乱码 | 壳删掉了节头表，靠加载期初始化函数自解密 | 用 `sofix dump disk/clean.so` 自动跑完解密并补齐标准节表 |
-| 10 | **想把二进制里的算法直接转成 C 代码编译上线** | 反编译伪代码编不过，手写改写容易算错位宽 | 用 `./nxre slice <文件> <函数> --verify 1000` 导出 C99 并做千次对拍 |
+| 10 | **想把二进制里的算法直接转成 C 代码编译上线** | 反编译伪代码编不过，手工改写容易算错位宽 | 用 `./nxre slice <文件> <函数> --verify 1000` 导出 C99 并做千次对拍 |
 
 ---
 
@@ -137,8 +158,8 @@ python3 targets/tools/nxminidump.py pack-elf --elf /path/to/target_binary \
 ```javascript
 // docs/demo_frida_zero_hook.js
 Interceptor.attach(Module.findExportByName(null, "check_auth_pin"), {
-  onEnter(args)  { console.log("pin=" + args[0]); },
-  onLeave(retval){ retval.replace(1); }   // 直接把返回值改成 1
+  onEnter(args)  { console.log("pin=" + args[0]); }, // args[0]: 函数第 1 个入参
+  onLeave(retval){ retval.replace(1); }              // retval.replace(1): 函数返回时把返回值强改为 1
 });
 ```
 
@@ -146,24 +167,28 @@ Interceptor.attach(Module.findExportByName(null, "check_auth_pin"), {
 nexus> open samples/anti_frida_smc_lab
 nexus> vclock on ; vclock step 16
 nexus> frida load docs/demo_frida_zero_hook.js ; frida run
-# 输出: [GUARD-1] TEXT_CRC_OK (代码段 0 字节修改，校验通过，返回值成功改为 1)
+# 参数说明：
+#   frida load <脚本路径> : 解析 JS 钩子脚本并把目标函数绑定到 DR0-DR3 硬件断点
+#   frida run [启动参数]  : 启动程序并在命中断点时自动执行 onEnter / onLeave
 ```
 
 - **解法 B（需要同时监控 5 到 64 个函数）**：使用内核页表拦截 `pghook`（同样 0 字节修改代码）。
 
 ```bash
-# 宿主机一条命令同时无痕监控多个函数：
+# 参数说明：第 1 参数为目标 .so；第 2 参数为逗号分隔的多个函数名（也支持写 wild_verify:ret=1 强改返回值）
 ./nxre hook build/initrd_root/samples/wild_simd_tls_cipher.so wild_sbox_stream,wild_seal_simd,wild_stage_0,wild_stage_1,wild_stage_2
 ```
 
 ### 3.2 绕过 CPU 计时反调试（`vclock`）
 
 - **问题**：程序在关键代码前后读两次 `RDTSC` 计时，发现单步调试耗时过长就退出。
-- **解法**：开启 `vclock on`，不管你单步停了多久，程序每次读时钟只固定增加 16 个周期。
+- **解法**：开启虚拟时钟并指定固定步长。
 
 ```text
 nexus> vclock on ; vclock step 16 ; run
-# 输出: [GUARD-2] VCLOCK_STEALTH_OK delta=16 (<= 128 阈值通过)
+# 参数说明：
+#   vclock on      : 接管用户态程序的 RDTSC / RDTSCP 计时指令
+#   vclock step 16 : 设定程序每次读时钟只固定增加 16 个周期（远小于常见的 128 周期反调试阈值）
 ```
 
 ### 3.3 逐层抓出“边跑边改写”的自修改代码（`smc`）
@@ -174,9 +199,9 @@ nexus> vclock on ; vclock step 16 ; run
 ```text
 nexus> open samples/anti_frida_smc_lab
 nexus> vclock on ; smc arm ; frida load docs/demo_frida_zero_hook.js ; frida run
-nexus> smc waves                         # 列出抓到的 smc_wave_1、smc_wave_2
-nexus> pdc smc_wave_2                    # 直接把第 2 层动态代码反编译成伪 C
-nexus> smc dump 2 disk/smc_wave2.bin     # 导出二进制落地保存
+nexus> smc waves                         # 列出捕获到的所有层（自动命名为 smc_wave_1、smc_wave_2...）
+nexus> pdc smc_wave_2                    # pdc <函数名>: 把第 2 层动态代码直接反编译成伪 C
+nexus> smc dump 2 disk/smc_wave2.bin     # 2: 第 2 层编号；disk/smc_wave2.bin: 保存到持久化盘的路径
 ```
 
 ### 3.4 加载离线进程快照反推堆密钥（`minidump`）
@@ -185,9 +210,12 @@ nexus> smc dump 2 disk/smc_wave2.bin     # 导出二进制落地保存
 - **解法**：加载离线转储的 Linux `ET_CORE` 快照，直接利用堆里的现成密钥反推输入参数。
 
 ```text
-nexus> minidump load samples/live_heap_session.core
-nexus> cont                                              # 继续运行快照 -> 校验通过
-nexus> angr solve 0x04001051 --ret 0x054ebb8ea8102d1c    # 结合堆密钥反推出输入参数 0x5150cafe
+nexus> minidump load samples/live_heap_session.core      # 加载 core dump 文件，恢复堆、栈与寄存器现场
+nexus> cont                                              # 从快照位置继续执行，验证快照状态正常
+nexus> angr solve 0x04001051 --ret 0x054ebb8ea8102d1c
+# 参数说明：
+#   0x04001051              : 目标校验函数的起始内存地址（有符号表时也可直接填函数名）
+#   --ret 0x054ebb8ea8102d1c: 期望函数算出的返回值 -> 求解器结合堆密钥反推出输入 0x5150cafe
 ```
 
 ---
@@ -201,9 +229,9 @@ nexus> angr solve 0x04001051 --ret 0x054ebb8ea8102d1c    # 结合堆密钥反推
 
 ```text
 nexus> open samples/arm64_anti_unidbg_demo.so
-nexus> jnivfs status
-nexus> jnivfs cat /proc/self/maps
-nexus> jnitrace signWithGuard "pay=999"
+nexus> jnivfs status                             # 查看当前自动对齐的包名、PID 与虚拟文件状态
+nexus> jnivfs cat /proc/self/maps                # 查看动态生成的虚拟内存映射表内容
+nexus> jnitrace signWithGuard "pay=999"          # signWithGuard: JNI 方法名；"pay=999": 传入的明文业务字符串
 ```
 
 ### 4.2 自动识破“假签名”分支并反推隐藏参数（`jnisolve`）
@@ -214,14 +242,15 @@ nexus> jnitrace signWithGuard "pay=999"
 ```text
 nexus> open samples/arm64_anti_unidbg_demo.so
 
-# 1. 普通模拟运行（未传隐藏参数，默认填 0）-> 掉进假分支：
+# 1. 普通模拟运行：第 1 参数 signWithGuard 是 JNI 方法名，第 2 参数 "pay=999" 是业务入参
+#    （未传隐藏整数参数时默认填 0，结果掉进假分支）：
 nexus> jnirun signWithGuard "pay=999"
 # 输出: "HONEYPOT-FAKE-0000DEAD"
 
-# 2. 用 jnisolve 自动反推隐藏校验参数：
+# 2. 保持相同的方法名和业务入参，改用 jnisolve 自动反推隐藏校验参数：
 nexus> jnisolve signWithGuard "pay=999"
 # 输出:
-#   反推出隐藏参数 auth_factor = 0x41504558 ("APEX")
+#   反推出隐藏第 2 参数 auth_factor = 0x41504558 ("APEX")
 #   重跑真分支拿到真实签名 -> "NXAPEX-REAL-9C576F0BFE295662"
 ```
 
@@ -230,13 +259,14 @@ nexus> jnisolve signWithGuard "pay=999"
 ```text
 # 1. 自动跑完壳的初始化解密函数，并补齐 13 项标准 ELF 节头表：
 nexus> open samples/corrupted_packed_demo.so
-nexus> sofix dump disk/repaired_vault.so
-nexus> angr solve compute_vault_token --ret 0x1df8cfc551541af9   # 反推出输入 0x1337c0de
+nexus> sofix dump disk/repaired_vault.so                         # disk/repaired_vault.so: 修复后新 .so 的保存路径
+nexus> trace func compute_vault_token 0x1337c0de                 # 单独调用 compute_vault_token 并喂入测试参数 0x1337c0de
+nexus> angr solve compute_vault_token --ret 0x1df8cfc551541af9   # --ret 指定返回值 -> 反推出输入 0x1337c0de
 
 # 2. 直接加载 Windows x64 .dll，查看导出接口、宽字符串并反推参数：
 nexus> open samples/win64_crypto_sdk.dll
-nexus> exports ; wstrings
-nexus> angr solve ComputeLicenseMac --ret 0xaabe4d5519f72229     # 反推出输入 0xcafebabe
+nexus> exports ; wstrings                                        # 列出 DLL 导出函数表与 UTF-16LE 宽字符串
+nexus> angr solve ComputeLicenseMac --ret 0xaabe4d5519f72229     # 反推出微软 RCX 入参 0xcafebabe
 ```
 
 ---
@@ -250,7 +280,11 @@ nexus> angr solve ComputeLicenseMac --ret 0xaabe4d5519f72229     # 反推出输�
 用 `./nxre slice` 可以把目标函数连同它用到的只读常量表一起提取成**无外部依赖的标准 C99 文件**，自动用宿主机 `gcc` 编译成新 `.so`，并用 **1,000 组随机输入**对比原二进制运行结果：
 
 ```bash
-# 宿主机一条命令完成：提取 C99 + gcc 编译新 .so + 1000 组随机输入对拍验算
+# 参数拆解：
+#   samples/wild_simd_tls_cipher.so : 待提取的源二进制文件（支持 Linux/Android .so、ELF 与 Win64 .dll）
+#   wild_seal_simd                  : 要提取的目标函数名（也可填函数起始地址如 0x040012c0）
+#   -o build/sliced_out             : 导出 C 源码与新编译 .so 的存放目录
+#   --verify 1000                   : 自动生成 1000 组随机输入做“原二进制 vs 新 C 代码”对比验算
 ./nxre slice build/initrd_root/samples/wild_simd_tls_cipher.so wild_seal_simd -o build/sliced_out --verify 1000
 ```
 
@@ -259,11 +293,21 @@ nexus> angr solve ComputeLicenseMac --ret 0xaabe4d5519f72229     # 反推出输�
 - `libwild_seal_simd_sliced.so`：可直接被 C / Python `ctypes` 调用的原生动态库；
 - `wild_seal_simd_harness`：包含 1,000 组硬件实测输入输出的独立验算程序。
 
-（在 OS 交互终端内也可分步执行：`slice info <函数>`、`slice c <函数> disk/out.c`、`slice verify <函数> 1000`。）
+**在 OS 交互终端内的分步命令参数：**
+- `slice info <函数>`：查看该函数包含多少个基本块、循环、查表区域和向量指令；
+- `slice c <函数> disk/out.c`：导出独立 C99 源码到指定路径；
+- `slice verify <函数> 1000`：在沙箱内跑 1,000 组随机输入做差分等价验证。
 
 ### 5.2 打包完整工程（`bundle pack`）并在宿主机调用
 
-在系统内执行 `bundle pack disk/vault_bundle.tar compute_vault_token`，关机运行 `make artifacts` 后，宿主机 `build/exported_artifacts/bundles/vault_bundle/` 会生成完整工程目录：
+```text
+# 参数拆解：
+#   disk/vault_bundle.tar : 导出的工程压缩包路径（带 disk/ 前缀以便关机后提取到宿主机）
+#   compute_vault_token   : （可选）指定要一并生成 C99 还原源码与 Python 对拍脚本的目标函数名
+nexus> bundle pack disk/vault_bundle.tar compute_vault_token
+```
+
+关机运行 `make artifacts` 后，宿主机 `build/exported_artifacts/bundles/vault_bundle/` 会生成完整工程目录：
 
 - `lib/repaired_vault.so`：修复好的干净 `.so`
 - `include/vault_sdk.h` + `src/vault_reconstructed.c`：标准 C99 头文件与源码
@@ -290,15 +334,24 @@ print(hex(lib.compute_vault_token(0x1337C0DE)))
 
 ## 第六章：接入自动化脚本（MCP）与编写自定义插件
 
-### 6.1 导出 14 个标准工具定义（供自动化脚本或大模型调用）
+### 6.1 运行内置 6 组 Demo 与导出 14 个标准工具定义
 
 ```bash
-# 打印 14 个 Function-Calling / MCP JSON 工具定义
+# 1. 导出 14 个 Function-Calling / MCP JSON 工具定义（仅打印 JSON，不启动虚拟机）
 python3 targets/tools/ai_re_agent.py --dump-tools
 
-# 单独重跑某一个内置自动化案例（all | sofix | jni | dll | hyperion | antiunidbg | wild）
+# 2. 运行自动化 Demo 流水线（make demo 等价于 --case all）
 python3 targets/tools/ai_re_agent.py --case wild
 ```
+
+**`ai_re_agent.py --case` 各可选值的含义：**
+- `all`（默认）：一口气跑完下面全部 6 组案例，产物输出到 `build/demo_deliverables/`；
+- `sofix`：案例 1 —— 修复无节表加壳 `.so`、热注入插件并反推输入 `0x1337c0de`；
+- `jni`：案例 2 —— 免补环境运行 ARM64 JNI `.so`，自动回填 3 项 Android 属性算出签名；
+- `dll`：案例 3 —— 分析 Windows x64 `.dll`，提取为 Linux 原生可编译 C99 动态库并打包微镜像；
+- `hyperion`：案例 4 —— 加载 `ET_CORE` 堆快照求逆 + 零字节 Frida 钩子 + 捕获双层自修改代码；
+- `antiunidbg`：案例 5 —— 处理 ARM64 内联 `SVC #0` 与虚拟 `/proc`，识破假签名反推出 `"APEX"`；
+- `wild`：案例 6 —— 运行真实 `-O2` SSE2+TLS 动态库、9 函数同时无痕 Hook、提取 C99 并做 1,000 组随机对拍。
 
 ### 6.2 写几十行 C++，不重启系统热加载新命令
 

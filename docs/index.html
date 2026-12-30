@@ -297,13 +297,13 @@
               <button type="button" class="copy-btn" id="copy-cookbook-1" data-copy="./nxre inspect ./my_lib.so&#10;./nxre slice ./my_lib.so target_func -o build/sliced_out --verify 1000">复制命令</button>
             </div>
             <p>不用重打镜像或进虚拟机，直接在宿主机用 <code>./nxre</code> 传入本地 <code>.so</code> / <code>.dll</code>，自动导出 C99 代码、编译成新 <code>.so</code> 并跑 1,000 次随机输入验算：</p>
-            <pre class="terminal-body" style="margin-top:12px; font-size:0.79rem; padding:12px; border-radius:8px; min-height:170px;"># 1. 查看文件里的函数与导出接口
+            <pre class="terminal-body" style="margin-top:12px; font-size:0.79rem; padding:12px; border-radius:8px; min-height:170px;"># 1. 查看文件信息（加 --json 可输出 JSON 结构）
 ./nxre inspect ./my_lib.so
 
-# 2. 提取目标函数为 C99 代码，自动调用 gcc 编译并做 1000 次随机输入对拍
+# 2. 提取函数为 C99（target_func=函数名或地址；-o=输出目录；--verify 1000=跑1000组随机输入核对结果）
 ./nxre slice ./my_lib.so target_func -o build/sliced_out --verify 1000
 
-# 3. 已知函数返回值，反推输入参数并导出 Z3 求解脚本
+# 3. 已知返回值反推输入（--ret=期望函数算出的返回值；-o=同时导出 Z3 .smt2 脚本的目录）
 ./nxre solve ./my_lib.so target_func --ret 0x1df8cfc551541af9 -o build/smt_out</pre>
           </div>
 
@@ -313,14 +313,14 @@
               <button type="button" class="copy-btn" id="copy-cookbook-2" data-copy="open samples/anti_frida_smc_lab&#10;vclock on ; vclock step 16 ; smc arm&#10;frida load docs/demo_frida_zero_hook.js ; frida run&#10;smc waves ; pdc smc_wave_2">复制命令</button>
             </div>
             <p>不修改目标代码一个字节，直接运行 Frida 钩子脚本或同时监控多达 64 个函数，并把运行期动态解密的代码逐层保存下来：</p>
-            <pre class="terminal-body" style="margin-top:12px; font-size:0.79rem; padding:12px; border-radius:8px; min-height:170px;"># 宿主机一条命令同时无痕监控多个函数（目标代码 0 字节改动）
+            <pre class="terminal-body" style="margin-top:12px; font-size:0.79rem; padding:12px; border-radius:8px; min-height:170px;"># 宿主机无痕监控多个函数（第 2 参数为逗号分隔的函数名，支持写 fn:ret=1 强改返回值）
 ./nxre hook samples/wild_simd_tls_cipher.so wild_sbox_stream,wild_seal_simd,wild_stage_0
 
-# OS 终端内：开启固定步长虚拟时钟 + 零修改运行 Frida 脚本 + 捕获自修改代码
+# OS 终端内：step 16 表示每次读 CPU 时钟固定只加 16 周期；smc arm 开启自修改代码逐层捕获
 nexus&gt; open samples/anti_frida_smc_lab
 nexus&gt; vclock on ; vclock step 16 ; smc arm
 nexus&gt; frida load docs/demo_frida_zero_hook.js ; frida run
-nexus&gt; smc waves ; pdc smc_wave_2</pre>
+nexus&gt; smc waves ; pdc smc_wave_2   # smc_wave_2 为自动捕获的第 2 层动态代码</pre>
           </div>
 
           <div class="advice-card">
@@ -331,10 +331,11 @@ nexus&gt; smc waves ; pdc smc_wave_2</pre>
             <p>直接运行 ARM64 JNI 库，自动补齐系统属性与 <code>/proc</code> 文件；若样本发现缺少隐藏参数偷偷返回假签名，用 <code>jnisolve</code> 自动反推真参数：</p>
             <pre class="terminal-body" style="margin-top:12px; font-size:0.79rem; padding:12px; border-radius:8px; min-height:170px;">nexus&gt; open samples/arm64_anti_unidbg_demo.so
 
-# 默认运行（未传隐藏参数）：样本不报错，但返回了假签名
+# signWithGuard 为 JNI 方法名，"pay=999" 为传入的业务明文字符串
+# 默认运行（未传隐藏校验参数时默认填 0）：样本不报错，但返回了假签名
 nexus&gt; jnirun signWithGuard "pay=999"   # -&gt; "HONEYPOT-FAKE-0000DEAD"
 
-# 自动反推出隐藏校验参数 0x41504558 ("APEX")，拿到真签名
+# 保持相同方法名与业务入参，jnisolve 自动反推出隐藏参数 0x41504558 ("APEX")
 nexus&gt; jnisolve signWithGuard "pay=999" # -&gt; "NXAPEX-REAL-9C576F0BFE295662"</pre>
           </div>
 
@@ -344,14 +345,68 @@ nexus&gt; jnisolve signWithGuard "pay=999" # -&gt; "NXAPEX-REAL-9C576F0BFE295662
               <button type="button" class="copy-btn" id="copy-cookbook-4" data-copy="open samples/corrupted_packed_demo.so&#10;sofix dump disk/clean.so&#10;bundle pack disk/vault_bundle.tar compute_vault_token">复制命令</button>
             </div>
             <p>针对抹掉节头表、IDA 打不开的加壳 <code>.so</code>，跑完初始化解密后自动修复成标准 <code>.so</code>，并连同 C 源码和 Python 验证脚本一起打包导出：</p>
-            <pre class="terminal-body" style="margin-top:12px; font-size:0.79rem; padding:12px; border-radius:8px; min-height:170px;"># [OS 内] 自动脱壳修复 .so 并打包工程到 disk/ 持久化盘
+            <pre class="terminal-body" style="margin-top:12px; font-size:0.79rem; padding:12px; border-radius:8px; min-height:170px;"># disk/ 前缀表示写入持久化磁盘；compute_vault_token 为指定要生成 C99 源码的目标函数
 nexus&gt; open samples/corrupted_packed_demo.so
 nexus&gt; sofix dump disk/clean.so
 nexus&gt; bundle pack disk/vault_bundle.tar compute_vault_token ; poweroff
 
-# [宿主机] 一键提取到 build/exported_artifacts/ 并用 gcc 编译为原生库
+# [宿主机] 将 disk/ 下的产物一键提取并解包至 build/exported_artifacts/
 make artifacts</pre>
           </div>
+        </div>
+
+        <div class="table-scroll" style="margin-top: 24px;">
+          <table class="comp-table">
+            <thead>
+              <tr>
+                <th>Demo 常见命令 / 参数</th>
+                <th>参数填什么</th>
+                <th>具体作用说明</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>./nxre slice &lt;文件&gt; &lt;函数&gt; -o &lt;目录&gt; --verify 1000</code></td>
+                <td>源文件路径、函数名(或地址)、输出目录、对拍次数</td>
+                <td>把目标函数提取为独立 C99 并调用 <code>gcc</code> 编译成新 <code>.so</code>；<code>--verify 1000</code> 会自动生成 1,000 组随机输入对比新旧代码结果是否一致</td>
+              </tr>
+              <tr>
+                <td><code>./nxre solve &lt;文件&gt; &lt;函数&gt; --ret &lt;值&gt; [--arg "..."]</code></td>
+                <td><code>--ret</code> 填期望返回值；<code>--arg</code> 填 JNI 业务字符串</td>
+                <td>已知函数输出反推输入参数（如由返回值 <code>0x1df8...</code> 反推出输入 <code>0x1337c0de</code>），并在输出目录生成 Z3 标准 <code>.smt2</code> 求解脚本</td>
+              </tr>
+              <tr>
+                <td><code>./nxre hook &lt;文件&gt; fn1,fn2[:ret=1] [--arg "..."]</code></td>
+                <td>逗号分隔的函数名列表（最多 64 个）</td>
+                <td>不改目标代码一字节挂载多函数监控，打印入参与返回值；加 <code>:ret=1</code> 可在函数返回时强行替换返回值</td>
+              </tr>
+              <tr>
+                <td><code>vclock on ; vclock step 16</code></td>
+                <td><code>step</code> 后填整数周期步长（如 <code>16</code>）</td>
+                <td>接管程序的 CPU 计时指令（<code>RDTSC</code>）：不管单步调试停了多久，每次读取只固定增加 16 个周期，绕过耗时反调试</td>
+              </tr>
+              <tr>
+                <td><code>smc arm</code> / <code>smc dump 2 disk/wave2.bin</code></td>
+                <td><code>2</code> 为自修改代码的层号；<code>disk/</code> 为持久化盘前缀</td>
+                <td>自动拍下程序运行期每一层原地解密覆盖的代码，既可直接 <code>pdc smc_wave_2</code> 看伪 C，也可按层号导出二进制文件</td>
+              </tr>
+              <tr>
+                <td><code>jnirun</code> / <code>jnisolve &lt;方法名&gt; "&lt;业务参数&gt;"</code></td>
+                <td>Android <code>.so</code> 中的 JNI 方法名与入参字符串</td>
+                <td><code>jnirun</code> 免补环境直接跑 JNI 方法；<code>jnisolve</code> 自动排查是否存在“假签名分支”并反推出隐藏校验参数</td>
+              </tr>
+              <tr>
+                <td><code>trace func &lt;函数&gt; &lt;测试入参&gt;</code> / <code>fuzz 400 AAAA</code></td>
+                <td>十六进制入参（如 <code>0xcafebabe</code>）/ 迭代轮数与初始种子</td>
+                <td><code>trace func</code> 单独调用某个导出函数并记录寄存器读写轨迹；<code>fuzz</code> 从种子 <code>AAAA</code> 开始自动变异输入跑 400 轮覆盖率测试</td>
+              </tr>
+              <tr>
+                <td><code>ai_re_agent.py --case &lt;名称&gt;</code>（即 <code>make demo</code>）</td>
+                <td><code>all</code> | <code>sofix</code> | <code>jni</code> | <code>dll</code> | <code>hyperion</code> | <code>antiunidbg</code> | <code>wild</code></td>
+                <td><code>make demo</code> 默认跑完全部 6 组案例；传 <code>--case wild</code> 等可单独重跑指定案例，传 <code>--dump-tools</code> 打印 14 个自动化 JSON 接口定义</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </section>

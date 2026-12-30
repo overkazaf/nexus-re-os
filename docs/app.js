@@ -1023,12 +1023,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let reply = '';
     if (low === 'help' || low === '?') {
-      reply = `=== NEXUS-RE OS v11.0 // COMMAND SUMMARY ===
-  [C99 & Stealth] slice <fn> <out.c> [N] | pghook <add|status> | cowsnap <save|restore|diff> | smt2 <fn> <ret>
-  [ARM64 JNI/SVC] jnisolve <m> "<arg>" | jnivfs <status|cat> | jnirun | jnitrace
-  [Ring-0 Hooks ] frida <load|run|clear> | vclock <on|step 16> | smc <arm|waves> | minidump load
-  [ELF & Export ] sofix <status|dump> | bundle pack disk/<out.tar> [fn] | pdc (F6) | ir (SSA)
-  [SMT & Fuzz   ] angr <solve|explore> | trace func <fn> <arg> | unwind | fuzz | audit | sarif`;
+      reply = `=== NEXUS-RE OS v11.0 // 常用命令与参数说明 ===
+  slice c <函数> <输出.c>         : 提取目标函数为独立可编译 C99 源码 (disk/ 前缀写入持久化盘)
+  slice verify <函数> <次数>      : 自动生成 N 组随机输入 (如 1000)，核对 C 代码与原程序结果
+  pghook <add|status> [函数]      : 挂载最多 64 个零字节修改无痕钩子 (.text 0 字节改动)
+  jnisolve <JNI方法> "<业务参数>" : 免补环境跑 ARM64 .so，排查假签名并反推出隐藏校验参数
+  vclock on ; vclock step <步长>  : 每次程序读 CPU 时钟固定只增加指定周期 (如 16)，过耗时检测
+  smc <arm|waves|dump 层号 路径>  : 自动逐层保存运行期动态自修改的代码，可用 pdc 看任一层伪 C
+  sofix dump disk/<输出.so>       : 跑完初始化解密函数后，把抹掉节表的加壳 .so 修复为正常文件
+  angr solve <函数|地址> --ret <期望返回值> : 已知返回值反推出输入参数 (smt2 可导出 Z3 脚本)
+  fuzz <轮数> <初始种子>          : 内置快照灰盒 Fuzzer (如 fuzz 400 AAAA 自动跑通混淆分支)`;
     } else if (low === 'ls') {
       reply = `samples/: wild_simd_tls_cipher.so  arm64_anti_unidbg_demo.so  anti_frida_smc_lab  live_heap_session.core  corrupted_packed_demo.so  arm64_jni_sign_demo.so  win64_crypto_sdk.dll  commercial_stripped_app.elf  cpp_ollvm_lab
 docs/   : demo_anti_unidbg.nx  demo_hyperion_antifrida.nx  demo_frida_zero_hook.js  demo_sofix.nx  demo_win64_dll.nx`;

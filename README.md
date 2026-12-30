@@ -85,34 +85,43 @@ make demo
 
 ---
 
-## 宿主机 `nxre` 工具与样本导入导出
+## 宿主机 `nxre` 工具与参数说明
 
-针对本地任意路径下的 `.so`、`.dll` 或 `.elf` 文件，可直接使用宿主机统一命令行入口 `./nxre`：后台通过 `COM2` `NXIO` 串口分块协议将二进制流式推入内存 `TarFS` 并拉回结果，无需重建 ISO 或挂载持久化磁盘：
+直接用仓库根目录的 `./nxre` 分析本机任意 `.so`、`.dll` 或 `.elf` 文件，不用重打 ISO 镜像：
 
 ```bash
-# 1. 快速检视任意宿主机二进制文件（自动识别 ELF64 / PE32+ / ARM64，输出节表、导出表与函数列表）
-./nxre inspect /path/to/target_lib.so
+# 1. 查看文件信息
+./nxre inspect /path/to/target_lib.so --json
 
-# 2. 将包含循环、.rodata S-Box 与 SSE2 指令的目标函数切片为独立 C99 源码，
-#    由宿主机 gcc -O2 编译为 lib<func>_sliced.so 并与 Ring-3 硬件执行结果做 1,000 组随机向量对拍验证
+# 2. 提取目标函数为可编译 C 代码，并跑 1000 次随机输入验算
 ./nxre slice build/initrd_root/samples/wild_simd_tls_cipher.so wild_seal_simd -o build/sliced_out --verify 1000
 
-# 3. 对目标函数求逆输入参数并导出标准 QF_BV SMT-LIB2 约束脚本（无节表加壳 .so 自动触发 sofix 脱壳；ARM64 JNI 支持 --arg）
+# 3. 已知函数返回值，反推输入参数（Android JNI 方法用 --arg 传业务字符串）
 ./nxre solve build/initrd_root/samples/corrupted_packed_demo.so compute_vault_token --ret 0x1df8cfc551541af9 -o build/smt_out
 ./nxre solve build/initrd_root/samples/arm64_anti_unidbg_demo.so signWithGuard --arg "pay=999"
 
-# 4. 对多个导出函数同时挂载零字节页表钩子（突破 4 个 DR0-DR3 寄存器上限，验证 .text modified_bytes=0）
-./nxre hook build/initrd_root/samples/wild_simd_tls_cipher.so wild_sbox_stream,wild_seal_simd,wild_verify_token,wild_stage_0,wild_stage_1
+# 4. 同时无痕 Hook 多个函数（代码 0 字节改动）
+./nxre hook build/initrd_root/samples/wild_simd_tls_cipher.so wild_sbox_stream,wild_seal_simd,wild_stage_0
 ```
 
-需要制作单样本可引导归档镜像或通过 `ATA NXFS` 持久化磁盘批量导出 `.tar` 工程包时，仍可使用 `nxartifact.py` 与 `make artifacts`：
+| 参数 / 选项 | 填什么 | 作用说明 |
+| :--- | :--- | :--- |
+| `<文件>`（第 1 个位置参数） | 本地二进制路径（如 `./xxx.so`、`./xxx.dll`） | 自动通过串口推入虚拟机内存沙箱，不修改原文件 |
+| `<函数名或地址>`（第 2 个位置参数） | 函数符号名（如 `wild_seal_simd`）或地址（如 `0x04001051`） | 指定要提取 C 代码或反推参数的目标函数；无符号文件可填十六进制地址 |
+| `-o <目录>` | 宿主机输出文件夹（默认 `build/nxre_out`） | 保存导出的 `.c` 源码、编译好的新 `.so` 或 Z3 `.smt2` 约束脚本 |
+| `--verify <次数>` | 正整数（默认 `64`，常用 `1000`） | 自动生成 N 组随机输入，对比“导出的 C 代码”与“原二进制”结果是否 100% 一致 |
+| `--ret <十六进制值>` | 期望的函数返回值（如 `0x1df8cfc551541af9`） | 用于 `solve`：已知输出，反推出“传入什么参数能算出这个结果” |
+| `--arg "<字符串>"` | 业务入参（如 `"pay=999"`） | 用于 `solve`（ARM64 JNI 方法入参）或 `hook`（传给目标程序 `run` 的命令行参数） |
+| `<函数1,函数2,...>` | 逗号分隔的函数名（支持加 `:ret=1` 强改返回值） | 用于 `hook`：一次挂载最多 64 个零字节修改钩子，不触发代码 CRC 自检 |
+| `--json` / `--iso <路径>` | 可选开关 | `--json` 让 `inspect` 输出 JSON 格式；`--iso` 指定自定义系统镜像路径 |
+
+若需制作单样本独立启动镜像（约 `6.4 MB`）或从持久化磁盘批量导出文件：
 
 ```bash
+# --target: 要塞进微镜像的外部样本； -o: 生成的新 ISO 路径
 python3 targets/tools/nxartifact.py mini-iso --target /path/to/target_lib.so -o build/case.iso
-make artifacts
+make artifacts   # 将系统内保存在 disk/ 目录下的所有文件提取到 build/exported_artifacts/
 ```
-
-关于 `ELF64 ET_CORE` 进程转储的封装方法（`nxminidump.py`）以及运行态 `COM2` 插件热加载，请参见 [`docs/USER_GUIDE_CN.md`](docs/USER_GUIDE_CN.md)。
 
 ---
 
@@ -133,30 +142,28 @@ make artifacts
 
 ---
 
-## 反插桩场景处理（Frida 受限场景）
+## 反插桩场景 Demo 与参数说明（Frida 受限场景）
 
 <div align="center">
 <img src="docs/images/nexus_hyperion_antifrida.svg" alt="Ring-0 Anti-Frida Instrumentation Architecture" width="100%" />
 </div>
 
-终端内可直接运行 `script docs/demo_hyperion_antifrida.nx`，也可按步骤单独执行：
+终端内可直接运行 `script docs/demo_hyperion_antifrida.nx`，各命令及参数含义如下：
 
 ```text
-# 1. 加载离线 Linux ELF64 ET_CORE 进程转储，水合 0x04802000 堆内存并用 angr 反解输入参数
-nexus> minidump load samples/live_heap_session.core
-nexus> cont                                                  # -> exit_code=1 (会话校验通过)
-nexus> angr solve 0x04001051 --ret 0x054ebb8ea8102d1c        # -> 读取堆上密钥求逆得出 RDI = 0x5150cafe
+# 1. 加载离线进程快照并反推参数
+nexus> minidump load samples/live_heap_session.core          # 加载 Linux core dump（恢复堆、栈与寄存器）
+nexus> cont                                                  # 从快照断点继续运行，验证会话状态
+nexus> angr solve 0x04001051 --ret 0x054ebb8ea8102d1c        # 0x04001051=目标函数地址；--ret=期望返回值 -> 反推出输入 0x5150cafe
 
-# 2. 开启 CR4.TSD 虚拟时钟与 W^X 页表监控，使用 DR0 硬件断点零字节执行 Frida 脚本
-nexus> open samples/anti_frida_smc_lab
-nexus> vclock on ; vclock step 16 ; smc arm
-nexus> frida load docs/demo_frida_zero_hook.js ; frida run
-#   [GUARD-1] TEXT_CRC_OK crc=0x52748084 (0-byte modification)
-#   [GUARD-2] VCLOCK_STEALTH_OK delta=16 (threshold <= 128 cycles)
-#   [Frida-R0] onLeave check_auth_pin: orig=0x0 -> retval.replace(1)
+# 2. 开启虚拟时钟、自修改代码监控与零字节 Frida 钩子
+nexus> open samples/anti_frida_smc_lab                       # 将待分析程序装入隔离沙箱
+nexus> vclock on ; vclock step 16 ; smc arm                  # step 16=每次读 CPU 时钟固定只加 16 周期；smc arm=开启自修改代码捕获
+nexus> frida load docs/demo_frida_zero_hook.js ; frida run   # 用硬件断点运行 JS 钩子脚本（代码段 0 字节改动）
 
-# 3. 查看捕获的多波自修改代码层，并对第 2 波代码直接反编译为伪 C
-nexus> smc waves ; pdc smc_wave_2 ; smc dump 2 disk/smc_wave2.bin
+# 3. 查看并导出运行期动态解密的代码层
+nexus> smc waves ; pdc smc_wave_2                            # smc_wave_2=自动捕获的第 2 层动态代码符号，直接反编译成伪 C
+nexus> smc dump 2 disk/smc_wave2.bin                         # 2=第 2 层编号；disk/...=保存到持久化磁盘，供宿主机提取
 ```
 
 <details>
@@ -178,37 +185,29 @@ python3 targets/tools/nxfrida2rpl.py build/initrd_root/docs/demo_frida_zero_hook
 
 ---
 
-## 跨架构 JNI 与系统调用模拟（Unidbg 受限场景）
+## 跨架构 JNI Demo 与参数说明（Unidbg 受限场景）
 
 <div align="center">
 <img src="docs/images/nexus_anti_unidbg_architecture.svg" alt="ARM64 JNI Syscall, Coherent ProcFS and Guard Solver Architecture" width="100%" />
 </div>
 
-终端内可执行 `script docs/demo_anti_unidbg.nx`，对比默认参数具体值模拟与 `jnisolve` 约束求逆的结果差异：
+终端内可执行 `script docs/demo_anti_unidbg.nx`，各命令及参数含义如下：
 
 ```text
-nexus> open samples/arm64_anti_unidbg_demo.so
+nexus> open samples/arm64_anti_unidbg_demo.so                # 加载 Android ARM64 .so（自动执行初始化与 JNI_OnLoad）
 
-# 1. 查看动态合成的虚拟 ProcFS（包名、/proc/self/cmdline 与 /proc/self/maps 基址保持一致）
+# 1. 查看自动生成的虚拟 /proc 文件（包名与加载基址 04000000- 自动对齐）
 nexus> jnivfs status
 nexus> jnivfs cat /proc/self/maps
-# -> 04000000-04010000 r-xp ... /data/app/~~nx==/com.nexus.apex-1/lib/arm64/libnexus_anti_unidbg.so
-# -> TracerPid:\t0 | cmdline: com.nexus.apex
 
-# 2. 默认具体值模拟（未提供隐藏整数校验参数，默认传入 0）：
-#    样本通过了 12 次内联 SVC #0、CNTVCT_EL0 计时检测与 ARM64 SMC 解密，但转向了伪造签名分支
-nexus> jnirun signWithGuard "pay=999"
-# -> Decoded String : "HONEYPOT-FAKE-0000DEAD"
+# 2. 普通模拟运行：signWithGuard 是 JNI 方法名，"pay=999" 是传给它的业务明文参数
+#    因为没传隐藏的第 2 个校验参数（默认填 0），样本不报错但返回了假签名：
+nexus> jnirun signWithGuard "pay=999"                        # -> 输出假签名 "HONEYPOT-FAKE-0000DEAD"
 
-# 3. 使用 jnisolve 追踪参数算术约束、对 32 位乘法异或门控求模逆并重跑真分支：
-nexus> jnisolve signWithGuard "pay=999"
-# === [JNISOLVE // ANTI-UNIDBG CONCOLIC HONEYPOT & GUARD REPORT] ===
-#   Baseline Output           : "HONEYPOT-FAKE-0000DEAD" (decoy branch detected)
-#   Coupled BV32 Gate         : ((w3 ^ 0x13572468) * 0x045d9f3b) == 0x8b803610 (mod 2^32)
-#   Solved Guard Witness      : auth_factor = 0x41504558 ("APEX")
-#   Unlocked True Signature   : "NXAPEX-REAL-9C576F0BFE295662"
-#   Handled Runtime Events    : Raw SVC #0=12, Consistent ProcFS=3, CNTVCT_EL0=2, ARM64-SMC=3
+# 3. 自动反推隐藏校验参数：同样传入方法名 signWithGuard 和业务参数 "pay=999"
+nexus> jnisolve signWithGuard "pay=999"                      # -> 反推出隐藏参数 0x41504558 ("APEX")，输出真签名 "NXAPEX-REAL-9C576F0BFE295662"
 
+# 4. 打包修复库、C 源码与 Python 验证脚本到持久化磁盘 disk/ 目录
 nexus> bundle pack disk/anti_unidbg_bundle.tar
 ```
 
@@ -227,22 +226,28 @@ nexus> bundle pack disk/anti_unidbg_bundle.tar
 
 ---
 
-## 批处理流水线与 C99 代码导出 (`make demo`)
+## 6 组自动化 Demo 流水线与运行参数 (`make demo`)
 
 <div align="center">
 <img src="docs/images/nexus_ai_artifact_pipeline.svg" alt="Automated Analysis and Artifact Export Pipeline" width="100%" />
 </div>
 
-执行 `make demo` 时，宿主机脚本 [`targets/tools/ai_re_agent.py`](targets/tools/ai_re_agent.py) 通过 `COM1` 命令串口与 `COM2` 插件热加载串口驱动 QEMU 实例，按顺序完成 6 组基准样本的分析、产物导出与宿主机本地编译对拍验证：
+执行 `make demo` 等价于运行宿主机编排脚本 `python3 targets/tools/ai_re_agent.py --case all`，支持按参数单独运行某一组案例：
 
-| 序号 | 基准样本 | 执行流程 | 宿主机验证结果 (`build/demo_deliverables/`) |
+```bash
+make demo                                              # 一次跑完下面全部 6 组案例（产物输出到 build/demo_deliverables/）
+python3 targets/tools/ai_re_agent.py --case wild       # --case 指定只跑某一组：all | sofix | jni | dll | hyperion | antiunidbg | wild
+python3 targets/tools/ai_re_agent.py --dump-tools      # --dump-tools 仅打印 14 个 MCP / Function-Calling JSON 工具定义，不启动虚拟机
+```
+
+| 序号 / `--case` 值 | 基准样本 | 关键命令与参数含义 | 宿主机验证结果 (`build/demo_deliverables/`) |
 | :-: | :--- | :--- | :--- |
-| 01 | `corrupted_packed_demo.so` | `sofix` 脱壳重建 13 项节表 -> `COM2` 在线编译注入 `.rpl` 插件 -> `trace` + `angr` 求逆 `0x1337c0de` | 宿主机 `dlopen(repaired_vault.so)`、`vault_repro.py` 与 `gcc` 重编译 C99 结果均为 `0x1df8cfc551541af9` |
-| 02 | `arm64_jni_sign_demo.so` | `jnitrace` 捕获 `RegisterNatives` 隐藏入口，`UC-SMT` 自动回填 3 项 Android 环境属性 | 输出 `"NXSIGN-A64-5EAB6F17592C0E6C"`，宿主机运行 `jni_sign_repro.py` 校验通过 |
-| 03 | `win64_crypto_sdk.dll` | 解析 PE 导出表与 `UTF-16LE` 字符串 -> MS-x64 `RCX` 调用约定追踪与 `angr` 求逆 `0xcafebabe` | 将导出的 C99 代码在 Linux 宿主机用 `gcc -shared` 编译为 `.so`，`dlopen()` 返回 `0xaabe4d5519f72229` |
-| 04 | `live_heap_session.core` + `anti_frida_smc_lab` | `ET_CORE` 堆水合求逆 `0x5150cafe` -> `vclock` (`Δ=16`) + `DR0` 零字节 Frida 钩子 + 双波 SMC 脱壳反编译 | `.text` `CRC32=0x52748084` 未被修改，导出 `smc_wave2.bin` 与离线编译的 `.rpl` 插件 |
-| 05 | `arm64_anti_unidbg_demo.so` | 处理 12 次内联 `SVC #0`、`CNTVCT_EL0` 与 ARM64 SMC -> 识别 `"HONEYPOT-FAKE-0000DEAD"` -> `jnisolve` 求逆 | 求得校验参数 `0x41504558 ("APEX")`，输出 `"NXAPEX-REAL-9C576F0BFE295662"` 并打包 `anti_unidbg_bundle.tar` |
-| 06 | `wild_simd_tls_cipher.so` | 原生执行 `-O2 -fstack-protector-strong -msse2` 产物 -> 9 槽零字节 `pghook` -> `slice` 提取含 S-Box 与 22 条 SSE2 指令的 C99 | 宿主机 `gcc -O2 -shared` 编译 `libwild_seal_simd_sliced.so`，`1000/1000` 随机向量对拍一致（`0x98cb7db1c80c765c`） |
+| 01 (`sofix`) | `corrupted_packed_demo.so` | `sofix dump disk/repaired_vault.so`（脱壳并补齐节表）-> `angr solve compute_vault_token --ret 0x1df8cfc551541af9`（由返回值反推输入 `0x1337c0de`） | 宿主机 `dlopen` 加载修复库与 `gcc` 重编译 C99 结果一致 |
+| 02 (`jni`) | `arm64_jni_sign_demo.so` | `jnitrace signRequest "order_id=9527&amt=100"`（调用 `signRequest` 并自动回填 3 项缺失的 Android 属性） | 输出 `"NXSIGN-A64-5EAB6F17592C0E6C"`，Python 脚本核对通过 |
+| 03 (`dll`) | `win64_crypto_sdk.dll` | `trace func ComputeLicenseMac 0xcafebabe`（单独调用 DLL 导出函数并喂入测试值 `0xcafebabe`）-> `bundle pack` 导出 C99 | 在 Linux 上用 `gcc -shared` 编译为原生 `.so`，返回 `0xaabe4d5519f72229` |
+| 04 (`hyperion`) | `live_heap_session.core` + `anti_frida_smc_lab` | `minidump load`（恢复 `0x04802000` 堆内存）+ `vclock step 16`（每次计时固定 +16）+ `smc dump 2`（导出第 2 层自修改代码） | 代码段 `CRC32` 未变，成功导出 `smc_wave2.bin` 与 `.rpl` 插件 |
+| 05 (`antiunidbg`) | `arm64_anti_unidbg_demo.so` | `jnirun signWithGuard "pay=999"`（默认出假签名）-> `jnisolve signWithGuard "pay=999"`（反推出隐藏参数 `0x41504558` `"APEX"`） | 拿到真实签名 `"NXAPEX-REAL-9C576F0BFE295662"` 并打包验证 |
+| 06 (`wild`) | `wild_simd_tls_cipher.so` | 9 个函数挂 `pghook add`（0 字节修改）-> `slice c wild_seal_simd` + `slice verify wild_seal_simd 1000`（1000 组随机输入对拍） | 宿主机 `gcc -O2 -shared` 编译切片 C99，`1000/1000` 随机向量对拍通过 |
 
 ---
 
