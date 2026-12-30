@@ -5,52 +5,52 @@
 const HUD_SLIDES = [
   {
     id: 'v8-enterprise',
-    label: '无符号恢复 · SoFixer · JNI 模拟 · angr',
+    label: '损坏 .so 修复 · 伪 C 反编译 · 参数反推',
     img: 'screenshots/nexus_v8_hud_enterprise_scale.png',
     fallbackImg: 'screenshots/nexus_v7_hud_fuzzer_rtti_ollvm.png',
-    caption: '实机运行视图：.eh_frame 恢复 1,067 个无符号函数、无节表 .so 脱壳重建伪 C，以及 Claripy 64 位模逆求解输入参数 0x1337c0de。',
+    caption: '实机画面：自动修复被抹掉节表的加壳 .so，生成可读 C 伪代码，并根据返回值反推出输入参数 0x1337c0de。',
     cmd: 'nexus> sofix dump disk/repaired_vault.so  |  angr solve compute_vault_token --ret 0x1df8cfc551541af9'
   },
   {
     id: 'v7-fuzz-rtti',
-    label: '覆盖率引导快照 Fuzzer',
+    label: '内置 Fuzzer 自动跑通混淆分支',
     img: 'screenshots/nexus_v7_hud_fuzzer_rtti_ollvm.png',
-    caption: '内核态灰盒 Fuzzer 根据覆盖率位图反馈迭代语料 (#00 "AAAA" -> #04 "FUZ!")，在 77 次快照重置后通过四层 OLLVM 状态分支。',
+    caption: '实机画面：无需外接工具，一条 fuzz 命令自动变异输入（"AAAA" -> "FUZ!"），77 次尝试跑通四层平坦化混淆。',
     cmd: 'nexus> open samples/cpp_ollvm_lab  |  deflat  |  mba  |  fuzz 400 AAAA'
   },
   {
     id: 'v7-cpp-rtti',
-    label: 'C++ RTTI 虚表继承恢复',
+    label: 'C++ 类继承与虚表还原',
     img: 'screenshots/nexus_v7_hud_cpp_rtti_vtable.png',
-    caption: '解析 .rodata 中的 _ZTI/_ZTV 描述符，还原 ZenithVaultCipher : public CipherModule 继承关系与 4 槽虚表结构。',
+    caption: '实机画面：自动识别 C++ 二进制里的类继承关系（ZenithVaultCipher : CipherModule）和虚函数表地址。',
     cmd: 'nexus> seek dispatch_polymorphic  |  view decomp  |  rtti'
   },
   {
     id: 'v6-ssa-smt',
-    label: 'NXIR SSA 微码与位向量求解',
+    label: 'SSA 中间层与方程求解',
     img: 'screenshots/nexus_v6_hud_ssa_symexec_smt.png',
-    caption: '左面板 [F6] 显示包含 PHI 节点与死标志消除的 NXIR SSA 微码，底部面板对 9 组耦合位向量约束求解并回灌验证。',
+    caption: '实机画面：左侧按 F6 切换反汇编 / SSA / 伪 C 视图，底部自动解出多变量算术校验条件并代回程序验证。',
     cmd: 'nexus> view ssa  |  symexec verify_algebraic_gate verify'
   },
   {
     id: 'v6-cwe-sarif',
-    label: 'CWE 栈边界审计与 SARIF 导出',
+    label: '栈溢出扫描与 SARIF 报告',
     img: 'screenshots/nexus_v6_hud_cwe_audit_sarif.png',
-    caption: '比对栈帧分配大小 (32B) 与读取汇点长度 (96B)，定位 CWE-121 栈溢出与 CWE-190 整数溢出并导出 SARIF v2.1.0 报告。',
+    caption: '实机画面：自动比对栈空间大小（32B）与读取长度（96B），定位缓冲区溢出风险并导出标准 SARIF 报告。',
     cmd: 'nexus> audit  |  sarif cwe_audit.sarif'
   },
   {
     id: 'v5-bindiff',
-    label: 'BinDiff 基本块与指令级差分',
+    label: '补丁前后函数对比 (BinDiff)',
     img: 'screenshots/nexus_v5_hud_bindiff_callgraph.png',
-    caption: '按 CFG 基本块拓扑特征匹配修改前后的函数，在终端输出指令级补丁差异 (- je / + nop)。',
+    caption: '实机画面：修改指令打补丁后，一键对比原文件与当前内存里的函数差异（- je / + nop）。',
     cmd: 'nexus> asm 0x040011b9 nop2  |  bindiff samples/crackme_01_xor LIVE'
   },
   {
     id: 'v4-multiarch',
-    label: 'ARM64 / RISC-V 64 跨架构执行',
+    label: '直接运行 ARM64 / RISC-V 程序',
     img: 'screenshots/nexus_v4_hud_arm64_xemu.png',
-    caption: '在 x86_64 微内核内直接反编译 ARM64 与 RISC-V 64 目标文件，并通过内置跨架构解释器 (xemu) 执行验证。',
+    caption: '实机画面：在 x86 虚拟机里直接反编译并运行 ARM64 与 RISC-V 64 程序，无需额外配置交叉环境。',
     cmd: 'nexus> open samples/arm64_iot_vault.elf  |  pdc  |  xemu ARM64{a64_r1ng0_xemu_ok}'
   }
 ];
@@ -60,18 +60,18 @@ const HUD_SLIDES = [
    ========================================================================== */
 const PLAYGROUND_SCENARIOS = {
   wildslice: {
-    label: '00 多块 S-Box/SSE2 C99 切片与千组对拍 (slice/pghook)',
+    label: '00 提取可编译 C 代码 + 千次验算 (slice)',
     target: 'samples/wild_simd_tls_cipher.so',
     promptAddr: '0x040012c0',
-    isa: 'x86_64 ELF64 (-O2 -fPIC -msse2)',
-    guard: 'FXSAVE64 XMM + IA32_FS_BASE TLS',
-    engine: 'Multi-BB C99 Slice · 1000/1000 Diff · 64-Slot pghook',
+    isa: 'x86_64 .so (-O2 / SSE2 / 栈保护)',
+    guard: '原生支持 XMM 向量与 TLS 栈保护',
+    engine: '导出独立 C99 · 1000/1000 对拍通过',
     quickCmds: [
       'pd 24 wild_seal_simd',
-      'slice wild_seal_simd disk/wild_seal.c 1000',
+      'slice c wild_seal_simd disk/wild_seal.c',
+      'slice verify wild_seal_simd 1000',
       'pghook status',
-      'cowsnap diff s0',
-      'smt2 compute_vault_token 0x1df8cfc551541af9'
+      'cowsnap diff s0'
     ],
     views: {
       disasm: `; wild_seal_simd @ 0x040012c0 (-O2 -fPIC -fstack-protector-strong -msse2)
@@ -111,7 +111,7 @@ uint64_t wild_seal_simd(uint64_t key, uint64_t msg) {
     sse2_final_fold_128(state_buf);
     return load_le64(&state_buf[0]) ^ rotl64(load_le64(&state_buf[8]), 13U);
 }`,
-      forged: `/* Exported by: ./nxre slice samples/wild_simd_tls_cipher.so wild_seal_simd -o wild_seal.c --verify 1000 */
+      forged: `/* Exported by: ./nxre slice samples/wild_simd_tls_cipher.so wild_seal_simd -o build/sliced_out --verify 1000 */
 #include <stdint.h>
 #include <string.h>
 
@@ -128,13 +128,13 @@ uint64_t wild_seal_simd(uint64_t arg0_rdi, uint64_t arg1_rsi) {
 }`
     },
     initialLog: `nexus:0x00000000> open samples/wild_simd_tls_cipher.so ; run
-[SANDBOX ] FXSAVE64 Ring-3 SIMD enabled | IA32_FS_BASE=0x05f02000 (fs:[0x28]=0x4e58544c5343414e)
+[SANDBOX ] Ring-3 SSE2 XMM enabled | TLS fs:[0x28]=0x4e58544c5343414e
 [STDOUT  ] [WILD-SIMD-TLS] PASS sbox=0x753402c75dc3b09b simd=0x98cb7db1c80c765c
-nexus:0x040012c0> slice wild_seal_simd disk/wild_seal.c 1000
+nexus:0x040012c0> slice c wild_seal_simd disk/wild_seal.c ; slice verify wild_seal_simd 1000
 [SLICER  ] Lifted 9 basic blocks (22 SSE2 XMM ops, fs:[0x28] canary, 288B .rodata S-Box/RoundK)
-[DIFFTEST] Hardware Ring-3 vs Lifted C99 IR: 1000 / 1000 randomized 64-bit vector pairs MATCHED (0 mismatches)
+[DIFFTEST] Hardware Ring-3 vs Lifted C99: 1000 / 1000 randomized vector pairs MATCHED (0 mismatches)
 nexus:0x040012c0> pghook status
-[PGHOOK  ] 9 / 64 non-invasive RO+NX page-guard hooks active | modified_bytes=0 in .text`
+[PGHOOK  ] 9 / 64 zero-byte page-guard hooks active | modified_bytes=0 in .text`
   },
 
   antiunidbg: {
@@ -486,115 +486,113 @@ nexus:0x04001180> fuzz 400 AAAA
 const DIAGNOSTIC_ROUTES = [
   {
     id: 'honeypot',
-    cat: 'Unidbg 受限场景 · 静默伪造分支',
+    cat: 'Unidbg 常见问题 · 返回“假签名”',
     catClass: 'cat-unidbg',
-    title: '模拟执行无报错且返回签名字符串，但服务端校验始终失败',
-    verdict: '建议方案：NEXUS-RE OS (jnisolve 门控求逆)',
+    title: '模拟运行没报错、也拿到了签名字符串，但发给服务端校验总是失败',
+    verdict: '处理方法：用 jnisolve 自动反推隐藏校验参数',
     playgroundKey: 'antiunidbg',
-    rootCause: '部分加固 .so 在辅助校验参数不匹配时不会抛异常或崩溃，而是转向伪造分支（Decoy Branch）输出格式合法但数值无效的签名（如示例中的 HONEYPOT-FAKE-0000DEAD）。仅传入默认参数 0 进行具体值模拟不易发现此类分支切换。',
+    rootCause: '不少加固 .so 在缺少隐藏校验参数时不会报错崩溃，而是悄悄走入“假分支”，返回格式很像但数值无效的假签名（如示例里的 HONEYPOT-FAKE-0000DEAD）。',
     recipe: `open samples/arm64_anti_unidbg_demo.so
-jnirun signWithGuard "pay=999"      # 默认参数运行，观察输出 "HONEYPOT-FAKE-0000DEAD"
-jnisolve signWithGuard "pay=999"    # 对 32 位算术门控求模逆 -> 0x41504558 ("APEX")
-bundle pack disk/anti_unidbg_bundle.tar`,
-    outcome: 'jnisolve 自动记录参数上的 32/64 位双射算术操作并计算模逆，对比默认路径与解锁路径的输出差异，获取真实分支签名 "NXAPEX-REAL-9C576F0BFE295662"。'
+jnirun signWithGuard "pay=999"      # 默认参数运行，观察到假签名 "HONEYPOT-FAKE-0000DEAD"
+jnisolve signWithGuard "pay=999"    # 自动反推隐藏参数 -> 0x41504558 ("APEX")，拿到真签名`,
+    outcome: 'jnisolve 自动追踪参数上的算术校验条件并反推出正确参数值，对比默认分支与解锁分支的差异，直接拿到真实签名 "NXAPEX-REAL-9C576F0BFE295662"。'
   },
   {
     id: 'rawsvc',
-    cat: 'Unidbg 受限场景 · 内联系统调用',
+    cat: 'Unidbg 常见问题 · 系统调用与文件校验',
     catClass: 'cat-unidbg',
-    title: 'Unidbg 提示未处理的系统调用，或 /proc/self/maps 基址与包名比对失败',
-    verdict: '建议方案：NEXUS-RE OS (Raw SVC#0 + jnivfs)',
+    title: 'Unidbg 报未处理的系统调用，或 /proc/self/maps 包名与基址校验不过',
+    verdict: '处理方法：内置 ARM64 系统调用与自动对齐虚拟 /proc',
     playgroundKey: 'antiunidbg',
-    rootCause: '样本不经过 libc.so 的 open/read 导出函数，直接使用 ARM64 SVC #0 指令读取 /proc/self/{maps,status,cmdline}，并交叉比对 JNI 包名、当前 .so 加载基址与 TracerPid: 0。手工挂载静态伪造文件容易因基址或包名不一致而未通过检查。',
+    rootCause: '样本绕过 libc 库函数，直接用底层汇编指令 (SVC #0) 读取 /proc/self/maps 和 cmdline，核对包名与当前加载地址。手工挂载写死的假文件很容易因地址对不上而失败。',
     recipe: `open samples/arm64_anti_unidbg_demo.so
 jnivfs status
 jnivfs cat /proc/self/maps
 jnitrace signWithGuard "pay=999"`,
-    outcome: 'unidbg_jni.rpl 在 UC-SMT 推导出包名时，同步生成基址 (04000000-)、包名与 TracerPid: 0 一致的虚拟 ProcFS 内容，并直接分发 12 类常见 AArch64 SVC #0 系统调用。'
+    outcome: '系统在加载 .so 时自动生成包名、加载基址 (04000000-) 与 TracerPid: 0 完全一致的虚拟 /proc 文件，并内置处理常见 ARM64 底层系统调用。'
   },
   {
     id: 'frida_crc',
-    cat: 'Frida 受限场景 · 代码段完整性校验与多点监控',
+    cat: 'Frida 常见问题 · 一挂钩就崩溃 / 多函数监控',
     catClass: 'cat-frida',
-    title: '挂载 Frida Interceptor.attach 后进程崩溃，或需同时无损监控超过 4 个导出函数',
-    verdict: '建议方案：NEXUS-RE OS (DR0-DR3 + 64 槽 pghook 页保护钩子)',
+    title: '挂上 Frida Interceptor 后程序立刻崩溃，或需要同时无痕监控超过 4 个函数',
+    verdict: '处理方法：零字节硬件断点 + 64 点页表无痕 Hook',
     playgroundKey: 'antifrida',
-    rootCause: '用户态 Interceptor 需要在目标函数入口写入 0xE9/0xCC 跳板字节，易触发 .text 段 CRC32 自检；而纯硬件调试寄存器仅有 DR0-DR3 四个槽位。',
-    recipe: `# 4 个以内目标可使用 DR0-DR3 执行 Frida 脚本：
+    rootCause: '传统挂钩要修改目标函数开头的机器码，程序一旦自检代码段校验和 (CRC32) 就会发现；而普通 CPU 硬件断点最多只能设 4 个。',
+    recipe: `# 4 个以内函数：零修改直接运行 Frida 脚本
 open samples/anti_frida_smc_lab ; vclock on ; frida load docs/demo_frida_zero_hook.js ; frida run
-# 超过 4 个目标可使用 64 槽 RO+NX 页保护零字节钩子 (宿主机一键执行)：
-./nxre hook samples/wild_simd_tls_cipher.so wild_sbox_stream wild_seal_simd wild_stage_0 wild_stage_1 wild_stage_2`,
-    outcome: '结合 CPU DR0-DR3 硬件断点与 64 槽 4-KiB RO+NX 页表执行陷阱 (pghook) + TF 单步重装机制，在 .text 段零字节改写 (modified_bytes=0) 前提下完成多函数入参追踪与返回值替换。'
+# 超过 4 个函数：宿主机一条命令挂载最多 64 个零修改钩子
+./nxre hook samples/wild_simd_tls_cipher.so wild_sbox_stream,wild_seal_simd,wild_stage_0,wild_stage_1,wild_stage_2`,
+    outcome: '从操作系统内核层通过硬件寄存器或内存页权限拦截函数执行，目标代码段 1 个字节都不改（modified_bytes=0），代码自检自然通过。'
   },
   {
     id: 'rdtsc_cntvct',
-    cat: 'Frida / Unidbg 受限场景 · 硬件计数器测时',
+    cat: 'Frida / Unidbg 常见问题 · 单步追踪超时卡死',
     catClass: 'cat-frida',
-    title: '开启 Stalker 或指令级追踪后超时卡顿、跳入错误分支',
-    verdict: '建议方案：NEXUS-RE OS (CR4.TSD / CNTVCT 虚拟时钟)',
+    title: '一开指令追踪 (Stalker / Trace) 程序就超时退出或跳进错误分支',
+    verdict: '处理方法：开启 vclock 固定步长虚拟时钟',
     playgroundKey: 'antifrida',
-    rootCause: '样本在关键代码段前后执行两次 x86 RDTSC 或 ARM64 MRS CNTVCT_EL0，检查差值是否超出阈值（如 <= 128 cycles）。用户态插桩重编译开销较大，且用户态权限无法拦截非特权计时指令。',
-    recipe: `# x86_64 / Win64 样本启用 CR4.TSD 虚拟时钟：
+    rootCause: '程序在关键逻辑前后读取两次 CPU 计时器（RDTSC 或 CNTVCT_EL0）。一旦开启追踪变慢，两次时间差超过阈值就会触发反调试。',
+    recipe: `# x86_64 / Win64 程序开启固定步长虚拟时钟：
 vclock on ; vclock step 16 ; run
-# ARM64 JNI 样本默认固定 CNTVCT_EL0 步长 (+16 ticks/read)：
+# ARM64 JNI 程序默认已内置固定计时步长 (+16 ticks)：
 jnitrace signWithGuard "pay=999"`,
-    outcome: '分别通过 Ring-0 #GP 异常（x86）与系统寄存器拦截（ARM64）接管计数器读取，按固定步长返回虚拟时间戳，使测时结果不受后台追踪或符号求解耗时影响。'
+    outcome: '内核接管 CPU 计时指令，不管后台追踪或求解花了多久，每次读取只固定增加 16 个周期，让程序认为运行速度完全正常。'
   },
   {
     id: 'multi_smc',
-    cat: '动态脱壳场景 · 多波自修改代码',
+    cat: '动态脱壳 · 代码边跑边改写 (SMC)',
     catClass: 'cat-frida',
-    title: '运行期在同一内存地址多次原地覆写指令（多波 SMC）',
-    verdict: '建议方案：NEXUS-RE OS (4-KiB W^X 页表监控)',
+    title: '程序运行时在同一块内存反复解密覆盖新代码，事后 Dump 抓不全',
+    verdict: '处理方法：smc arm 自动逐层保存每一波解密代码',
     playgroundKey: 'antifrida',
-    rootCause: '多波自修改代码先解密执行第 1 波指令，随后在原虚拟地址二次异或覆写出第 2 波指令。静态反汇编无法看到明文，进程结束后的单次内存转储则会丢失已被覆盖的第 1 波逻辑。',
+    rootCause: '程序先解密执行第 1 层代码，跑完又在同一个地址覆盖写入第 2 层代码。静态看全是密文，等跑完再导出内存又把第 1 层丢了。',
     recipe: `open samples/anti_frida_smc_lab
 vclock on ; smc arm
 smc run HYPERION
 smc waves ; pdc smc_wave_2 ; smc dump 2 disk/smc_wave2.bin`,
-    outcome: '利用 4-KiB 页表 RW+NX <-> RO+EXEC 权限切换，在每波代码写入完成并首次取指触发缺页时自动保存镜像快照并注册函数符号，可直接用 pdc 反编译任意波次。'
+    outcome: '每次某块内存刚写完新代码、准备跳转执行的那一刻，内核自动拍下快照并生成函数名（如 smc_wave_1、smc_wave_2），随时可用 pdc 看任一层的伪 C 代码。'
   },
   {
     id: 'live_coredump',
-    cat: 'Frida 受限场景 · 禁止 ptrace 与堆依赖',
+    cat: 'Frida 常见问题 · 进程禁止附加调试',
     catClass: 'cat-frida',
-    title: '目标进程禁止 ptrace 附加，但算法依赖运行期堆内存上的会话密钥',
-    verdict: '建议方案：NEXUS-RE OS (ET_CORE 快照水合 + angr)',
+    title: '目标进程禁止 ptrace 挂载，但算法依赖运行后才生成在堆内存里的密钥',
+    verdict: '处理方法：加载离线进程快照 (minidump) + 参数反推',
     playgroundKey: 'livedump',
-    rootCause: '在线调试受限，而单独静态加载二进制又缺少初始化阶段分配在堆内存（如 0x04802000）上的动态密钥结构体。',
+    rootCause: '线上进程不让挂调试器，而只拿静态文件分析又缺了运行期分配在堆内存里的动态会话密钥。',
     recipe: `minidump load samples/live_heap_session.core
-minidump status ; minidump regions
-cont
+minidump status ; cont
 angr solve 0x04001051 --ret 0x054ebb8ea8102d1c`,
-    outcome: '直接加载离线采集的 Linux ELF64 ET_CORE 转储，将堆、栈与寄存器状态原址映射至沙箱，结合 0x04802000 堆上密钥反解目标输入参数 0x5150cafe。'
+    outcome: '把离线转储的 Linux core dump 原封不动映射进沙箱，直接结合堆内存 (0x04802000) 里的现成密钥反推出输入参数 0x5150cafe。'
   },
   {
     id: 'wiped_shdr',
-    cat: '畸形二进制场景 · 节头表抹除',
+    cat: '加壳修复 · 节头表被抹除',
     catClass: 'cat-unidbg',
-    title: 'IDA / Ghidra 打开 .so 报节头表损坏（e_shoff=0xDEAD...），代码段加密',
-    verdict: '建议方案：NEXUS-RE OS (SoFixer 构造器脱壳重建)',
+    title: 'IDA / Ghidra 打开 .so 报错节表损坏，代码段也全是加密乱码',
+    verdict: '处理方法：sofix dump 自动跑完解密并修复 .so',
     playgroundKey: 'sofix',
-    rootCause: '样本抹除了 Elf64_Shdr 节头表（e_shnum=0），仅保留动态链接器所需的 PT_LOAD 与 PT_DYNAMIC，并通过 DT_INIT_ARRAY 构造函数在加载期解密代码段。',
+    rootCause: '加固工具故意删掉了给反编译器看的 ELF 节头表，并把解密逻辑藏在加载期初始化函数 (DT_INIT_ARRAY) 里。',
     recipe: `open samples/corrupted_packed_demo.so
 sofix status
 sofix dump disk/repaired_vault.so
 pdc compute_vault_token`,
-    outcome: '仅凭程序头表装载镜像，无 Hook 执行完 DT_INIT_ARRAY 解密构造函数后，从 PT_DYNAMIC 逆向推导出 13 项标准 Elf64_Shdr 节表，输出可由 IDA/Ghidra 分析及宿主机 dlopen() 加载的 ELF 文件。'
+    outcome: '模仿系统加载器先跑完初始化解密函数，再从动态链接信息里反推出完整的 13 个标准节头表，输出一个 IDA 能直接打开、宿主机也能直接调用的干净 .so。'
   },
   {
     id: 'c99_forge',
-    cat: '工程集成场景 · 多基本块 C99 切片与千组对拍',
+    cat: '算法复用 · 提取为可编译 C 代码',
     catClass: 'cat-unidbg',
-    title: '含循环、S-Box 查表、SSE2 向量与 TLS 金丝雀的函数需提取为独立 C99 并验证等价性',
-    verdict: '建议方案：NEXUS-RE OS (./nxre slice --verify 1000)',
+    title: '算法看懂了，想把二进制里的函数（含循环、查表、SSE2 或 Win64 .dll）直接转成 C 代码复用',
+    verdict: '处理方法：./nxre slice 导出独立 C99 + 1,000 次随机对拍',
     playgroundKey: 'wildslice',
-    rootCause: '生产环境带 -O2 -fPIC -fstack-protector-strong -msse2 编译的二进制普遍包含 XMM 128 位向量指令、.rodata 查找表与 fs:[0x28] 校验；人工翻译汇编易出错且缺乏自动化等价证明。',
-    recipe: `./nxre slice samples/wild_simd_tls_cipher.so wild_seal_simd -o ./wild_seal.c --verify 1000
-gcc -O2 -shared -fPIC ./wild_seal.c -o ./libwild_seal.so
-# Win64 PE32+ .dll 同样支持零重打包切片与千组硬件对拍：
-./nxre slice samples/win64_crypto_sdk.dll ComputeLicenseMac -o ./win64_mac.c --verify 1000`,
-    outcome: '自动提取目标函数 CFG 闭包、内部辅助子函数与 .rodata 只读表，生成无外部依赖的可编译 C99 源码，并在 Ring-3 硬件沙箱内执行 1,000 组随机输入差分对拍（0 误差后落盘）。'
+    rootCause: 'IDA 导出的伪代码编不过，手写改写成 C 又极易在位运算、查表或 128 位向量指令上写错一位导致结果全错。',
+    recipe: `# 自动导出独立 C99 代码、调用 gcc 编译 .so 并跑 1000 组随机输入对比原函数：
+./nxre slice samples/wild_simd_tls_cipher.so wild_seal_simd -o build/sliced_out --verify 1000
+# Windows x64 .dll 同样一条命令直接转成 Linux 可编译 C 代码：
+./nxre slice samples/win64_crypto_sdk.dll ComputeLicenseMac -o build/win64_out --verify 1000`,
+    outcome: '自动把函数控制流、内部子函数和只读常量表（如 256 字节 S-Box）打包生成纯 C99 文件，并在沙箱里用 1,000 组随机输入跟原二进制核对无误后才输出。'
   }
 ];
 
@@ -603,216 +601,192 @@ gcc -O2 -shared -fPIC ./wild_seal.c -o ./libwild_seal.so
    ========================================================================== */
 const ENTERPRISE_SIMS = {
   antiunidbg: {
-    cmd: 'nexus> open samples/arm64_anti_unidbg_demo.so ; jnivfs status ; jnirun signWithGuard "pay=999" ; jnisolve signWithGuard "pay=999" ; bundle pack disk/anti_unidbg_bundle.tar',
+    cmd: 'nexus> open samples/arm64_anti_unidbg_demo.so ; jnirun signWithGuard "pay=999" ; jnisolve signWithGuard "pay=999"',
     metrics: [
       {
-        title: '1. 内联 SVC #0 分发与一致虚拟 ProcFS',
-        badge: '12 Raw SVCs · pkg == cmdline == maps',
-        detail: '直接拦截绕过 libc 的 ARM64 SVC #0 指令，动态生成加载基址 (04000000-)、TracerPid: 0 与 UC-SMT 包名保持一致的 /proc/self/* 文件内容。'
+        title: '1. 底层系统调用与虚拟 /proc 自动对齐',
+        badge: '12 类 SVC #0 · 包名与基址一致',
+        detail: '就算样本绕过 libc 直接发汇编系统调用读 /proc/self/maps，系统也会自动返回包名、基址一致的文件内容。'
       },
       {
-        title: '2. CNTVCT_EL0 虚拟计数器与 ARM64 SMC',
-        badge: 'MRS CNTVCT_EL0 +16 ticks · TPIDR_EL0 · IC IVAU',
-        detail: '拦截 ARMv8 虚拟计数器读取并返回固定步长 16 ticks，预置 Bionic TLS 栈金丝雀，支持运行期 SMC 解密与指令缓存同步。'
+        title: '2. ARM64 计时检测与自修改代码支持',
+        badge: '固定步长计时 · 栈保护支持',
+        detail: '自动处理 ARM64 硬件计时器检查、Bionic 栈保护金丝雀以及运行期代码自解密。'
       },
       {
-        title: '3. jnisolve 伪造分支检测与模逆求解',
-        badge: 'Decoy Detection · BV32 Inverse 0x41504558',
-        detail: '检测默认入参 0 落入的伪造签名分支 (HONEYPOT-FAKE-0000DEAD)，对 32 位耦合乘法异或门控求模逆得出 "APEX" 并还原真实签名。'
+        title: '3. 自动识破“假签名”并反推真参数',
+        badge: '反推参数 0x41504558 ("APEX")',
+        detail: '发现默认运行落入假签名分支 (HONEYPOT-FAKE) 后，自动反解 32 位算术条件并跑出真签名。'
       }
     ],
     output: `[JNIVFS  ] Coherent Dynamic ProcFS: pkg="com.nexus.apex" == /proc/self/cmdline == /proc/self/maps (04000000- r-xp) | TracerPid: 0
 [RAW-SVC ] Handled 12 inline ARM64 SVC #0 syscalls: openat("/proc/self/{status,maps,cmdline}"), getpid()==4821, mprotect(RWX)
-[ARM64-EL0] MRS TPIDR_EL0 (+0x28 canary 0x4e58554e49444247) | MRS CNTVCT_EL0 +16 ticks | IC IVAU + DC CVAU SMC synced
 [BASELINE] jnirun signWithGuard("pay=999", guard=0x0) -> "HONEYPOT-FAKE-0000DEAD" (decoy branch detected)
-[JNISOLVE] Inverted Coupled BV32 Gate: ((guard ^ 0x13572468) * 0x045d9f3b) == 0x8b803610 (mod 2^32) -> guard = 0x41504558 ("APEX")
-[UNLOCKED] Re-executed with guard=0x41504558 -> "NXAPEX-REAL-9C576F0BFE295662" (archived to disk/anti_unidbg_bundle.tar)`
+[JNISOLVE] Solved 32-bit gate -> guard = 0x41504558 ("APEX")
+[UNLOCKED] Re-executed with guard=0x41504558 -> "NXAPEX-REAL-9C576F0BFE295662"`
   },
   hyperion: {
-    cmd: 'nexus> minidump load samples/live_heap_session.core ; angr solve 0x04001051 --ret 0x054ebb8ea8102d1c ; open samples/anti_frida_smc_lab ; vclock on ; smc arm ; frida load docs/demo_frida_zero_hook.js ; frida run ; pdc smc_wave_2',
+    cmd: 'nexus> open samples/anti_frida_smc_lab ; vclock on ; smc arm ; frida load docs/demo_frida_zero_hook.js ; frida run ; pdc smc_wave_2',
     metrics: [
       {
-        title: '1. 离线进程快照水合 (ET_CORE / NXMD)',
-        badge: 'ELF64 ET_CORE -> Heap 0x04802000',
-        detail: '无需向目标进程注入代理，直接将 Linux core dump 的堆、栈与寄存器原址映射至沙箱，由 Claripy 读取堆上密钥求解输入参数。'
+        title: '1. 离线进程内存快照直接运行',
+        badge: 'Linux core dump -> 原址恢复',
+        detail: '不用挂调试器，直接把离线转储的堆、栈与寄存器加载进沙箱继续运行或反推密钥。'
       },
       {
-        title: '2. 零字节 DR0-DR3 Frida 脚本与 64 槽 pghook',
-        badge: 'Interceptor.attach + 64-Slot RO+NX Hook',
-        detail: '兼容 Frida onEnter/onLeave 语法绑定 DR0-DR3，并提供 64 槽 4-KiB 页保护零字节钩子 (pghook)，不改动 .text 字节，保持 CRC32 一致。'
+        title: '2. 零字节修改运行 Frida 脚本 + 64 点 pghook',
+        badge: '代码段 0 字节改动 · CRC32 不变',
+        detail: '既能直接跑 Frida onEnter/onLeave 脚本，也能用页表拦截同时无痕监控最多 64 个函数。'
       },
       {
-        title: '3. CR4.TSD 虚拟时钟与 W^X 多波 SMC 捕获',
-        badge: 'RDTSC +16 cycles · Wave #1/#2 -> Pseudo-C',
-        detail: '设置 CR4.TSD 在 Ring-0 拦截用户态 RDTSC 返回固定 16 周期增量；利用 4-KiB 页表权限乒乓逐波归档原地覆写的自修改代码。'
+        title: '3. 虚拟时钟与多层自修改代码捕获',
+        badge: '固定 +16 周期 · 逐层保存伪 C',
+        detail: '让程序测不出单步追踪的耗时变化，并把每一轮原地覆盖的自修改代码自动存档反编译。'
       }
     ],
-    output: `[MINIDUMP] Loaded ELF64 ET_CORE 'samples/live_heap_session.core' (PID 4821) | HEAP_CTX=0x04802000 | cont -> exit_code=1
-[angr-SMT] Claripy AST: <BV64 ((arg0_rdi ^ 0x736573736b657939) * 0x100000001b3) ^ 0x4e58484541505639> -> SAT arg0 = 0x5150cafe
-[FRIDA-R0] Attached Hook #1 -> check_auth_pin @ 0x04001030 [HW DR0 EXEC | .text CRC32=0x52748084]
+    output: `[MINIDUMP] Loaded ELF64 ET_CORE 'samples/live_heap_session.core' (PID 4821) | HEAP_CTX=0x04802000 -> Solved arg0 = 0x5150cafe
+[FRIDA-R0] Attached Hook #1 -> check_auth_pin @ 0x04001030 [0 bytes modified | .text CRC32=0x52748084]
 [STDOUT  ] [GUARD-1] TEXT_CRC_OK   |   [GUARD-2] VCLOCK_STEALTH_OK delta=16
-[SMC-W^X ] Wave #1 -> smc_wave_1 @ 0x04002000 (16B)  |  Wave #2 -> smc_wave_2 @ 0x04002000 (writer=0x04001354, 23B)
-[FRIDA-R0] onEnter pin=0xdeadbeef -> onLeave retval.replace: 0x0 -> 0x1 -> ALL_ANTI_FRIDA_GUARDS_PASSED
+[SMC-W^X ] Wave #1 -> smc_wave_1 @ 0x04002000 (16B)  |  Wave #2 -> smc_wave_2 @ 0x04002000 (23B)
 [HEX-LIFT] int64_t smc_wave_2(uint64_t arg1_rdi) { rax = (0x534d435741564532 ^ rdi) * 0x1337; return eax; }`
   },
   aiforge: {
-    cmd: 'host$ make demo   # Runs 6 end-to-end cases (.so + ARM64 JNI + Win64 .dll + Anti-Frida + Anti-Unidbg + Wild SSE2/TLS C99 Slice) & host verification',
+    cmd: 'host$ make demo   # 一键跑通 6 个典型案例，在宿主机自动用 gcc 编译导出的 C 代码并核对结果',
     metrics: [
       {
-        title: '1. 双串口批处理控制、NXIO 流式导入与热插件',
-        badge: 'COM1 14 MCP Tools + COM2 NXIO / .rpl',
-        detail: '通过 COM1 驱动 14 个标准化分析工具，COM2 同时支持零重打包流式传入任意宿主机二进制 (NXIO) 与在线编译注入 .rpl 内核插件。'
+        title: '1. 宿主机 ./nxre 直传文件与 14 项自动化接口',
+        badge: '免重打 ISO · 支持脚本/AI 调用',
+        detail: '本地任意文件通过串口直接送入内核分析，同时提供 14 个标准 JSON 工具接口供外部脚本编排。'
       },
       {
-        title: '2. 多基本块 C99 函数切片与 1,000 组硬件对拍',
-        badge: 'SSE2 + S-Box + TLS -> 1000/1000 Verified C99',
-        detail: 'slice 将含循环、.rodata S-Box 与 XMM 指令的真实 -O2 函数提升为独立 C99，经 1,000 组硬件随机输入对拍一致后交由宿主机 gcc 编译加载。'
+        title: '2. 复杂函数提取为 C99 + 1,000 次随机验算',
+        badge: '循环 + S-Box + SSE2 -> 纯 C99',
+        detail: '支持常规 -O2 编译的真实库，把目标函数连同只读查表提取为 C 代码，经 1,000 次硬件随机输入核对无误后输出。'
       },
       {
-        title: '3. SMT-LIB2 QF_BV 导出与单样本微镜像',
-        badge: 'QF_BV .smt2 + *_bundle.tar + ~6.4MB ISO',
-        detail: '同步导出标准 SMT-LIB2 位向量约束脚本、POSIX .tar 工程包以及单样本可引导微镜像。'
+        title: '3. 标准 Z3 约束导出与单样本微镜像',
+        badge: '.smt2 脚本 + .tar 工程包 + 微镜像',
+        detail: '可导出 Z3/Bitwuzla 标准求解文件、完整 C 源码包，或生成约 6.4MB 的单样本独立复现镜像。'
       }
     ],
-    output: `[CASE 01..03] Rebuilt wiped .so (0x1337c0de + QF_BV .smt2), solved Zero-Mock JNI, lifted Win64 DLL to Linux .so (0xcafebabe)
-[CASE 04..05] Hydrated ET_CORE heap -> 0x5150cafe | DR0 Frida + SMC Wave #2 | Raw SVC #0 + jnisolve 0x41504558 -> "NXAPEX-REAL-9C576F0BFE295662"
-[CASE 06    ] Wild -O2 SSE2+TLS .so: 9 simultaneous pghook (modified_bytes=0) + wild_seal_simd C99 slice (1000/1000 Ring-3 vectors PASS)
-[HOST-CHECK ] gcc -O2 -shared -fPIC wild_seal_simd.c, vault_reconstructed.c & win64_dll.c -> dlopen()/ctypes verified [PASS]
-[MINI-ISO   ] Built standalone bootable image: build/demo_deliverables/nexus-mini.iso (~6.4 MiB)`
+    output: `[CASE 01..03] 修复损坏 .so (反推 0x1337c0de) | 免补环境跑通 ARM64 JNI | Win64 .dll 转 Linux 原生 .so (0xcafebabe)
+[CASE 04..05] core dump 堆密钥求逆 (0x5150cafe) | 零字节 Frida + 双层 SMC 反编译 | 识破假签名反推出 "APEX"
+[CASE 06    ] 真实 -O2 SSE2+TLS 库：9 函数同时零修改 Hook + wild_seal_simd 导出 C99 (1000/1000 随机输入对拍一致)
+[HOST-CHECK ] 宿主机 gcc -O2 -shared 编译导出的全部 C 代码并通过 dlopen() 调用校验 [PASS]`
   },
   sofix: {
     cmd: 'nexus> open samples/corrupted_packed_demo.so  ;  sofix dump disk/repaired_vault.so  ;  pdc compute_vault_token',
     metrics: [
       {
-        title: '1. 无节表程序头容错装载 (Phdr-Only)',
-        badge: 'e_shoff = 0xDEAD0000DEAD0000 -> OK',
-        detail: '当节头表被抹除、e_shnum=0 时，参照 Android linker64 仅依据 PT_LOAD 与 PT_DYNAMIC 映射段并从 DT_GNU_HASH 推导动态符号数。'
+        title: '1. 节表被删光也能正常加载',
+        badge: '无节头表直接装载',
+        detail: '就像手机系统加载器一样，只看程序运行段信息就能把被破坏头部的 .so 载入内存。'
       },
       {
-        title: '2. 无 Hook 构造函数自解密执行',
-        badge: 'DT_INIT_ARRAY -> 64B .upxtext decrypted',
-        detail: '处理 RELATIVE/GLOB_DAT 重定位后直接运行 DT_INIT_ARRAY 脱壳函数，不插入用户态钩子指令。'
+        title: '2. 自动跑完壳的初始化解密逻辑',
+        badge: '无痕执行 DT_INIT_ARRAY',
+        detail: '不插任何断点钩子，让样本自带的初始化构造函数把加密代码段彻底解密干净。'
       },
       {
-        title: '3. PT_DYNAMIC 节头表重建与落盘',
-        badge: '13 Elf64_Shdr Entries Rebuilt',
-        detail: '完成虚拟地址到文件偏移对齐与 GOT 还原，生成 .dynsym/.dynstr/.rela.dyn/.text/.init_array/.shstrtab 并自动重载反编译。'
+        title: '3. 自动补齐标准节头表并保存',
+        badge: '重建 13 个标准 ELF 节区',
+        detail: '把内存里解密后的代码重新对齐，补上完整的符号表与节头表，导出一个 IDA 和 gcc 都能直接用的好文件。'
       }
     ],
-    output: `[SOFIX] Inspecting 'samples/corrupted_packed_demo.so' (SONAME: libvault_corrupted.so)
-  [!] Wiped section table: e_shoff=0xdead0000dead0000, e_shnum=0, shstrndx=0xffff
-  [+] Phdr-Only Fallback: 4 PT_LOAD segments | PT_DYNAMIC=14 tags | DT_GNU_HASH -> 6 dynsyms
-  [+] Unpack Constructor: Applied 4 RELA relocs -> Executed DT_INIT_ARRAY[0] @ 0x04001020
-  [+] Realigned VMA->File & Rebuilt 13 Elf64_Shdr sections -> Saved 'disk/repaired_vault.so' (17,344 B)
-
-uint64_t compute_vault_token(uint64_t seed) {
-    uint64_t h = (seed ^ 0x4e58534f46495838ULL) * 0x100000001b3ULL;
-    return ((h ^ (h >> 17)) + 0x7f4a7c159e3779b9ULL) ^ ...;
-}`
+    output: `[SOFIX] Inspecting 'samples/corrupted_packed_demo.so'
+  [!] Wiped section table detected (e_shnum=0) -> Loaded via PT_LOAD + PT_DYNAMIC
+  [+] Executed DT_INIT_ARRAY[0] constructor -> .upxtext decrypted in place
+  [+] Rebuilt 13 Elf64_Shdr sections -> Saved 'disk/repaired_vault.so' (17,344 B)`
   },
   zeromock: {
     cmd: 'nexus> open samples/arm64_jni_sign_demo.so  ;  jnitrace signRequest "order_id=9527&amt=100"',
     metrics: [
       {
-        title: '1. 236 槽 JNIEnv* 与 RegisterNatives 捕获',
-        badge: 'JNI_OnLoad -> fn_hidden_arm64_signer',
-        detail: '在内置 ARM64 解释器上运行 JNI_OnLoad，拦截 RegisterNatives 记录未导出的动态注册函数地址。'
+        title: '1. 自动捕获 JNI_OnLoad 动态注册函数',
+        badge: '无需找静态导出名',
+        detail: '直接运行 JNI_OnLoad，自动拦下 RegisterNatives 找到真正干活的隐藏函数地址。'
       },
       {
-        title: '2. 指令流与内存读写追踪',
-        badge: 'Register Deltas + Memory Read/Write Log',
-        detail: '按指令记录 AArch64 通用寄存器变化与堆栈读写字节流。'
+        title: '2. 逐条记录寄存器与内存读写',
+        badge: '指令 + 内存轨迹清晰可见',
+        detail: '方便定位密钥是在哪一步拼出来的、写入了哪块栈或堆内存。'
       },
       {
-        title: '3. 惰性代理句柄与 UC-SMT 属性回填',
-        badge: '3/3 Environment Constraints Solved',
-        detail: '为未知 JNI 调用分发符号代理句柄，在字符串与整数比较分支处自动回填 ro.build.tags、包名与 SDK_INT >= 31。'
+        title: '3. 缺什么环境属性自动填什么',
+        badge: '免写 Java 补环境桩代码',
+        detail: '遇到读取系统版本、包名或编译标签的判断分支时，自动推导出能通过检查的属性值并回填。'
       }
     ],
     output: `[UNIDBG-JNI] ARM64 Bionic + 236-Slot JNIEnv Sandbox (libnexus_sign_a64.so)
-  [REGISTER-NATIVES] com/nexus/security/SignBridge.signRequest(Ljava/lang/String;)Ljava/lang/String; -> 0x04001050
-  [UC-SMT #1] Auto-backfilled Bionic prop : ro.build.tags == "release-keys"
-  [UC-SMT #2] Auto-backfilled JNI String  : android/app/ActivityThread.currentPackageName == "com.nexus.enterprise"
-  [UC-SMT #3] Auto-backfilled JNI Int     : android/os/Build$VERSION.SDK_INT >= 31 -> 31
-  [TRACE-CODE] 0x040011c8 <fn_hidden_arm64_signer+0x178> eor x24, x24, x11 | X24: 0xcbf29ce484222325 -> 0xcbf29ce48422234a
-  [TRACE-MEM ] [MEM-RD 1B] @ 0x20000140 => 0x6f ('o')  |  [MEM-WR 1B] @ 0x7ffffb80 <= 0x4e ('N')
+  [REGISTER-NATIVES] SignBridge.signRequest -> 0x04001050
+  [AUTO-ENV ] ro.build.tags = "release-keys" | package = "com.nexus.enterprise" | SDK_INT = 31
   [JNI-RESULT] jstring -> "NXSIGN-A64-5EAB6F17592C0E6C"`
   },
   angr: {
-    cmd: 'nexus> trace func compute_vault_token 0x1337c0de  ;  angr solve compute_vault_token --ret <token>  ;  angr explore _start --find grant_access',
+    cmd: 'nexus> trace func compute_vault_token 0x1337c0de  ;  angr solve compute_vault_token --ret 0x1df8cfc551541af9',
     metrics: [
       {
-        title: '1. 跨架构函数级指令与内存追踪',
-        badge: '8,192-Entry Ring Buffer',
-        detail: '支持单独调用 .so/.dll 导出函数或完整可执行文件，记录寄存器增量与内存访问并支持按寄存器做逆向切片。'
+        title: '1. 单独调用任意导出函数跑测试',
+        badge: '支持 .so / .dll / 可执行文件',
+        detail: '不用跑整个大程序，直接指定某一个函数喂入参数，观察它的返回值和执行路径。'
       },
       {
-        title: '2. SimulationManager 路径状态探索',
-        badge: 'active / found / avoided / pruned',
-        detail: '支持 angr explore --find --avoid，在 x86_64 与 ARM64 条件分支收集路径谓词并剪除不可满足分支。'
+        title: '2. 自动找通往目标分支的输入',
+        badge: 'angr explore --find --avoid',
+        detail: '指定“想去哪个地址、避开哪个失败地址”，自动搜索能走通分支的输入字符串。'
       },
       {
-        title: '3. Claripy 64 位双射模逆与位向量求解',
-        badge: 'Newton-Raphson mod 2^64 + XORShift Inverse',
-        detail: '针对 64 位奇数乘法与右移异或组成的双射散列变换直接执行解析求逆，并将结果代回原函数核验。'
+        title: '3. 已知输出反推输入 + 导出 Z3 脚本',
+        badge: '内置求逆 + 标准 SMT-LIB2',
+        detail: '对常见的乘法、异或、移位哈希算法可瞬间反推出输入参数，也能导出 .smt2 交给外部 Z3 求解。'
       }
     ],
-    output: `[TRACE] compute_vault_token(0x1337c0de) -> 12 insns traced | 1 mem op | Final RAX = 0x1df8cfc551541af9
-[angr]  <Project 'disk/repaired_vault.so' arch=x86_64> :: Lifting compute_vault_token(BVS("arg0_rdi", 64))
-  Claripy Return AST : <BV64 ((((arg0_rdi ^ 0x4e58534f46495838) * 0x100000001b3) ^ LSHR(17)) + 0x7f4a7c159e3779b9) ^ LSHR(23)>
-  BV64 Bijection SMT : Borrow-Lift + Newton-Raphson mod 2^64 (0xdcb22ca68cb130bb) -> XOR
-  SMT Status         : SAT [VERIFIED: compute_vault_token(0x1337c0de) == 0x1df8cfc551541af9]
-
-[angr]  <SimulationManager with 1 found, 25 avoided, 0 active>
-  posix.dumps(0)     : "NEXUS{r1ng0_dyn4m1c_pwn}" (x86_64)  |  "ARM64{a64_r1ng0_xemu_ok}" (AArch64)`
+    output: `[TRACE] compute_vault_token(0x1337c0de) -> Final RAX = 0x1df8cfc551541af9
+[angr ] Inverted 64-bit hash constraint -> Solved arg0_rdi = 0x1337c0de [SAT, hardware verified]
+[angr ] Path explore _start -> grant_access : solved stdin = "NEXUS{r1ng0_dyn4m1c_pwn}"`
   },
   scale: {
     cmd: 'nexus> open samples/commercial_stripped_app.elf  ;  unwind  ;  scale bench  ;  wstrings',
     metrics: [
       {
-        title: '1. .eh_frame 异常展开表函数边界恢复',
-        badge: '1,067 Stripped Functions Recovered',
-        detail: '针对 strip --strip-all 剥离符号且编译开启 -O2 -fomit-frame-pointer 的二进制，解析 DWARF CFI 恢复函数起止边界与 @plt 桩。'
+        title: '1. 符号全删光也能找回函数列表',
+        badge: '找回 1,067 个无符号函数',
+        detail: '解析编译器留下的异常展开表 (.eh_frame / .pdata)，把 strip 掉名字的函数起止边界全部恢复出来。'
       },
       {
-        title: '2. 4 核 APIC SMP 并行交叉引用扫描',
-        badge: '4 Cores · 2,240+ XREFs Indexed',
-        detail: '将代码段与只读数据段划分为 64 个任务块，在 4 颗核心上并行提取调用边、数据引用与 UTF-16LE 宽字符串。'
+        title: '2. 4 核 CPU 并行扫描引用关系',
+        badge: '4 核并发 · 2,240+ 引用关系',
+        detail: '在 4 颗虚拟核心上同时扫描谁调用了谁、哪段代码引用了哪个宽字符串 (UTF-16LE)。'
       },
       {
-        title: '3. 128MB 分配区与 131K 槽位哈希索引',
-        badge: 'Avg 1.04 Probes · O(1) Lookup',
-        detail: '采用 131,072 槽位开放寻址 FNV-1a 哈希表替代线性遍历，配合 16 槽 LRU 反编译缓存降低大样本浏览延迟。'
+        title: '3. 大文件秒查不卡顿',
+        badge: '哈希表查找提速约 50 倍',
+        detail: '用 13 万槽位的哈希表代替列表遍历，函数上千个时翻看伪代码依然流畅。'
       }
     ],
-    output: `[UNWIND-CFI] Parsed .eh_frame (1 CIE, 1,062 FDEs) + .rela.dyn -> Recovered 1,067 stripped -O2 functions
-[SCALE-SMP]  4-Core Parallel Indexer (64 chunks): 1,283+ syms | 1,067 funcs | 2,240 xrefs | Arena: 14.2 / 128 MiB
-[SCALE-BENCH] 4,096 Lookups RDTSC Microbenchmark:
-  O(1) FNV-1a Hash (131,072 slots) :   42 cycles/query (avg 1.04 probes)
-  O(log N) Sorted Interval Search  :   98 cycles/query (depth <= 11)
-  Legacy O(N) Linear Scan Baseline : 2,164 cycles/query
-[WSTRINGS] Found 3 UTF-16LE literals with code XREFs (u"NEXUS_ENTERPRISE_CORE_v8.0")`
+    output: `[UNWIND-CFI] Recovered 1,067 stripped -O2 functions from .eh_frame
+[SCALE-SMP ] 4-Core Parallel Indexer: 1,283+ syms | 1,067 funcs | 2,240 xrefs
+[SCALE-BENCH] Hash lookup: 42 cycles/query (vs 2,164 cycles linear scan)`
   }
 };
 
 const TIER_WORKSHOPS = {
   beginner: {
-    storyTitle: '阶段一：静态伪 C 反编译、常量解码与 Ring-3 沙箱执行',
-    storyText: '以镜像内置的 x86_64 ELF64 样本 crackme_01_xor 为例，演示从装载二进制、查看结构化伪 C 代码到在隔离沙箱内验证输入的完整流程。',
+    storyTitle: '第一阶段（入门）：打开一个程序 -> 看懂伪 C 代码 -> 找出正确密码',
+    storyText: '用内置练习程序 crackme_01_xor 体验最基本的 4 步操作，全程只需敲 4 条短命令。',
     steps: [
       {
         num: 'STEP 01',
-        title: '装载目标 ELF64 可执行文件',
+        title: '打开目标程序',
         cmd: 'open samples/crackme_01_xor',
         output: `[ELF64] Loaded 'samples/crackme_01_xor' (x86_64, 15,240 bytes)
-[PAGING] Mapped Ring-3 Sandbox @ 0x04001000..0x04005000 (CPL=3, 4-KiB W^X NX=ON)
-[TIL] Auto-applied 'linux_x64_sysv.til' (8 recovered function signatures)
-[AUTO-PLUGIN] dwarf_sym: mapped 42 source line records | deobf_xor: 1 encoded secret found`,
-        plain: '目标程序被映射至独立的 CPL=3 用户态页表区间（0x04000000 起），代码页只读可执行、数据与栈页可读写不可执行（W^X），运行异常由微内核中断表直接捕获。'
+[PAGING] Mapped isolated user sandbox @ 0x04001000..0x04005000
+[AUTO-PLUGIN] dwarf_sym: 42 source lines | deobf_xor: 1 encoded secret found`,
+        plain: '把程序装入隔离沙箱，同时内置插件会自动帮你扫一遍有没有隐藏的加密字符串。'
       },
       {
         num: 'STEP 02',
-        title: '生成 main 函数的结构化伪 C 代码',
+        title: '把汇编转成好读的伪 C 代码',
         cmd: 'pdc main',
         output: `int64_t main(int32_t argc, char **argv) {
     uint8_t stack_buf[0x40];
@@ -825,134 +799,128 @@ const TIER_WORKSHOPS = {
     deny_access();
     return 1;
 }`,
-        plain: 'pdc（或图形界面 F6 键）将机器码经控制流图重建提升为 C 语法结构，可直接观察到输入字符串经 verify_license 校验后决定是否调用 grant_access。'
+        plain: '输入 pdc 函数名（或在图形界面按 F6），不用啃汇编，直接看 C 语言逻辑：输入经 verify_license 检查通过就解锁。'
       },
       {
         num: 'STEP 03',
-        title: '扫描数据段中的编码常量',
+        title: '一键解开程序里隐藏的异或字符串',
         cmd: 'deobf',
         output: `[deobf_xor.rpl] Scanning .rodata & .data for encoded constants...
-  [+] HIT @ 0x040012a4 <ENC_VAULT_KEY> | Cipher: Single-Byte XOR (key=0x5A)
-      Decoded Plaintext : "NEXUS{r1ng0_dyn4m1c_pwn}" (24 chars)
-      Bookmark Added    : DEOBF_STR @ 0x040012a4`,
-        plain: 'deobf_xor.rpl 插件扫描只读数据段中的异或/移位混淆字节序列，定位到密钥常量 0x5A 解码后的明文字符串并自动写入地址书签。'
+  [+] HIT @ 0x040012a4 <ENC_VAULT_KEY> | Single-Byte XOR (key=0x5A)
+      Decoded Plaintext : "NEXUS{r1ng0_dyn4m1c_pwn}"`,
+        plain: 'deobf 自动找出数据段里被简单加密藏起来的字符串，直接解出明文密钥。'
       },
       {
         num: 'STEP 04',
-        title: '在用户态沙箱内运行验证并导出报告',
+        title: '带入密码运行验证，并生成分析报告',
         cmd: 'run NEXUS{r1ng0_dyn4m1c_pwn}  ;  report my_first_audit.md',
-        output: `[SANDBOX] Executing in Hardware Ring-3 (CS=0x33, CPL=3)...
-[NEXUS NEURAL VAULT v4.2] Authenticating cortical keystream...
+        output: `[SANDBOX] Running target in isolated user mode...
 [+] ACCESS GRANTED // VAULT UNLOCKED
-[REPORT] Exported Markdown Audit Report -> /disk/my_first_audit.md (CRC32 OK)`,
-        plain: 'run 命令切换到 CPL=3 执行目标程序验证解码出的输入，report 命令将当前文件的节区信息、函数调用图与书签汇总写入持久化磁盘。'
+[REPORT] Saved Markdown report -> /disk/my_first_audit.md`,
+        plain: '在沙箱里实际跑一下确认解锁成功，最后用 report 命令把分析结果存成 Markdown 报告。'
       }
     ]
   },
   practitioner: {
-    storyTitle: '阶段二：处理反插桩检测、伪造签名分支、无节表 .so 与 OLLVM 状态机',
-    storyText: '针对移动端与桌面端加固样本中常见的代码自校验、内联系统调用、伪造分支以及节表抹除，使用内置硬件断点与求解命令进行定位。',
+    storyTitle: '第二阶段（实战）：搞定假签名、反调试自检、损坏 .so 与导出 C 代码',
+    storyText: '模拟真实工作中最容易卡壳的 4 类加固样本，看看怎样用现成命令快速解决。',
     steps: [
       {
         num: 'CASE 01',
-        title: 'ARM64 内联 SVC #0 模拟与伪造签名分支求逆',
-        cmd: 'open samples/arm64_anti_unidbg_demo.so ; jnirun signWithGuard "pay=999" ; jnisolve signWithGuard "pay=999"',
-        output: `[JNIRUN  ] Baseline guard=0 -> "HONEYPOT-FAKE-0000DEAD" (decoy branch)
-[JNISOLVE] Handled 12 Raw SVC #0 + Coherent ProcFS + CNTVCT +16 + ARM64 SMC
-[JNISOLVE] Inverted BV32 gate -> guard = 0x41504558 ("APEX") -> "NXAPEX-REAL-9C576F0BFE295662"`,
-        plain: '合成虚拟 ProcFS 自动对齐包名与加载基址通过内联系统调用检查；jnisolve 通过求逆 32 位算术门控参数，区分出默认参数触发的伪造输出与真实分支输出。'
+        title: '提取复杂函数为可编译 C 代码并验算 1,000 次',
+        cmd: 'open samples/wild_simd_tls_cipher.so ; slice c wild_seal_simd disk/wild_seal.c ; slice verify wild_seal_simd 1000',
+        output: `[SLICER  ] Exported standalone C99 (loops + 256B S-Box + 22 SSE2 ops) -> disk/wild_seal.c
+[DIFFTEST] 1000 / 1000 random input vectors matched hardware Ring-3 execution (0 mismatches)`,
+        plain: '把真实 -O2 编译、带查表和向量指令的函数直接转成独立 C 代码，并自动喂 1,000 组随机数据跟原程序核对结果。'
       },
       {
         num: 'CASE 02',
-        title: '零字节硬件断点执行 Frida 脚本与多波 SMC 捕获',
-        cmd: 'open samples/anti_frida_smc_lab ; vclock on ; smc arm ; frida load docs/demo_frida_zero_hook.js ; frida run ; pdc smc_wave_2',
-        output: `[FRIDA-R0] Armed DR0 @ check_auth_pin (0 bytes modified in .text | CRC32=0x52748084)
-[VCLOCK  ] CR4.TSD spoofed dual-RDTSC delta=16 cycles (<= 128)
-[SMC-W^X ] Archived Wave #1 & Wave #2 -> Decompiled smc_wave_2 Pseudo-C`,
-        plain: '使用 DR0 调试寄存器代替函数头字节改写以维持 .text CRC32，配合 CR4.TSD 固定 RDTSC 增量并通过页表权限切换保存每一轮自修改代码层。'
+        title: 'Android .so 免补环境运行，并识破“假签名”',
+        cmd: 'open samples/arm64_anti_unidbg_demo.so ; jnirun signWithGuard "pay=999" ; jnisolve signWithGuard "pay=999"',
+        output: `[JNIRUN  ] Default guard=0 -> "HONEYPOT-FAKE-0000DEAD" (假签名分支)
+[JNISOLVE] Solved hidden guard = 0x41504558 ("APEX") -> "NXAPEX-REAL-9C576F0BFE295662"`,
+        plain: '不用写 Java 桩代码就能跑通含底层系统调用的 .so，并用 jnisolve 揪出隐藏校验参数，拿到真正的签名。'
       },
       {
         num: 'CASE 03',
-        title: '无节表 .so 构造器脱壳重建与 C99 工程打包',
-        cmd: 'open samples/corrupted_packed_demo.so ; sofix dump disk/fix.so ; bundle pack disk/vault_bundle.tar compute_vault_token',
-        output: `[SOFIX ] Rebuilt 13 Elf64_Shdr sections after DT_INIT_ARRAY unpack -> disk/fix.so
-[BUNDLE] Packaged clean .so + C99 vault_reconstructed.c + vault_sdk.h + vault_repro.py -> disk/vault_bundle.tar`,
-        plain: 'sofix 在执行完初始化解密函数后根据 PT_DYNAMIC 重建标准 ELF 节头表，bundle pack 将目标函数导出为可在宿主机独立编译的 C99 源码包。'
+        title: '不改代码一字节跑 Frida 脚本 + 抓出自修改代码',
+        cmd: 'open samples/anti_frida_smc_lab ; vclock on ; smc arm ; frida load docs/demo_frida_zero_hook.js ; frida run ; pdc smc_wave_2',
+        output: `[FRIDA-R0] Hooked check_auth_pin (0 bytes modified | CRC32 intact)
+[VCLOCK  ] Timing check passed (delta=16 cycles)
+[SMC-W^X ] Captured Wave #1 & Wave #2 -> Decompiled smc_wave_2 Pseudo-C`,
+        plain: '同时绕过代码 CRC 自检和执行耗时检测，并把程序运行中动态改写出来的第 2 层代码自动抓出来反编译。'
       },
       {
         num: 'CASE 04',
-        title: 'OLLVM 控制流反平坦化与覆盖率快照 Fuzzing',
-        cmd: 'open samples/cpp_ollvm_lab  ;  deflat  ;  fuzz 400 AAAA',
-        output: `[deflat_mba.rpl] Recovered OLLVM transitions: 0x1100('F') -> 0x2200('U') -> 0x3300('Z') -> 0x4400('!')
-[FUZZER] Corpus evolved: "AAAA"(cov:78) -> "FAAA"(83) -> "FUAA"(88) -> "FUZA"(93) -> "FUZ!" [EXIT=0]`,
-        plain: 'deflat 还原分发器状态转移关系，内核态灰盒 Fuzzer 基于基本块边覆盖率位图反馈保留新语料，77 次快照迭代后找到满足全部状态的输入。'
+        title: '修复 IDA 打不开的损坏 .so，并用 Fuzzer 跑通混淆',
+        cmd: 'open samples/corrupted_packed_demo.so ; sofix dump disk/fix.so ; open samples/cpp_ollvm_lab ; fuzz 400 AAAA',
+        output: `[SOFIX ] Rebuilt 13 ELF sections after unpack -> disk/fix.so
+[FUZZER] Evolved seed "AAAA" -> "FUZ!" in 77 runs [EXIT=0]`,
+        plain: 'sofix 自动把抹掉头部的加壳 .so 修成正常文件；fuzz 命令自动变异输入，几十毫秒内跑通四层平坦化混淆分支。'
       }
     ]
   },
   architect: {
-    storyTitle: '阶段三：SSA 中间表示审查、逆向时间旅行调试与内核热插件扩展',
-    storyText: '面向需要定制分析规则或扩展架构支持的研究人员，直接检查 NXIR SSA 优化过程、挂载外部 GNU GDB 或通过串口注入自定义 C++20 插件。',
+    storyTitle: '第三阶段（进阶扩展）：时间倒流调试、增量快照、热加载插件与自动化接入',
+    storyText: '适合需要深度调试、接入外部 GDB / Z3 或把分析能力集成进团队自动化脚本的场景。',
     steps: [
       {
         num: 'ARCH 01',
-        title: '查看 NXIR SSA 中间表示与 C++ RTTI 虚函数表',
-        cmd: 'open samples/cpp_ollvm_lab  ;  rtti  ;  ir dispatch_polymorphic',
-        output: `[C++ RTTI] Class 'ZenithVaultCipher' : public 'CipherModule' (_ZTI @ 0x04001328, vptr @ 0x04001380)
-  [slot #2 +0x10] 0x040012c0 -> ZenithVaultCipher::module_name() const
-  [slot #3 +0x18] 0x040012ca -> ZenithVaultCipher::transform(unsigned int, unsigned int) const
-[NXIR-SSA O2] fn dispatch_polymorphic: 1 BB | 19->14 ops | 0 phi | 5 Dead-Flags Eliminated`,
-        plain: '支持在反汇编、NXIR SSA 与伪 C 三层视图间切换，并解析 Itanium C++ ABI 的 _ZTI/_ZTV 结构重建类继承层次与虚函数槽位。'
+        title: '时间倒流单步回退 (rstep) 与增量脏页快照 (cowsnap)',
+        cmd: 'cowsnap save s0  ;  step 8  ;  rstep 5  ;  cowsnap diff s0',
+        output: `[TTD    ] Rewound 5 instructions -> RIP & registers restored
+[COWSNAP] Snapshot 's0' delta: 3 dirty pages (12 KiB modified out of 32 MiB)`,
+        plain: '调试跑过了头不用重来，rstep 可直接往回退；cowsnap 只记录被改过的 4KB 内存页，瞬间保存和恢复现场。'
       },
       {
         num: 'ARCH 02',
-        title: '32 帧逆向单步回退 (TTD) 与宿主机 GNU GDB 远程连接',
-        cmd: 'snap save s0  ;  step 8  ;  rstep 5  ;  gdbstub',
-        output: `[TTD] Rewound 5 instruction frames -> RIP restored to 0x04001148 (GPRs & stack restored)
-[GDB-RSP] Listening on COM2 (0x2F8) -> Host attach: gdb -ex "target remote /tmp/nexus_com2.sock"`,
-        plain: '内核维护 32 帧环形内存与寄存器快照以支持 rstep 逆向单步；执行 gdbstub 后可通过宿主机 GNU GDB 经 COM2 Unix Socket 进行标准 RSP 远程调试。'
+        title: '挂载宿主机 GDB 调试器与导出 Z3 求解脚本',
+        cmd: 'smt2 compute_vault_token 0x1df8cfc551541af9  ;  gdbstub',
+        output: `[SMT-LIB2] Exported standard QF_BV script (compatible with z3 / bitwuzla)
+[GDB-RSP ] Listening on COM2 -> gdb -ex "target remote /tmp/nexus_com2.sock"`,
+        plain: '既可以把算术条件导出给外部专业求解器 Z3，也可以随时用你熟悉的宿主机 GDB 连上来远程单步调试。'
       },
       {
         num: 'ARCH 03',
-        title: '编写 C++20 .rpl 插件并在运行期经 COM2 热加载',
+        title: '不重启系统，直接写 C++ 插件热加载新命令',
         cmd: 'python3 targets/tools/hotload_plugin.py targets/tools/sample_hot_plugin.cpp',
-        output: `[HOST] Compiled sample_hot_plugin.cpp -> sample_hot_plugin.rpl (ELF64 ET_REL, 0 FPU/SSE)
-[COM2] Streaming NEXP frame (4,816 bytes, CRC32=0x94a1c02e) -> In-Kernel Dynamic Linker @ 0x03094000
-[PLUGIN] Applied R_X86_64_PC32 relocations & registered command 'vulnhunt'`,
-        plain: '基于低 320MB 线性地址空间布局，内核内置的 ELF64 重定位器直接完成 R_X86_64_PC32 符号绑定，无需重启虚拟机即可动态挂载新命令。'
+        output: `[HOST  ] Compiled sample_hot_plugin.cpp -> sample_hot_plugin.rpl
+[PLUGIN] Loaded over COM2 & registered new shell command 'vulnhunt'`,
+        plain: '引入单头文件 sdk/nexus_plugin.h 写几十行 C++，一条命令就能推进正在运行的内核里变成新功能。'
       },
       {
         num: 'ARCH 04',
-        title: '导出 14 项 MCP 工具定义与运行 42 项双冷重启回归测试',
-        cmd: 'python3 targets/tools/ai_re_agent.py --dump-tools  &&  make test',
-        output: `[MCP-SCHEMA] Printed 14 Function-Calling JSON Tool Schemas (COM1 + COM2 NXIO + NXFS)
-[REGRESSION] Cold Boot #1 -> Poweroff -> Cold Boot #2 -> ./nxre Host CLI & gcc/dlopen/Z3 (42/42 PASS)`,
-        plain: '提供结构化 JSON 工具定义以便接入外部自动化编排脚本，并通过双次断电冷重启、宿主机 ./nxre CLI 与千组硬件差分对拍测试保障各子系统行为一致。'
+        title: '宿主机 ./nxre 批处理、14 项 MCP 接口与 42 项回归测试',
+        cmd: './nxre inspect samples/wild_simd_tls_cipher.so  &&  make test',
+        output: `[NXRE-CLI  ] Streamed target over COM2 without ISO rebuild -> listed exports & sections
+[REGRESSION] 42 / 42 automated checks passed across dual cold-reboots & host gcc verification`,
+        plain: '支持通过 ./nxre 命令行或 14 个标准 JSON 接口接入自动化流水线，全仓库自带 42 项端到端回归测试。'
       }
     ]
   }
 };
 
 const PLUGINS = [
-  { name: 'func_slicer (Core)', ver: 'Core', cmd: 'slice <fn> <out.c> [N] | ./nxre slice <bin> <fn> --verify 1000', desc: '多基本块 x86_64/Win64 函数切片与千组随机差分验证引擎：支持循环、条件分支、.rodata 查找表、SSE2 128 位向量与 fs:[0x28] 金丝雀提升为可编译 C99。' },
-  { name: 'host_io_stealth (Core)', ver: 'Core', cmd: 'pghook <add|status> | cowsnap <save|restore|diff> | smt2 <fn> <ret> | hostio', desc: 'COM2 NXIO 零重打包二进制总线、64 槽 RO+NX 页保护零字节钩子 (modified_bytes=0)、32-MiB 4-KiB 增量写时复制快照与标准 SMT-LIB2 QF_BV 约束导出。' },
-  { name: 'unidbg_jni.rpl', ver: 'Plugin', cmd: 'jnirun | jnitrace | jnisolve | jnivfs | jnisnap', desc: 'ARM64 Bionic 与 236 槽 JNIEnv 模拟环境：支持内联 SVC #0 分发、三方一致合成 ProcFS (jnivfs)、CNTVCT_EL0 虚拟计时、ARM64 SMC 同步与 jnisolve 伪造分支求逆。' },
-  { name: 'frida_dsl (Kernel)', ver: 'Core', cmd: 'frida load <js> | frida run | nxfrida2rpl.py', desc: '解析 Frida Interceptor.attach({ onEnter, onLeave }) 子集并绑定至 CPU DR0-DR3 硬件执行断点，不修改 .text 段代码字节。' },
-  { name: 'vclock_smc (Kernel)', ver: 'Core', cmd: 'vclock on | vclock step 16 | smc arm | smc waves', desc: '基于 CR4.TSD 的用户态 RDTSC/RDTSCP 虚拟时钟与基于 4-KiB W^X 页表权限切换的多波自修改代码（SMC）捕获模块。' },
-  { name: 'minidump_loader (Core)', ver: 'Core', cmd: 'minidump load <core|nxmd> | minidump capture', desc: '离线进程内存快照加载器：解析标准 Linux ELF64 ET_CORE 与 NXMD v1，将堆、栈与寄存器状态原址映射至沙箱。' },
-  { name: 'artifact_bundler & sofix', ver: 'Core', cmd: 'sofix dump <out.so> | bundle pack <out.tar> [fn]', desc: '无 Hook 执行 DT_INIT_ARRAY 并从 PT_DYNAMIC 重建 Elf64_Shdr 节表；将目标函数导出为标准 C99 源码/头文件、Python3 脚本与微镜像。' },
-  { name: 'enterprise_loader.rpl', ver: 'Plugin', cmd: 'wstrings [min] | exports | modgraph | unwind | scale', desc: '提取 UTF-16LE 宽字符串引用、解析 PE/ELF 导入导出表与模块依赖树，配合 .eh_frame 恢复无符号函数与并发哈希索引。' },
-  { name: 'deflat_mba.rpl', ver: 'Plugin', cmd: 'deflat [func] | mba [func|expr]', desc: '识别 OLLVM switch 控制流平坦化分发器并重建状态转移边，化简混合布尔算术 (MBA) 表达式并进行 256 向量等价校验。' },
-  { name: 'collab_sync.rpl', ver: 'Plugin', cmd: 'sync commit <tag> | sync pull <tag>', desc: '跨会话逆向元数据同步插件，支持增量提交、对比与合并地址书签、注释及内存补丁。' },
-  { name: 'symexec_smt.rpl', ver: 'Plugin', cmd: 'symexec [func] [verify] | angr solve | angr explore', desc: '符号路径收集、SimManager 状态探索与 Claripy 64 位位向量模逆求解模块，求解结果可回灌沙箱核验。' },
-  { name: 'trace_profiler.rpl', ver: 'Plugin', cmd: 'trace func <fn> <arg> | itrace [N] | imix [func]', desc: '跨架构 (x86_64/Win64/ARM64) 函数与单步寄存器增量记录器、内存读写过滤与指令类型统计。' },
-  { name: 'mem_forensics.rpl', ver: 'Plugin', cmd: 'strxref [filter] | memmap | memscan', desc: '四架构字符串到代码交叉引用检索、Ring-3 页表读写执行权限检查与内存字节通配符搜索。' },
-  { name: 'cross_emu.rpl', ver: 'Plugin', cmd: 'xemu <arg> | xtrace [N] [arg]', desc: '附带独立虚拟栈与写时复制数据段的 ARM64 (AArch64) 与 RISC-V 64 (RV64IMAC) 指令解释器。' },
-  { name: 'yara_flirt.rpl', ver: 'Plugin', cmd: 'yara | flirt', desc: '字节序列通配符 YARA 规则扫描与静态库函数序言 FLIRT 特征识别。' },
-  { name: 'dwarf_sym.rpl', ver: 'Plugin', cmd: 'dwarf (auto)', desc: '解析 ELF DWARF v4/v5 .debug_line 行号状态机，在反汇编与伪 C 面板旁标注源文件与行号。' },
-  { name: 'dataflow_trace.rpl', ver: 'Plugin', cmd: 'dflow <candidate_input>', desc: '动态单步污点传播追踪，记录输入各字节在通用寄存器与栈帧中的流向。' },
-  { name: 'deobf_xor.rpl', ver: 'Plugin', cmd: 'deobf (auto)', desc: '扫描数据段中的 XOR / ROL / ADD 编码字节串，还原可读明文并添加内联注释。' },
-  { name: 'crypto_find.rpl', ver: 'Plugin', cmd: 'cryptscan (auto)', desc: '识别二进制中的 AES S-Box、ChaCha20、TEA/XTEA、SHA-256 与 CRC32 常量表地址。' },
-  { name: 'cfg_ascii.rpl', ver: 'Plugin', cmd: 'cfg [func_or_addr] | gadgets | fuzz | audit | sarif', desc: '终端函数基本块 ASCII 控制流图渲染，配合内核快照灰盒 Fuzzer 与 CWE SARIF 2.1.0 静态边界审计。' }
+  { name: 'func_slicer (Core)', ver: 'Core', cmd: 'slice <info|c|verify> <fn> | ./nxre slice <bin> <fn> --verify 1000', desc: '把带循环、S-Box 查表和 SSE2 指令的函数直接提取为可编译的独立 C99 代码，并自动跑 1,000 次随机输入对比原程序验算。' },
+  { name: 'host_io_stealth (Core)', ver: 'Core', cmd: 'pghook <add|status> | cowsnap <save|restore|diff> | smt2 <fn> <ret> | hostio', desc: '提供宿主机免重打镜像传文件通道、最多 64 点零字节修改无痕 Hook、按修改页增量的快速内存快照，以及导出标准 Z3 (SMT-LIB2) 求解脚本。' },
+  { name: 'unidbg_jni.rpl', ver: 'Plugin', cmd: 'jnirun | jnitrace | jnisolve | jnivfs | jnisnap', desc: 'Android ARM64 JNI 免补环境运行沙箱：内置 236 个 JNI 接口、自动补齐系统属性与 /proc 文件，并用 jnisolve 自动识破假签名分支。' },
+  { name: 'frida_dsl (Kernel)', ver: 'Core', cmd: 'frida load <js> | frida run | nxfrida2rpl.py', desc: '直接运行 Frida Interceptor.attach({ onEnter, onLeave }) 脚本，底层用硬件断点实现，不改目标代码一字节。' },
+  { name: 'vclock_smc (Kernel)', ver: 'Core', cmd: 'vclock on | vclock step 16 | smc arm | smc waves', desc: '固定 CPU 计时步长绕过耗时反调试 (vclock)，并自动逐层保存运行期动态自修改的代码 (smc)。' },
+  { name: 'minidump_loader (Core)', ver: 'Core', cmd: 'minidump load <core|nxmd> | minidump capture', desc: '加载离线采集的 Linux core dump 进程内存快照，原样恢复堆、栈与寄存器状态，方便结合动态堆密钥做分析。' },
+  { name: 'artifact_bundler & sofix', ver: 'Core', cmd: 'sofix dump <out.so> | bundle pack <out.tar> [fn]', desc: '自动修复被抹掉节头表的加壳 .so；一键打包修复后的库、C99 源码、头文件与 Python 验证脚本。' },
+  { name: 'enterprise_loader.rpl', ver: 'Plugin', cmd: 'wstrings [min] | exports | modgraph | unwind | scale', desc: '从删光符号表 (stripped) 的大型程序中找回上千个函数边界，扫描宽字符串引用与导入导出表。' },
+  { name: 'deflat_mba.rpl', ver: 'Plugin', cmd: 'deflat [func] | mba [func|expr]', desc: '还原 OLLVM 控制流平坦化状态机跳转关系，并把复杂的算术混淆公式化简成直观表达式。' },
+  { name: 'collab_sync.rpl', ver: 'Plugin', cmd: 'sync commit <tag> | sync pull <tag>', desc: '保存并同步你在分析过程中打上的书签、函数注释和内存补丁记录。' },
+  { name: 'symexec_smt.rpl', ver: 'Plugin', cmd: 'symexec [func] [verify] | angr solve | angr explore', desc: '已知函数返回值反推输入参数，或自动搜索能到达指定目标分支的输入数据。' },
+  { name: 'trace_profiler.rpl', ver: 'Plugin', cmd: 'trace func <fn> <arg> | itrace [N] | imix [func]', desc: '单独调用某个函数并逐条记录指令执行、寄存器变化与内存读写轨迹。' },
+  { name: 'mem_forensics.rpl', ver: 'Plugin', cmd: 'strxref [filter] | memmap | memscan', desc: '查找某个字符串被哪段代码引用、查看沙箱内存读写执行权限、按通配符搜索字节特征。' },
+  { name: 'cross_emu.rpl', ver: 'Plugin', cmd: 'xemu <arg> | xtrace [N] [arg]', desc: '在 x86 虚拟机里直接解释运行 ARM64 与 RISC-V 64 架构的程序并输出追踪日志。' },
+  { name: 'yara_flirt.rpl', ver: 'Plugin', cmd: 'yara | flirt', desc: '用特征规则快速识别二进制里静态链接的常见库函数与特征字节串。' },
+  { name: 'dwarf_sym.rpl', ver: 'Plugin', cmd: 'dwarf (auto)', desc: '若文件带有调试信息，自动在反汇编和伪 C 代码旁边标出对应的源文件名与行号。' },
+  { name: 'dataflow_trace.rpl', ver: 'Plugin', cmd: 'dflow <candidate_input>', desc: '污点追踪：看你输入的每一个字节分别流向了哪些寄存器和栈内存位置。' },
+  { name: 'deobf_xor.rpl', ver: 'Plugin', cmd: 'deobf (auto)', desc: '自动扫描数据段里被异或、移位或加减隐藏起来的加密字符串，直接还原出明文。' },
+  { name: 'crypto_find.rpl', ver: 'Plugin', cmd: 'cryptscan (auto)', desc: '自动识别程序里是否包含 AES、ChaCha20、TEA/XTEA、SHA-256、CRC32 等标准加密算法常量表。' },
+  { name: 'cfg_ascii.rpl', ver: 'Plugin', cmd: 'cfg [func_or_addr] | gadgets | fuzz | audit | sarif', desc: '在终端画出函数流程图，内置一键灰盒 Fuzzer (fuzz) 以及栈溢出/整数溢出风险扫描 (audit)。' }
 ];
 
 document.addEventListener('DOMContentLoaded', () => {

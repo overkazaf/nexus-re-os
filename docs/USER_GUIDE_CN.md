@@ -1,26 +1,24 @@
 # NEXUS-RE OS 用户操作手册
 
-![NEXUS-RE OS 跨架构 JNI 系统调用与门控求逆架构](images/nexus_anti_unidbg_architecture.svg)
+![NEXUS-RE OS 跨架构 JNI 系统调用与假签名反推流程](images/nexus_anti_unidbg_architecture.svg)
 
-本文档说明 `NEXUS-RE OS` 的本地构建、运行方式、外部样本导入导出流程，以及在用户态插桩（Frida）和用户态模拟（Unidbg）受限场景下的具体操作步骤。
+**一句话说明**：`NEXUS-RE OS` 是一个跑在 QEMU 里的轻量级逆向专用系统（镜像 `7.1 MB`，约 1 秒启动），主要用来处理 **Frida 一挂就崩、Unidbg 补环境繁琐、反编译伪代码没法直接编译** 这三类难题。
 
 ## 目录
 
-1. [构建、启动与外部样本导入导出](#第一章构建启动与外部样本导入导出)
-2. [工具选型参考](#第二章工具选型参考)
-3. [反插桩场景操作指南（Frida 受限场景）](#第三章反插桩场景操作指南frida-受限场景)
-4. [跨架构 JNI 与系统调用模拟指南（Unidbg 受限场景）](#第四章跨架构-jni-与系统调用模拟指南unidbg-受限场景)
-5. [C99 代码导出、宿主机编译与微镜像打包](#第五章c99-代码导出宿主机编译与微镜像打包)
-6. [MCP 自动化接口与 C++20 热插件开发](#第六章mcp-自动化接口与-c20-热插件开发)
-7. [命令速查表与常见问题（FAQ）](#第七章命令速查表与常见问题faq)
+1. [安装、启动与本地文件导入导出](#第一章安装启动与本地文件导入导出)
+2. [什么情况该用哪个工具](#第二章什么情况该用哪个工具)
+3. [解决 Frida 一挂就崩与动态自修改代码](#第三章解决-frida-一挂就崩与动态自修改代码)
+4. [解决 Android .so 补环境报错与“假签名”](#第四章解决-android-so-补环境报错与假签名)
+5. [把二进制函数提取成可编译 C 代码并打包](#第五章把二进制函数提取成可编译-c-代码并打包)
+6. [接入自动化脚本（MCP）与编写自定义插件](#第六章接入自动化脚本mcp与编写自定义插件)
+7. [常用命令速查表与常见问题（FAQ）](#第七章常用命令速查表与常见问题faq)
 
 ---
 
-## 第一章：构建、启动与外部样本导入导出
+## 第一章：安装、启动与本地文件导入导出
 
-### 1.1 依赖安装与编译
-
-在 Ubuntu 22.04 / 24.04 或 Debian 环境下安装交叉编译工具链与 QEMU/GRUB 镜像打包工具，随后编译微内核、16 个 `.rpl` 插件与内置测试样本：
+### 1.1 安装依赖并编译（Ubuntu 22.04 / 24.04 或 Debian）
 
 ```bash
 sudo apt-get update && sudo apt-get install -y \
@@ -28,429 +26,283 @@ sudo apt-get update && sudo apt-get install -y \
     mingw-w64 gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
     gcc-riscv64-linux-gnu binutils-riscv64-linux-gnu python3
 
-# 生成 build/nexus-re.iso 与 16 MiB 持久化磁盘镜像 build/persist.img
+# 编译生成系统镜像 build/nexus-re.iso 与 16MB 持久化磁盘 build/persist.img
 make -j$(nproc) all
 ```
 
-### 1.2 运行模式与快捷键
+### 1.2 四种运行方式
 
-| 启动命令 | 适用环境 | 说明 |
+| 命令 | 适用场景 | 一句话说明 |
 | :--- | :--- | :--- |
-| `./nxre <subcmd> <file>` | 宿主机单命令批处理 | 免重打包经 `COM2` `NXIO` 直传本地任意 `.so`/`.dll`/`.elf`，执行 `inspect` / `slice --verify 1000` / `solve` / `hook` / `cmd` |
-| `make run` | 本地图形桌面 | 启动 `1280x800x32bpp` 四分屏图形界面与宿主机终端串口交互，自动挂载 `build/persist.img` 与 `/tmp/nexus_com2.sock` |
-| `make run-headless` | 纯 SSH 服务器 / 容器 | 关闭 VGA 窗口（`-display none`），反汇编、伪 C、追踪日志与求解结果通过当前终端标准输入输出交互 |
-| `make demo` | 自动化功能验证 | 运行 `targets/tools/ai_re_agent.py`，依次执行 6 组内置样本的分析、C99 千组对拍与导出，产物保存在 `build/demo_deliverables/` |
+| `./nxre <子命令> <本地文件>` | **最常用：直接分析本地文件** | 不用进虚拟机、不用重打镜像，一条命令传入本地 `.so` / `.dll` / `.elf` 并拿回结果 |
+| `make run` | 本地桌面交互分析 | 打开 `1280x800` 四分屏图形窗口 + 当前终端串口同步输入输出 |
+| `make run-headless` | 纯 SSH 服务器 / 容器 | 不开图形窗口，所有伪代码、追踪与求解输出直接打在当前终端 |
+| `make demo` | 一键体验全部功能 | 自动跑完 6 个典型案例，并在宿主机用 `gcc` 编译导出的 C 代码做验算 |
 
-图形窗口与串口终端支持以下功能键：
+<details>
+<summary>图形窗口与终端快捷键（F1 - F9）</summary>
 
-| 快捷键 | 等价命令 | 说明 |
+| 快捷键 | 等价命令 | 作用 |
 | :--- | :--- | :--- |
-| `F1` | `help` | 列出内核内置命令与已加载 `.rpl` 插件注册命令 |
-| `F2` | `bp set / del .` | 在当前地址设置或清除软件断点（涉及代码段校验的样本建议改用 `pghook`、`watch` 或 `frida`） |
-| `F3` | `view cov` | 切换代码面板左侧覆盖率标记列 |
-| `F4` | `view toggle` | 切换右中面板：`Telescoping Stack` / `Bookmarks & Coverage` / `Memory & Entropy` |
-| `F5` | `run` / `cont` | 在 Ring-3 (`CPL=3`, `W^X`, `FXSAVE64`, `FS_BASE` TLS) 用户态沙箱中启动或继续目标进程 |
-| `F6` | `view decomp` | 切换左主面板：反汇编 (`Disasm`) / `NXIR SSA` 微码 / 结构化伪 C |
-| `F7` | `step 1` | 基于 `RFLAGS.TF` 单步执行 1 条指令 |
-| `F8` | `trace 10` | 连续单步执行 10 条指令并记录寄存器变化 |
-| `F9` | `rstep 1` | 逆向回退 1 条指令，从环形快照恢复寄存器与内存状态（32 MiB 脏页增量快照可使用 `cowsnap`） |
-| `Tab` | — | 在四个图形子面板之间切换焦点 |
-| `PgUp` / `PgDn` | `seek` | 上下滚动当前焦点面板；`↑` / `↓` 方向键翻阅终端历史命令 |
+| `F1` | `help` | 查看所有可用命令 |
+| `F2` | `bp set / del .` | 下普通断点（若样本有代码自检，请改用 `pghook` 或 `frida`） |
+| `F3` / `F4` | `view cov` / `view toggle` | 显示执行覆盖率 / 切换右侧栈、书签、内存视图 |
+| `F5` | `run` / `cont` | 在隔离沙箱中运行或继续执行目标程序 |
+| `F6` | `view decomp` | 在 **反汇编 / SSA 中间表示 / 伪 C 代码** 之间切换 |
+| `F7` / `F8` | `step 1` / `trace 10` | 单步走 1 条指令 / 连续追踪 10 条指令并打印寄存器变化 |
+| `F9` | `rstep 1` | **时间倒流**：往回退 1 条指令，恢复之前的寄存器和内存 |
+| `Tab` / `PgUp` / `PgDn` | — | 切换面板焦点 / 上下翻页 |
 
-### 1.3 导入外部样本与导出分析结果
+</details>
 
-#### 方式 0（推荐）：使用 `./nxre` 免重打包直传本地文件并拉回结果
+### 1.3 怎么分析你自己电脑上的文件
 
-仓库根目录的 `./nxre`（`targets/tools/nxre.py`）通过 `COM2` `NXIO` 串口分块流协议将宿主机任意路径的文件直接推入内存 `TarFS`（`>256 KiB` 自动存入 `128 MiB` Enterprise Arena），无需重新生成 ISO，也不会污染 `build/persist.img`：
+#### 方式 1（最省事）：宿主机直接用 `./nxre`
+
+无需把文件塞进镜像，直接在仓库根目录运行：
 
 ```bash
-# 1. 查看本地二进制格式、节表、导出符号与函数列表（支持 --json）
+# 1. 看文件架构、节区、导出接口和函数列表（加 --json 可输出结构化数据）
 ./nxre inspect /path/to/libtarget.so
 
-# 2. 提取含循环、.rodata S-Box 与 SSE2 向量运算的函数为独立 C99 源码，
-#    自动使用宿主机 gcc -O2 编译为 lib<func>_sliced.so 并执行 1,000 组随机向量硬件对拍验证
+# 2. 把某个函数提取成可编译的 C99 代码，自动调 gcc 编译成新 .so，并跑 1000 次随机输入对拍
 ./nxre slice /path/to/libtarget.so wild_seal_simd -o build/sliced_out --verify 1000
 
-# 3. 求解逆向参数并导出标准 QF_BV SMT-LIB2 脚本（加壳 .so 自动脱壳；ARM64 JNI 支持 --arg）
+# 3. 已知函数返回值反推输入参数，并导出 Z3 求解脚本（加壳损坏的 .so 会自动先脱壳）
 ./nxre solve /path/to/corrupted.so compute_vault_token --ret 0x1df8cfc551541af9 -o build/smt_out
 ./nxre solve /path/to/libarm64.so signWithGuard --arg "pay=999"
 
-# 4. 同时挂载多个零字节页表钩子（最多 64 个，突破 DR0-DR3 4 槽位限制，验证 .text modified_bytes=0）
-./nxre hook /path/to/libtarget.so fn_a,fn_b,fn_c,fn_d,fn_e,fn_f
+# 4. 同时无痕 Hook 多个函数（不改代码一字节，最多支持 64 个函数）
+./nxre hook /path/to/libtarget.so fn_a,fn_b,fn_c,fn_d,fn_e
 ```
 
-#### 方式 A：生成单样本独立镜像（无需重新编译内核）
+#### 方式 2：交互模式下把结果存回宿主机（`disk/` 目录）
 
-通过 `targets/tools/nxartifact.py mini-iso --target` 可将外部 `.so`、`.dll`、`.elf` 或 `.nx` 批处理脚本写入镜像的 `samples/` 目录，生成约 `6.5 MB` 的可启动 ISO（批量样本也可直接复制至 `build/initrd_root/samples/` 后执行 `make iso`）：
+如果你用 `make run` 进了系统交互终端：
+1. 保存任何文件时加上 **`disk/` 前缀**，就会写入持久化磁盘；
+2. 退出虚拟机后执行 **`make artifacts`**，所有文件就会自动提取并解包到宿主机的 `build/exported_artifacts/` 目录。
+
+```text
+nexus> sofix dump disk/clean_repaired.so
+nexus> bundle pack disk/my_case_bundle.tar
+nexus> poweroff
+```
 
 ```bash
+make artifacts
+```
+
+#### 方式 3：打包单样本微镜像或导入进程内存快照
+
+```bash
+# 把某个外部文件直接打成一张 6.4MB 的独立可启动 ISO（无需重编内核）
 python3 targets/tools/nxartifact.py mini-iso --target /path/to/libtarget.so -o build/my-case.iso
 
-qemu-system-x86_64 -smp 4 -m 512M -cdrom build/my-case.iso \
-    -drive file=build/persist.img,format=raw,if=ide,index=0 \
-    -display none -serial stdio -serial unix:/tmp/nexus_com2.sock,server,nowait -no-reboot
-```
-
-#### 方式 B：导入进程内存快照（`ELF64 ET_CORE` / `.nxmd`）
-
-若目标函数依赖运行期初始化的堆内存数据，可将离线采集的进程内存段或 Linux core dump 通过 `nxminidump.py` 打包校验后载入：
-
-```bash
+# 把离线采集的堆内存数据打包成 core dump 快照，供系统内 minidump load 加载
 python3 targets/tools/nxminidump.py pack-elf --elf /path/to/target_binary \
     --out build/initrd_root/samples/my_live.nxmd --core-out build/initrd_root/samples/my_live.core \
     --entry-sym verify_session_mac --rdi 0x5150cafe --heap-va 0x04802000 --heap-hex @/path/to/dumped_heap.bin
-python3 targets/tools/nxminidump.py inspect build/initrd_root/samples/my_live.core
-```
-
-#### 方式 C：运行期通过 `COM2` 动态加载插件或钩子模块
-
-在系统运行过程中，先于 OS 终端执行 `plug hotload`，随后可在宿主机将 `.rpl` 模块直接推入内核内存并立即注册新命令：
-
-```bash
-python3 targets/tools/nxfrida2rpl.py my_hook.js -o build/my_hook.rpl
-python3 targets/tools/hotload_plugin.py build/my_hook.rpl --sock /tmp/nexus_com2.sock
-```
-
-#### 导出文件回宿主机：`disk/` 前缀 + `make artifacts`
-
-在 `NEXUS-RE OS` 内，带 `disk/` 前缀的路径会直接写入 `16 MiB` `ATA NXFS` 持久化分区（附带 IEEE CRC32 校验）。关机后在宿主机执行 `make artifacts` 即可提取文件并自动解包 `.tar` 归档：
-
-```text
-nexus:0x04001000> sofix dump disk/clean_repaired.so
-nexus:0x04001000> bundle pack disk/my_case_bundle.tar
-nexus:0x04001000> poweroff
-```
-
-```bash
-python3 targets/tools/nxartifact.py list build/persist.img
-make artifacts  # 等价于: python3 targets/tools/nxartifact.py pull build/persist.img -o build/exported_artifacts
 ```
 
 ---
 
-## 第二章：工具选型参考
+## 第二章：什么情况该用哪个工具
 
-下表按常见样本特征列出 Frida、Unidbg 与 `NEXUS-RE OS` 的适用边界：
+不是所有场景都需要上本系统——普通样本用 Frida / Unidbg 更快，碰到下面第 3–10 类卡点时再用对应命令：
 
-| 编号 | 分析现象 | 原因分析 | 建议方案 |
+| 序号 | 你遇到的现象 | 为什么会卡住 | 推荐做法 |
 | :-: | :--- | :--- | :--- |
-| 1 | 常规可调试应用，需配合界面交互观察 Java 层入参 | 无代码段自检与 `ptrace` 限制 | 使用 Frida：`frida -U -f pkg -l hook.js` |
-| 2 | 独立 Android `.so`，仅依赖标准 `libc` 与常规 `JNIEnv` | 无内联 `SVC`、硬件计数器测时或伪造分支 | 使用 Unidbg，或使用本系统 `jnirun` 免去编写 Java 桩代码 |
-| 3 | 挂载 `Interceptor.attach` 后崩溃，或需同时追踪 >4 个函数且保持代码零修改 | Inline Hook 触发 `.text` CRC32 自校验；`DR0-DR3` 仅有 4 槽位 | `NEXUS-RE OS`：`frida run`（<=4 点）或 `pghook add`（最多 64 点零字节页表陷阱） |
-| 4 | 开启 Stalker 或单步调试后超时阻塞、转向错误分支 | 双 `RDTSC`（x86）或 `MRS CNTVCT_EL0`（ARM64）检测执行耗时差 | `NEXUS-RE OS`：x86 开启 `vclock on; vclock step 16`；ARM64 由 `jnitrace` 固定步长 |
-| 5 | 运行时在原地址多次异或覆写指令（多波 SMC） | 二次覆写会覆盖前一波明文代码层，静态反汇编与事后转储均不完整 | `NEXUS-RE OS`：`smc arm; smc run; smc waves; pdc smc_wave_2` |
-| 6 | 目标进程禁止 `ptrace`，但算法依赖运行期堆上密钥结构体 | 无法在线挂钩，而纯静态分析缺少动态堆上下文 | `NEXUS-RE OS`：加载离线 `ET_CORE`/`.nxmd` -> `minidump load` + `angr solve` |
-| 7 | Unidbg 报 `Unhandled syscall` 或 `/proc/self/maps` 校验失败 | 样本绕过 `libc` 直接内联 `SVC #0` 比对包名、`cmdline` 与加载基址 | `NEXUS-RE OS`：`jnivfs status` + `jnitrace`（动态合成三方一致虚拟 `ProcFS`） |
-| 8 | 模拟执行无报错且返回签名字符串，但服务端校验始终失败 | 未传入隐藏校验因子时，样本静默进入伪造签名分支（Decoy Branch） | `NEXUS-RE OS`：`jnisolve <method> "<arg>"` 检测伪造分支并求逆门控参数 |
-| 9 | IDA / Ghidra 打开 `.so` 报节头表损坏，`.text` 为密文 | `Elf64_Shdr` 被抹除（如 `e_shoff=0xDEAD...`），由 `DT_INIT_ARRAY` 自解密 | `NEXUS-RE OS`：`sofix status` -> `sofix dump disk/clean.so` 脱壳并重建节表 |
-| 10 | 需将含循环、S-Box 查表与 SSE2 指令的 `-O2` 函数编译为独立原生 C 库 | 反编译器伪 C 无法直接通过编译，手工改写易产生标志位或位宽偏差 | `NEXUS-RE OS`：`./nxre slice <bin> <fn> --verify 1000` 提取 C99 并完成千组硬件对拍 |
+| 1 | 普通 App，想边点界面边看高层接口参数 | 没有底层反调试自检 | 直接用 Frida (`frida -U -f pkg -l hook.js`) |
+| 2 | 普通 Android `.so`，只调常规系统库 | 没有底层内联系统调用或假分支 | 用 Unidbg，或用本系统 `jnirun` 省去写 Java 桩代码 |
+| 3 | **Frida 一挂钩就闪退**，或要同时无痕监控 >4 个函数 | 改代码挂钩触发了代码段 CRC 自检 | 4 个以内用 `frida run`；超过 4 个用 `./nxre hook`（最多 64 点零修改） |
+| 4 | **一开指令追踪就卡死超时**、跳进错误分支 | 程序读取两次 CPU 计时器发现变慢了 | x86 开启 `vclock on; vclock step 16`；ARM64 用 `jnitrace` |
+| 5 | **代码边跑边在原地址反复解密覆盖**（SMC） | 跑完再 Dump 只能拿到最后一层，前面全丢了 | `smc arm; smc run; smc waves` 自动保存每一层代码 |
+| 6 | **进程禁止 ptrace 附加**，但密钥在运行期堆内存里 | 挂不上调试器，纯静态看又缺动态堆数据 | 离线转储 core dump 后执行 `minidump load` + `angr solve` |
+| 7 | **Unidbg 报未处理系统调用**，或 `/proc/self/maps` 校验失败 | 样本绕过 `libc` 直接发 `SVC #0` 核对包名和基址 | 用 `jnivfs` + `jnitrace`，自动生成包名与基址一致的虚拟 `/proc` |
+| 8 | **模拟没报错、也拿到了签名，但发给服务器总被拒** | 缺少隐藏参数时样本偷偷走了“假签名”分支 | 用 `jnisolve <方法> "<入参>"` 自动反推隐藏参数拿到真签名 |
+| 9 | **IDA 打不开 `.so` 报节表损坏**，代码段全是乱码 | 壳删掉了节头表，靠加载期初始化函数自解密 | 用 `sofix dump disk/clean.so` 自动跑完解密并补齐标准节表 |
+| 10 | **想把二进制里的算法直接转成 C 代码编译上线** | 反编译伪代码编不过，手写改写容易算错位宽 | 用 `./nxre slice <文件> <函数> --verify 1000` 导出 C99 并做千次对拍 |
 
 ---
 
-## 第三章：反插桩场景操作指南（Frida 受限场景）
+## 第三章：解决 Frida 一挂就崩与动态自修改代码
 
-![Ring-0 硬件断点、虚拟时钟与离线快照架构](images/nexus_hyperion_antifrida.svg)
+![无痕 Hook、虚拟时钟与离线内存快照流程](images/nexus_hyperion_antifrida.svg)
 
-### 场景 F1：函数入口存在 `.text` CRC32 自校验
+### 3.1 代码段有 CRC 自检：零字节修改跑 Frida 脚本 / 64 点无痕 Hook
 
-- **技术背景**：用户态 `Interceptor` 需要在目标函数头部写入跳板指令（`0xE9` 或 `0xCC`）。若样本在运行过程中计算 `.text` 段的 IEEE CRC32，内存修改会被检出。
-- **处理方式**：`frida` 命令解析 `Interceptor.attach` 脚本，将钩子绑定到 CPU `DR0-DR3` 硬件调试寄存器与栈返回地址断点，不修改 `.text` 段字节。
-
-内置示例脚本 `docs/demo_frida_zero_hook.js`：
+- **问题**：传统 Hook 会改写目标函数开头的机器码，程序一算代码段校验和就崩。
+- **解法 A（4 个以内函数，复用 Frida JS 语法）**：用 CPU 硬件断点触发，代码段 0 字节改动。
 
 ```javascript
+// docs/demo_frida_zero_hook.js
 Interceptor.attach(Module.findExportByName(null, "check_auth_pin"), {
-  onEnter(args) {
-    console.log("[Frida-R0] enter check_auth_pin pin=" + args[0]);
-  },
-  onLeave(retval) {
-    console.log("[Frida-R0] leave check_auth_pin orig=" + retval);
-    retval.replace(1);
-  }
+  onEnter(args)  { console.log("pin=" + args[0]); },
+  onLeave(retval){ retval.replace(1); }   // 直接把返回值改成 1
 });
 ```
 
-在终端中加载并执行：
-
 ```text
-nexus:0x00000000> open samples/anti_frida_smc_lab
-nexus:0x04001000> vclock on
-nexus:0x04001000> vclock step 16
-nexus:0x04001000> frida load docs/demo_frida_zero_hook.js
-nexus:0x04001000> frida run
+nexus> open samples/anti_frida_smc_lab
+nexus> vclock on ; vclock step 16
+nexus> frida load docs/demo_frida_zero_hook.js ; frida run
+# 输出: [GUARD-1] TEXT_CRC_OK (代码段 0 字节修改，校验通过，返回值成功改为 1)
 ```
 
-输出摘要：
-
-```text
-  [Frida-R0] Armed DR0 HW_BP_EXEC @ check_auth_pin (0 bytes modified in .text)
-  [GUARD-1] TEXT_CRC_OK crc=0x52748084
-  [Frida-R0] enter check_auth_pin pin=0x0
-  [Frida-R0] leave check_auth_pin orig=0x0 -> replaced retval=0x1
-```
-
-宿主机也可使用 `nxfrida2rpl.py` 将 `.js` 脚本预编译为独立 `.rpl` 插件（支持 `--win64` 参数切换微软 `RCX/RDX/R8/R9` 调用约定）：
+- **解法 B（需要同时监控 5 到 64 个函数）**：使用内核页表拦截 `pghook`（同样 0 字节修改代码）。
 
 ```bash
-python3 targets/tools/nxfrida2rpl.py build/initrd_root/docs/demo_frida_zero_hook.js \
-    --emit-cpp build/frida_zero.cpp -o build/frida_zero.rpl
+# 宿主机一条命令同时无痕监控多个函数：
+./nxre hook build/initrd_root/samples/wild_simd_tls_cipher.so wild_sbox_stream,wild_seal_simd,wild_stage_0,wild_stage_1,wild_stage_2
 ```
 
-### 场景 F2：`RDTSC` / `RDTSCP` 指令级时间差检测
+### 3.2 绕过 CPU 计时反调试（`vclock`）
 
-- **技术背景**：样本在关键逻辑前后执行两次 `RDTSC` 并检查差值（例如要求 `t2 - t1 <= 128 cycles`）。用户态动态插桩无法拦截非特权 `RDTSC`。
-- **处理方式**：执行 `vclock on` 设置控制寄存器 `CR4.TSD=1`，使 Ring-3 的 `RDTSC`/`RDTSCP` 陷入 Ring-0 `#GP` 异常处理程序，按指定步长（如每次递增 `16 cycles`）返回确定性计数值：
+- **问题**：程序在关键代码前后读两次 `RDTSC` 计时，发现单步调试耗时过长就退出。
+- **解法**：开启 `vclock on`，不管你单步停了多久，程序每次读时钟只固定增加 16 个周期。
 
 ```text
-nexus:0x04001000> vclock on
-nexus:0x04001000> vclock step 16
-nexus:0x04001000> vclock status
-nexus:0x04001000> run
-# 输出: [GUARD-2] VCLOCK_STEALTH_OK delta=16 (threshold <= 128 cycles)
+nexus> vclock on ; vclock step 16 ; run
+# 输出: [GUARD-2] VCLOCK_STEALTH_OK delta=16 (<= 128 阈值通过)
 ```
 
-### 场景 F3：多层原地覆写自修改代码（SMC）
+### 3.3 逐层抓出“边跑边改写”的自修改代码（`smc`）
 
-- **技术背景**：多波自修改代码先在缓冲区解密执行第 1 波指令（`Wave #1`），随后在同一虚拟地址二次覆写出第 2 波指令（`Wave #2`），导致事后内存转储丢失前序代码层。
-- **处理方式**：`smc arm` 将目标可写页设为 `RW+NX`，当写入完成并首次跳转执行触发缺页异常（`#PF`）时，内核自动保存当前波次快照并切换为 `RO+EXEC`，当下一轮写入发生时再次捕获切换：
+- **问题**：程序在同一块内存先解密跑第 1 层代码，跑完又原地覆盖成第 2 层代码。
+- **解法**：`smc arm` 会在每一层代码刚写完、准备执行的一瞬间自动拍照存档。
 
 ```text
-nexus:0x04001000> open samples/anti_frida_smc_lab
-nexus:0x04001000> vclock on; vclock step 16; smc arm
-nexus:0x04001000> frida load docs/demo_frida_zero_hook.js
-nexus:0x04001000> frida run
-nexus:0x04001000> smc waves
-nexus:0x04001000> pdc smc_wave_2
-nexus:0x04001000> smc dump 2 disk/smc_wave2.bin
-nexus:0x04001000> frida clear; vclock off; smc off
+nexus> open samples/anti_frida_smc_lab
+nexus> vclock on ; smc arm ; frida load docs/demo_frida_zero_hook.js ; frida run
+nexus> smc waves                         # 列出抓到的 smc_wave_1、smc_wave_2
+nexus> pdc smc_wave_2                    # 直接把第 2 层动态代码反编译成伪 C
+nexus> smc dump 2 disk/smc_wave2.bin     # 导出二进制落地保存
 ```
 
-`smc waves` 会列出归档的 `smc_wave_1` 与 `smc_wave_2` 符号，`pdc smc_wave_2` 可直接输出反编译后的 C 伪代码。
+### 3.4 加载离线进程快照反推堆密钥（`minidump`）
 
-### 场景 F4：离线进程转储水合与堆密钥求逆
-
-- **技术背景**：校验函数（如 `verify_session_mac(nonce)`）需读取运行期分配在堆地址 `0x04802000` 上的会话结构体 `SessionVaultCtx`。
-- **处理方式**：使用 `minidump load` 加载 `ELF64 ET_CORE` 或 `.nxmd` 快照，将堆、栈与寄存器原址映射至沙箱，随后结合 `rstep` 或 `angr solve` 进行离线分析：
+- **问题**：程序不让挂调试器，但校验函数依赖运行后放在堆内存（如 `0x04802000`）里的动态密钥。
+- **解法**：加载离线转储的 Linux `ET_CORE` 快照，直接利用堆里的现成密钥反推输入参数。
 
 ```text
-nexus:0x00000000> minidump load samples/live_heap_session.core
-nexus:0x04001051> minidump status
-nexus:0x04001051> minidump regions
-nexus:0x04001051> cont
-# 输出: LIVE_DUMP_SESSION_OK (exit_code=1)
-
-# 结合 0x04802000 堆内存中的 session_key 反解目标输入参数:
-nexus:0x04001051> angr solve 0x04001051 --ret 0x054ebb8ea8102d1c
-# 输出: [SAT VERIFIED] Solved RDI (nonce) = 0x000000005150cafe
+nexus> minidump load samples/live_heap_session.core
+nexus> cont                                              # 继续运行快照 -> 校验通过
+nexus> angr solve 0x04001051 --ret 0x054ebb8ea8102d1c    # 结合堆密钥反推出输入参数 0x5150cafe
 ```
-
-### 附：Frida GumJS 操作对照表
-
-| Frida GumJS 操作 | `NEXUS-RE OS` 命令或写法 | 说明 |
-| :--- | :--- | :--- |
-| `frida -U -f app -l hook.js` | `frida load hook.js; frida run` | 基于 `DR0-DR3` 硬件断点，不修改 `.text` |
-| `onEnter(args) { args[0] = ptr(1); }` | 支持 `args[0] = 0x1` 或 `context.rdi = 0x1` | 自动区分 SysV (`RDI..R9`) 与 Win64 (`RCX..R9`) |
-| `onLeave(retval) { retval.replace(1); }` | 支持 `retval.replace(1)` | 在函数返回断点处替换返回值寄存器 |
-| `console.log(hexdump(args[0], {length:32}))` | 支持 `hexdump(args[0], {length: 32})` 或 `px 32 $rdi` | 通过内核页表检查安全读取目标内存 |
-| `Stalker.follow()` | `vclock on; trace func <fn> <arg>` | 结合虚拟时钟记录指令与内存读写轨迹 |
-| `Memory.scanSync(range, pattern)` | `find 48 89 ?? E8 ??` | 支持字节通配符搜索 |
-| 读取运行期堆上全局数据 | `minidump load xxx.core` + `struct show` + `angr solve` | 离线复现快照状态，支持 `rstep` 逆向单步 |
 
 ---
 
-## 第四章：跨架构 JNI 与系统调用模拟指南（Unidbg 受限场景）
+## 第四章：解决 Android `.so` 补环境报错与“假签名”
 
-### 场景 U1：内联 `SVC #0` 读取 `/proc/self/{maps,status,cmdline}` 交叉比对
+### 4.1 自动对齐 `/proc/self/maps` 与处理底层 `SVC #0`
 
-- **技术背景**：
-  1. 样本不调用 `libc.so` 的 `open`/`read` 导出符号，而是直接使用 ARM64 `SVC #0` 指令（`X8=56 openat`、`X8=63 read`、`X8=57 close`），基于 PLT/GOT 的挂钩不会触发；
-  2. 样本会交叉比对 `JNI ActivityThread.currentPackageName()`、`/proc/self/cmdline`、`/proc/self/maps` 中当前 `.so` 的实际加载基址以及 `/proc/self/status` 中的 `TracerPid: 0`。手工挂载静态伪造文件时，若基址或包名不一致即会校验失败。
-- **处理方式**：`unidbg_jni.rpl` 内置虚拟文件系统（`jnivfs`），在映射 `.so` 并由 `UC-SMT` 推导出包名时，同步生成基址、包名、`PID` 与 `TracerPid: 0` 一致的虚拟 `ProcFS` 内容：
+- **问题**：加固 `.so` 绕过 `libc` 直接发 `SVC #0` 汇编系统调用读 `/proc/self/maps` 和 `cmdline`，比对包名和加载基址。手动挂静态假文件很容易因为地址对不上而失败。
+- **解法**：系统内置虚拟 `/proc`（`jnivfs`），自动生成与当前包名、加载基址（`04000000-`）完全一致的文件内容，无需手写任何 Java 补环境代码。
 
 ```text
-nexus:0x00000000> open samples/arm64_anti_unidbg_demo.so
-nexus:0x04000000> jnivfs status
-nexus:0x04000000> jnivfs cat /proc/self/maps
-nexus:0x04000000> jnivfs cat /proc/self/status
-nexus:0x04000000> jnivfs cat /proc/self/cmdline
+nexus> open samples/arm64_anti_unidbg_demo.so
+nexus> jnivfs status
+nexus> jnivfs cat /proc/self/maps
+nexus> jnitrace signWithGuard "pay=999"
 ```
 
-### 场景 U2：`MRS CNTVCT_EL0` 计时检测、`TPIDR_EL0` 栈保护与 ARM64 自修改代码
+### 4.2 自动识破“假签名”分支并反推隐藏参数（`jnisolve`）
 
-- **技术背景**：样本通过 `MRS Xn, CNTVCT_EL0` 读取 ARMv8 虚拟计数器检查指令耗时；通过 `MRS Xn, TPIDR_EL0` 读取 `+0x28` 偏移处的 Bionic 栈保护金丝雀；并通过 `SVC #226 (mprotect)` 解密指令块后执行 `IC IVAU` / `DC CVAU` 刷新缓存。
-- **处理方式**：`jnitrace` 原生处理上述系统寄存器与指令缓存维护指令，并在日志中输出审计记录：
-
-```text
-nexus:0x04000000> open samples/arm64_anti_unidbg_demo.so
-nexus:0x04000000> jnitrace signWithGuard "pay=999"
-```
-
-输出事件示例：
+- **问题**：很多加固 `.so` 发现辅助校验参数不对时**不会报错**，而是悄悄走入假分支，返回一段格式很逼真的假签名（如 `HONEYPOT-FAKE-0000DEAD`），让人误以为跑通了。
+- **解法**：用 `jnisolve` 自动收集参数上的算术条件并求逆，找出真正的隐藏参数。
 
 ```text
-  [BIONIC-TLS]   MRS TPIDR_EL0 (+0x28) -> stack canary verified
-  [RAW-SVC]      SVC #0 NR=56 (openat) "/proc/self/maps" -> vfd=101
-  [RAW-SVC]      SVC #0 NR=63 (read)   vfd=101 -> matched load base & package identity
-  [ARM64-VTIMER] MRS CNTVCT_EL0 spoofed (+16 ticks/read)
-  [ARM64-SMC]    SVC #0 NR=226 (mprotect) + IC IVAU / DC CVAU cache sync
-```
+nexus> open samples/arm64_anti_unidbg_demo.so
 
-### 场景 U3：检测伪造签名分支并求逆门控参数（`jnisolve`）
+# 1. 普通模拟运行（未传隐藏参数，默认填 0）-> 掉进假分支：
+nexus> jnirun signWithGuard "pay=999"
+# 输出: "HONEYPOT-FAKE-0000DEAD"
 
-- **技术背景**：部分加固 `.so` 在辅助校验参数不匹配时不会抛异常或崩溃，而是进入伪造分支（Decoy Branch）返回格式相似但无效的签名（如示例中的 `HONEYPOT-FAKE-0000DEAD`）。仅使用默认参数（如 `0`）做具体值模拟容易误将伪造输出当作有效结果。
-- **对比操作**：
-
-```text
-# 1. 默认具体值模拟（未传入隐藏整数校验因子，默认 arg=0）：
-nexus:0x04000000> open samples/arm64_anti_unidbg_demo.so
-nexus:0x04000000> jnirun signWithGuard "pay=999"
+# 2. 用 jnisolve 自动反推隐藏校验参数：
+nexus> jnisolve signWithGuard "pay=999"
 # 输出:
-#   Decoded String : "HONEYPOT-FAKE-0000DEAD"
-
-# 2. 使用 jnisolve 捕获参数上的 32 位算术约束并求模逆：
-nexus:0x04000000> jnisolve signWithGuard "pay=999"
+#   反推出隐藏参数 auth_factor = 0x41504558 ("APEX")
+#   重跑真分支拿到真实签名 -> "NXAPEX-REAL-9C576F0BFE295662"
 ```
 
-`jnisolve` 输出摘要：
+### 4.3 修复 IDA 打不开的损坏 `.so` 与分析 Windows `.dll`
 
 ```text
-=== [JNISOLVE // ANTI-UNIDBG CONCOLIC HONEYPOT & GUARD REPORT] ===
-  [1] Baseline Default Run (guard=0x00000000) -> "HONEYPOT-FAKE-0000DEAD"
-  [!] Decoy branch detected on default execution
-  [2] Captured 32-bit Coupled Mul/XOR Gate: ((guard ^ 0x13572468) * 0x045d9f3b) == 0x8b803610 (mod 2^32)
-  [3] Modular Multiplicative Inverse (mod 2^32) Solved Guard = 0x41504558 ("APEX")
-  [4] Re-executing Unlocked Branch with guard=0x41504558 ("APEX"):
-  Decoded String : "NXAPEX-REAL-9C576F0BFE295662"
+# 1. 自动跑完壳的初始化解密函数，并补齐 13 项标准 ELF 节头表：
+nexus> open samples/corrupted_packed_demo.so
+nexus> sofix dump disk/repaired_vault.so
+nexus> angr solve compute_vault_token --ret 0x1df8cfc551541af9   # 反推出输入 0x1337c0de
+
+# 2. 直接加载 Windows x64 .dll，查看导出接口、宽字符串并反推参数：
+nexus> open samples/win64_crypto_sdk.dll
+nexus> exports ; wstrings
+nexus> angr solve ComputeLicenseMac --ret 0xaabe4d5519f72229     # 反推出输入 0xcafebabe
 ```
-
-### 场景 U4：无节表 `.so` 修复与跨平台 Win64 `.dll` 分析导出
-
-对于节头表被抹除（`e_shoff=0xDEAD...`）的 `.so` 或桌面端 Windows `PE32+` `.dll`，可组合使用 `sofix`、`trace`、`angr` 与 `bundle`：
-
-```text
-# 修复无节表且含 DT_INIT_ARRAY 自解密构造函数的 .so 并打包 C99 工程
-nexus:0x00000000> open samples/corrupted_packed_demo.so
-nexus:0x04000000> sofix status
-nexus:0x04000000> sofix dump disk/repaired_vault.so
-nexus:0x04000000> trace func compute_vault_token 0x1337c0de
-nexus:0x04000000> angr solve compute_vault_token --ret 0x1df8cfc551541af9
-nexus:0x04000000> bundle pack disk/vault_bundle.tar compute_vault_token
-
-# 分析 Windows x64 .dll 并导出可在 Linux 下编译的 C99 工程包
-nexus:0x04000000> open samples/win64_crypto_sdk.dll
-nexus:0x04001000> exports; wstrings; deobf
-nexus:0x04001000> trace func ComputeLicenseMac 0xcafebabe
-nexus:0x04001000> angr solve ComputeLicenseMac --ret 0xaabe4d5519f72229
-nexus:0x04001000> bundle pack disk/win64_dll_bundle.tar ComputeLicenseMac
-```
-
-### 附：Unidbg 工作流对照表
-
-| Unidbg Java 工作流 | `NEXUS-RE OS` 命令 | 说明 |
-| :--- | :--- | :--- |
-| `AndroidEmulatorBuilder.for64Bit()` + `vm.loadLibrary()` | `open samples/xxx.so` + `jnirun [method] "[arg]"` | 自动执行 `DT_INIT_ARRAY` 与 `JNI_OnLoad` |
-| 继承 `AbstractJni` 编写环境属性与方法桩 | 236 槽 `JNIEnv*` 惰性句柄 + `UC-SMT` 约束回填 | 自动推导并回填 `release-keys`、包名、`SDK_INT` 等比较分支 |
-| 实现 `IOResolver` 伪造 `/proc/self/maps` 与 `status` | `jnivfs status` / `jnivfs cat /proc/self/maps` | 拦截内联 `SVC #0`，保持 JNI 包名、`cmdline` 与 `maps` 基址一致 |
-| `emulator.traceCode()` + `emulator.traceRead/Write()` | `jnitrace <method> "<payload>"` | 输出指令流、内存读写、`[RAW-SVC]`、`[ARM64-VTIMER]` 与 `[ARM64-SMC]` |
-| 人工核对汇编排查是否落入伪造签名分支 | `jnisolve <method> "<payload>"` | 提取 32/64 位算术门控并求模逆，比对默认路径与解锁路径输出 |
-| 封装 JVM 进程对外提供接口 | `bundle pack disk/jni_bundle.tar` -> `gcc -O2 -shared` | 导出独立 C99 `.c`/`.h` 与 Python3 验证脚本 |
 
 ---
 
-## 第五章：多块函数 C99 切片对拍、工程打包与微镜像生成
+## 第五章：把二进制函数提取成可编译 C 代码并打包
 
-### 5.1 多基本块循环 / S-Box / SSE2 函数 C99 切片与千组向量对拍（`slice`）
+### 5.1 提取复杂函数为独立 C99 + 1,000 次随机输入验算（`slice`）
 
-当目标函数包含多轮循环、`.rodata` 常量表（如 256 字节 S-Box）、栈局部数组、`fs:[0x28]` 栈金丝雀以及 SSE2 128 位向量指令时，结构化伪 C 通常无法直接交给 `gcc` 编译。`slice` 模块可将目标函数的多块控制流闭包、所引用的 `.rodata` 数据段以及 SSE2 向量运算一并提升为无外部依赖的可移植 C99 代码，并在内核内使用 SplitMix64 随机向量将切片语义与 Ring-3 硬件真实执行结果逐一对拍：
+常规 `-O2` 编译出来的函数常带有多层循环、只读查表（如 256 字节 S-Box）、栈保护（`fs:[0x28]`）和 SSE2 向量指令（`xmm0..xmm15`），反编译器的伪代码没法直接拿去编译。
+
+用 `./nxre slice` 可以把目标函数连同它用到的只读常量表一起提取成**无外部依赖的标准 C99 文件**，自动用宿主机 `gcc` 编译成新 `.so`，并用 **1,000 组随机输入**对比原二进制运行结果：
 
 ```bash
-# 方式 1：在宿主机通过 ./nxre 一键推送本地 .so、提取 C99、调用宿主机 gcc -O2 编译共享库并做 1,000 组随机输入对拍
+# 宿主机一条命令完成：提取 C99 + gcc 编译新 .so + 1000 组随机输入对拍验算
 ./nxre slice build/initrd_root/samples/wild_simd_tls_cipher.so wild_seal_simd -o build/sliced_out --verify 1000
-# 输出文件：
-#   build/sliced_out/wild_seal_simd_sliced.c       (独立可编译 C99 源码，内联 256B S-Box 与 SSE2 向量逻辑)
-#   build/sliced_out/libwild_seal_simd_sliced.so   (gcc -O2 -shared -fPIC 编译产物)
-#   build/sliced_out/wild_seal_simd_harness        (1000/1000 硬件黄金向量差分验证程序)
 ```
 
-```text
-# 方式 2：在 NEXUS-RE OS 交互终端内查看闭包结构、生成 C99 源码并执行硬件对拍
-nexus:0x04001000> open samples/wild_simd_tls_cipher.so
-nexus:0x040018b0> slice info wild_seal_simd
-nexus:0x040018b0> slice c wild_seal_simd disk/wild_seal_simd_sliced.c
-nexus:0x040018b0> slice verify wild_seal_simd 1000 disk/wild_seal_simd_harness.c
-```
+生成在 `build/sliced_out/` 下的 3 个文件：
+- `wild_seal_simd_sliced.c`：独立可编译的纯 C99 源码（已自动内联 256 字节 S-Box 与向量运算）；
+- `libwild_seal_simd_sliced.so`：可直接被 C / Python `ctypes` 调用的原生动态库；
+- `wild_seal_simd_harness`：包含 1,000 组硬件实测输入输出的独立验算程序。
 
-### 5.2 完整工程归档导出（`bundle pack`）与宿主机调用
+（在 OS 交互终端内也可分步执行：`slice info <函数>`、`slice c <函数> disk/out.c`、`slice verify <函数> 1000`。）
 
-执行 `bundle pack disk/vault_bundle.tar compute_vault_token` 并在宿主机运行 `make artifacts` 后，`build/exported_artifacts/bundles/vault_bundle/` 目录结构如下：
+### 5.2 打包完整工程（`bundle pack`）并在宿主机调用
 
-```text
-build/exported_artifacts/bundles/vault_bundle/
-├── manifest.json                 # 架构、基址、导出符号、CRC32 与验证记录清单
-├── Makefile                      # 宿主机编译 C99 共享库与回归对拍 Makefile
-├── lib/
-│   └── repaired_vault.so         # 经 SoFixer 重建 13 项 Elf64_Shdr、可直接 dlopen() 的共享库
-├── include/
-│   └── vault_sdk.h               # 恢复函数原型与调用约定的 C/JNI 头文件
-├── src/
-│   └── vault_reconstructed.c     # 标准 C99 算法实现源码
-└── scripts/
-    ├── vault_repro.py            # 无第三方依赖的 Python 3 还原与输入输出对拍脚本
-    └── vault_replay.nx           # NEXUS-RE OS 内置 `script` 命令复现脚本
-```
+在系统内执行 `bundle pack disk/vault_bundle.tar compute_vault_token`，关机运行 `make artifacts` 后，宿主机 `build/exported_artifacts/bundles/vault_bundle/` 会生成完整工程目录：
 
-导出的标准 C99 源码（包括从 Linux/Android `.so` 或 Windows x64 `.dll` 提升出的函数）可直接在宿主机编译为原生 `.so`：
+- `lib/repaired_vault.so`：修复好的干净 `.so`
+- `include/vault_sdk.h` + `src/vault_reconstructed.c`：标准 C99 头文件与源码
+- `scripts/vault_repro.py`：零依赖 Python 3 验算脚本
+
+在宿主机直接编译并用 Python 调用：
 
 ```bash
-# 1. 运行 Python 3 对拍验证脚本
-python3 build/exported_artifacts/bundles/vault_bundle/scripts/vault_repro.py
-
-# 2. 编译标准 C99 源码为原生 Linux 共享库
-gcc -O2 -shared -fPIC -Wall \
+gcc -O2 -shared -fPIC \
     -Ibuild/exported_artifacts/bundles/vault_bundle/include \
     build/exported_artifacts/bundles/vault_bundle/src/vault_reconstructed.c \
     -o build/libvault_rebuilt.so
 
-# 3. 通过 Python ctypes 调用编译后的共享库
 python3 -c '
 import ctypes
 lib = ctypes.CDLL("./build/libvault_rebuilt.so")
 lib.compute_vault_token.argtypes = [ctypes.c_uint64]
 lib.compute_vault_token.restype  = ctypes.c_uint64
-print("Native C99 output:", hex(lib.compute_vault_token(0x1337C0DE)))
+print(hex(lib.compute_vault_token(0x1337C0DE)))
 '
-```
-
-### 5.3 打包单样本微镜像（`nexus-mini.iso`）
-
-需要将当前样本、所需插件与 `.nx` 复现脚本归档为独立可引导镜像时，可执行：
-
-```bash
-python3 targets/tools/nxartifact.py mini-iso \
-    --from-nxfs build/persist.img \
-    --include repaired_vault.so \
-    --playbook build/exported_artifacts/bundles/vault_bundle/scripts/vault_replay.nx \
-    -o build/nexus-mini.iso
 ```
 
 ---
 
-## 第六章：MCP 自动化接口与 C++20 热插件开发
+## 第六章：接入自动化脚本（MCP）与编写自定义插件
 
-### 6.1 导出 14 项 MCP / Function-Calling JSON Schema
-
-宿主机编排脚本通过双串口与持久化磁盘控制虚拟机（`COM1` 命令串口、`COM2` `NXIO` 文件流与插件热加载串口、`ATA NXFS` 产物分区）。执行以下命令可导出 14 项 JSON 工具定义或单独运行指定测试案例：
+### 6.1 导出 14 个标准工具定义（供自动化脚本或大模型调用）
 
 ```bash
+# 打印 14 个 Function-Calling / MCP JSON 工具定义
 python3 targets/tools/ai_re_agent.py --dump-tools
 
-# 按名称单独运行内置案例（all | sofix | jni | dll | hyperion | antiunidbg | wild）
+# 单独重跑某一个内置自动化案例（all | sofix | jni | dll | hyperion | antiunidbg | wild）
 python3 targets/tools/ai_re_agent.py --case wild
 ```
 
-### 6.2 编写与热加载 C++20 `.rpl` 内核插件
+### 6.2 写几十行 C++，不重启系统热加载新命令
 
-包含 `sdk/nexus_plugin.h` 即可访问内存读写、反汇编、硬件断点与界面书签接口。保存以下示例为 `my_magic_scan.cpp`：
+只需引入单头文件 `sdk/nexus_plugin.h`，就能给系统增加新命令。新建 `my_scan.cpp`：
 
 ```cpp
 #include <nexus_plugin.h>
@@ -462,65 +314,60 @@ static int cmd_myscan(int argc, char **argv) {
     if (!g_api || !g_api->has_target()) return 1;
     uint64_t base = g_api->target_base(), val = 0;
     if (g_api->read_mem(base, &val, sizeof(val))) {
-        g_api->add_bookmark(base, "MY_PLUGIN_CHECKED");
-        g_api->printf_color(0xFF00FF9CU, "\x1b[92m",
-            "[my_magic_scan] %s @ 0x%llx header_qword=0x%016llx\n",
-            g_api->target_name(), (unsigned long long)base, (unsigned long long)val);
+        g_api->add_bookmark(base, "HEADER_CHECKED");
+        g_api->printf("[myscan] %s @ 0x%llx -> 0x%016llx\n",
+                      g_api->target_name(), (unsigned long long)base, (unsigned long long)val);
     }
     return 0;
 }
 
 static int on_load(int id, const nexus_api_t *api) {
     g_api = api;
-    return api->register_cmd(id, "myscan", "myscan", "Scan target base header & add HUD bookmark", cmd_myscan) ? 0 : -1;
+    return api->register_cmd(id, "myscan", "myscan", "Read target header", cmd_myscan) ? 0 : -1;
 }
 static void on_unload(int id) { (void)id; }
 
-NEXUS_DECLARE_PLUGIN("my_magic_scan", "1.0.0", "SecTeam", "Live COM2 Ring-0 plugin demo", on_load, on_unload);
+NEXUS_DECLARE_PLUGIN("my_scan", "1.0.0", "Dev", "Hot-load plugin demo", on_load, on_unload);
 ```
 
-编译并在运行中加载：
+编译并推入正在运行的系统：
 
 ```bash
-# 1. 编译为无标准库依赖的 ELF64 ET_REL (.rpl) 模块
-make plugin FILE=my_magic_scan.cpp
-
-# 2. 在 NEXUS-RE OS 终端执行 `plug hotload` 后，于宿主机推送模块：
-python3 targets/tools/hotload_plugin.py build/ext_plugins/my_magic_scan.rpl --sock /tmp/nexus_com2.sock
-# 随后即可在 NEXUS-RE OS 终端直接执行 `myscan` 命令。
+make plugin FILE=my_scan.cpp
+# 先在 OS 终端输入 `plug hotload`，再在宿主机执行：
+python3 targets/tools/hotload_plugin.py build/ext_plugins/my_scan.rpl --sock /tmp/nexus_com2.sock
 ```
 
 ---
 
-## 第七章：命令速查表与常见问题（FAQ）
+## 第七章：常用命令速查表与常见问题（FAQ）
 
-### 7.1 命令分类速查表
+### 7.1 命令速查表
 
-| 分类 | 命令语法 | 功能说明 |
+| 你想做的事 | 命令 | 说明 |
 | :--- | :--- | :--- |
-| 免重打包传输与切片对拍 | `hostio <push\|pull\|ls>` / `slice <info\|c\|verify> <fn>` | `COM2` `NXIO` 串口流式传文件；提取含循环/S-Box/SSE2 的函数为可编译 C99 并做硬件随机向量对拍 |
-| 多点零字节钩子与脏页快照 | `pghook <add\|list\|status\|clear>` / `cowsnap <base\|save\|restore\|diff>` | 最多 64 槽 `RO+NX` 页表零字节执行钩子（`.text` 零改动）；覆盖 32 MiB 沙箱的 4-KiB 增量脏页快照 |
-| 样本加载与文件信息 | `open <path>` / `info` / `sec` / `ent` | 加载 `ELF64`（x86_64/ARM64/RISC-V）、`PE32+`（`.exe`/`.dll`）或 `.core`/`.nxmd`，查看节表与信息熵 |
-| 符号、宽字符与展开表 | `exports` / `imports` / `sym [kw]` / `wstrings` / `unwind` | 查看导入导出表、扫描 `UTF-16LE` 宽字符串引用、解析 `.eh_frame`/`.pdata` 恢复无符号函数 |
-| 反汇编、SSA 与伪 C | `pd [n] [sym]` / `ir [fn] opt` / `pdc [fn]` / `rename` | 四架构（含 SSE2 与 `fs:[0x28]`）反汇编、`NXIR SSA` 优化、`Hex-Lift` 伪 C 反编译与符号重命名 |
-| 沙箱调试与逆向回退 | `run [arg]` / `step [n]` / `rstep [n]` / `watch 0 <va> x` / `bt` | Ring-3 `W^X` (`FXSAVE64` + `FS_BASE` TLS) 沙箱执行、单步、逆向回退、`DR0-DR3` 硬件断点与调用栈回溯 |
-| 反插桩与进程快照 | `frida <load\|run\|list\|clear>` / `vclock <on\|step 16>` / `smc <arm\|waves\|dump>` / `minidump load` | `DR0-DR3` 零字节执行 Frida 脚本、`CR4.TSD` 虚拟 `RDTSC`、`W^X` 多波 SMC 脱壳、进程快照加载 |
-| ARM64 JNI 与系统调用 | `jnirun` / `jnitrace <m> "<arg>"` / `jnisolve <m> "<arg>"` / `jnivfs <status\|cat>` | 236 槽 ARM64 JNI 模拟、内联 `SVC #0` + 一致动态 `ProcFS`、`CNTVCT_EL0` 虚拟计时、伪造分支检测与门控求逆 |
-| 脱壳修复、求解与 SMT2 | `sofix <status\|dump>` / `trace func <fn> <arg>` / `angr solve` / `smt2 export` | 无节表 `.so` 脱壳重建、寄存器/内存轨迹记录、`Claripy` 64 位位向量模逆求解、导出标准 `QF_BV` SMT-LIB2 |
-| 灰盒测试与静态审计 | `fuzz [iters] [seed]` / `audit` / `sarif disk/out.sarif` | 覆盖率引导快照 Fuzzer、`CWE-121`/`CWE-190` 栈与整数边界审计、导出 `SARIF v2.1.0` |
-| 产物打包与磁盘管理 | `bundle pack disk/xx.tar [fn]` / `disk <ls\|save>` / `proj save` | 打包 `.so` + C99 `.c`/`.h` + Python3 脚本 `.tar` 归档并写入 `ATA NXFS` 磁盘 |
+| 提取可编译 C 代码 + 千次验算 | `slice <info\|c\|verify> <函数>` | 宿主机直接用 `./nxre slice <文件> <函数> --verify 1000` |
+| 多函数零修改无痕 Hook | `pghook <add\|list\|status\|clear>` | 最多同时监控 64 个函数，代码段 0 字节改动 |
+| 秒级保存 / 恢复内存现场 | `cowsnap <base\|save\|restore\|diff>` | 只记录被改过的 4KB 内存页，快速回滚对比状态 |
+| 打开文件与查看基本信息 | `open <路径>` · `info` · `sec` · `exports` | 支持 Linux/Android `.so`、Win64 `.dll`/`.exe`、ARM64、RISC-V、`.core` |
+| 看反汇编 / SSA / 伪 C 代码 | `pd [行数] [函数]` · `ir [函数]` · `pdc [函数]` | 图形模式下按 `F6` 键一键切换视图 |
+| 运行、单步与时间倒流回退 | `run [参数]` · `step [步数]` · `rstep [步数]` | `rstep`（或 `F9`）可往回退指令，恢复寄存器和栈 |
+| 跑 Frida 脚本 / 防耗时检测 / 抓 SMC | `frida <load\|run>` · `vclock on` · `smc <arm\|waves>` | 过代码 CRC 自检、过 `RDTSC` 测时、保存每一层自修改代码 |
+| 跑 Android ARM64 `.so` 与识破假签名 | `jnirun` · `jnitrace` · `jnisolve` · `jnivfs` | 免写 Java 补环境代码，自动反推隐藏校验参数 |
+| 修复损坏 `.so` / 反推参数 / 导出 Z3 | `sofix dump` · `angr solve` · `smt2 export` | 重建被抹掉的 ELF 节表；反推输入或导出 `.smt2` 给 Z3 |
+| 去符号恢复 / Fuzz 测试 / 漏洞扫描 | `unwind` · `deflat` · `fuzz` · `audit` · `bundle pack` | 找回无符号函数、去平坦化混淆、跑灰盒 Fuzz、打包 C 工程 |
 
 ### 7.2 常见问题（FAQ）
 
-1. **Q：如何最快分析本机上的一个外部 `.so` 或 `.dll` 而不用每次重新打包 ISO？**  
-   **A**：直接在宿主机运行 `./nxre inspect /path/to/file.so` 或 `./nxre slice /path/to/file.so <func> -o out/ --verify 1000`。`./nxre` 会通过 `COM2` `NXIO` 串口通道在约 1 秒内将文件直接流式推入内存并拉回产物。
-2. **Q：在交互终端内导出了 `.tar` 或修复后的 `.so`，但在宿主机目录中未找到？**  
-   **A**：交互模式下请确认保存路径带有 `disk/` 前缀（例如 `bundle pack disk/my_bundle.tar` 或 `sofix dump disk/clean.so`），关机后运行 `make artifacts` 即可提取至 `build/exported_artifacts/`；或使用 `hostio pull` 经 `COM2` 直接拉回。
-3. **Q：标准 GCC `-O2 -fstack-protector-strong` 编译的 `.so` 含有 `xmm` 指令与 `fs:0x28` 栈金丝雀，能否直接运行并切片？**  
-   **A**：可以。内核在启动阶段开启硬件 SSE/SSE2 并通过 `FXSAVE64`/`FXRSTOR64` 隔离用户态 `XMM0..XMM15` 上下文，同时在 `0x05F02000` 映射 Linux TLS TCB 页写入 `IA32_FS_BASE`（含 `fs:[0x28]` 金丝雀与 `SYS_arch_prctl` 支持）；`slice` 也会将 `xmm` 指令与 `fs:[0x28]` 降级为可移植 C99 代码。
-4. **Q：需要同时监控超过 4 个函数，且目标二进制带有 `.text` 段 CRC32 校验时应选哪个命令？**  
-   **A**：x86 硬件调试寄存器 `DR0-DR3` 最多容纳 4 个硬件断点；超过 4 个监控点时请使用 `pghook add <fn>`（或宿主机 `./nxre hook <file> fn1,fn2,...`），它利用 4-KiB 页表 `RO+NX` 取指故障与单步重武装实现最多 64 个零字节函数钩子，`.text` 段字节保持零修改。
-5. **Q：使用 `jnirun` 执行某个 ARM64 `.so` 未报错且返回了签名字符串，但服务端校验不通过？**  
-   **A**：样本可能在辅助校验参数为默认值 `0` 时静默进入了伪造签名分支。可改用 `jnisolve <method> "<payload>"` 检查是否存在算术门控约束并对比求逆前后的输出差异。
-6. **Q：打开剥离符号（stripped `-O2`）的大型二进制文件后没有函数名？**  
-   **A**：加载后先执行 `unwind` 与 `scale index`，内核会解析 `.eh_frame`（ELF）或 `.pdata`（Win64 PE32+）异常展开表恢复函数边界并建立哈希索引，随后即可对生成的 `sub_0x...` 函数执行 `pdc`、`slice`、`trace` 与 `angr solve`。
+1. **Q：分析我电脑上的一个 `.so` 或 `.dll`，怎么操作最快？**  
+   **A**：不用打开虚拟机界面，也不用重打镜像。直接在宿主机执行 `./nxre inspect 你的文件.so` 看函数列表，再执行 `./nxre slice 你的文件.so 函数名 -o out/ --verify 1000` 就能直接拿到可编译的 C 代码和编译好的新 `.so`。
+2. **Q：我在系统终端里导出了文件，为什么在宿主机文件夹里没看到？**  
+   **A**：在交互终端保存文件时，路径前要加 `disk/`（例如 `sofix dump disk/clean.so`），关机后在宿主机运行 `make artifacts`，文件就会出现在 `build/exported_artifacts/` 里。
+3. **Q：普通 GCC `-O2` 编译出来的真实 `.so`（带 `xmm` 向量指令和栈保护）能直接跑吗？**  
+   **A**：可以直接跑，也能直接用 `slice` 提取成 C 代码。沙箱已经原生支持 SSE2 向量寄存器和 Linux 栈保护（`fs:[0x28]`），不需要用特殊参数重新编译目标库。
+4. **Q：想同时 Hook 十几个函数，但目标程序有代码自检，一改字节就崩怎么办？**  
+   **A**：用 `pghook add <函数名>`（或者宿主机 `./nxre hook 文件 函数1,函数2,...`）。它通过内核内存页权限拦截执行，不改代码段一个字节，最多支持同时挂 64 个函数。
+5. **Q：`jnirun` 跑出了签名字符串也没报错，为什么发给服务端还是提示签名错误？**  
+   **A**：很可能触发了样本的“假签名”分支。改跑一遍 `jnisolve <方法名> "<参数>"`，它会自动检查有没有隐藏的参数校验并反推出真参数。
+6. **Q：打开一个删光了符号表（stripped）的大文件，看不到函数名怎么办？**  
+   **A**：先执行 `unwind` 和 `scale index`，系统会从异常展开表里自动找回所有函数的起止位置（生成 `sub_0x...`），之后就可以正常看伪 C（`pdc`）或提取代码（`slice`）了。

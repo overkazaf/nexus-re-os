@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NEXUS-RE OS — x86_64 裸机微内核逆向分析与跨架构沙箱系统</title>
-  <meta name="description" content="基于纯 C11/C++20 与四架构汇编构建的 64 位 4 核裸机逆向工程微内核。集成四架构 SSA 伪 C 反编译器、DR0-DR3 零字节 Frida 脚本引擎、多波 SMC 页表脱壳、ARM64 内联 SVC#0 一致虚拟 ProcFS、jnisolve 伪造分支求逆以及独立 C99 代码导出。" />
+  <title>NEXUS-RE OS — 轻量级逆向工程专用系统 (QEMU)</title>
+  <meta name="description" content="运行在 QEMU 中的 7.1MB 逆向专用系统。支持宿主机 ./nxre 一条命令提取可编译 C99 函数（1000 次随机输入对拍）、最多 64 点零修改无痕 Hook、Android ARM64 免补环境模拟与假签名反推、损坏 .so 自动脱壳修复。" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet" />
@@ -123,9 +123,9 @@
       <div class="container">
         <div class="section-header">
           <div class="section-kicker">INTERACTIVE WORKBENCH PREVIEW</div>
-          <h2 class="section-title">在线交互终端与多视图代码面板</h2>
+          <h2 class="section-title">在线交互终端与代码视图</h2>
           <p class="section-desc">
-            选择顶部预设样本，或在右侧命令行输入 <code>help</code>、<code>slice verify</code>、<code>pghook status</code>、<code>cowsnap diff</code>、<code>smt2 export</code>、<code>jnisolve</code>、<code>frida run</code>、<code>smc waves</code>、<code>sofix dump</code>、<code>pdc</code>、<code>angr solve</code> 查看输出与左侧代码视图变化。
+            点击顶部样本切换场景，或在右侧终端点击常用命令（如 <code>slice verify</code>、<code>pghook status</code>、<code>jnisolve</code>、<code>frida run</code>、<code>sofix dump</code>），实时对比反汇编、伪 C 与导出的可编译 C 代码。
           </p>
         </div>
 
@@ -135,10 +135,10 @@
           </div>
 
           <div class="playground-telemetry" id="pg-telemetry-bar">
-            <span>Target: <strong id="pg-telem-target">samples/arm64_anti_unidbg_demo.so</strong></span>
-            <span class="telem-pill" id="pg-telem-isa">ARM64 (EM_AARCH64)</span>
-            <span class="telem-pill ok" id="pg-telem-guard">CPL=3 W^X + Coherent ProcFS</span>
-            <span class="telem-pill ok" id="pg-telem-engine">Raw SVC#0 · CNTVCT +16 · BV32 Solver</span>
+            <span>Target: <strong id="pg-telem-target">samples/wild_simd_tls_cipher.so</strong></span>
+            <span class="telem-pill" id="pg-telem-isa">x86_64 .so (-O2 / SSE2 / 栈保护)</span>
+            <span class="telem-pill ok" id="pg-telem-guard">原生支持 XMM 向量与 TLS 栈保护</span>
+            <span class="telem-pill ok" id="pg-telem-engine">导出独立 C99 · 1000/1000 对拍通过</span>
           </div>
 
           <div class="playground-split">
@@ -165,7 +165,7 @@
               <pre class="pg-console-log" id="pg-console-log"></pre>
               <form class="pg-input-bar" id="pg-cmd-form" autocomplete="off">
                 <label class="pg-prompt-lbl" for="pg-cmd-input" id="pg-prompt-label">nexus:0x04000000&gt;</label>
-                <input type="text" class="pg-cmd-input" id="pg-cmd-input" placeholder="输入命令回车，如 jnisolve signWithGuard &quot;pay=999&quot; 或 help" />
+                <input type="text" class="pg-cmd-input" id="pg-cmd-input" placeholder="输入命令回车，如 slice verify wild_seal_simd 1000 或 help" />
                 <button type="submit" class="btn btn-primary btn-sm" id="pg-run-cmd-btn">执行</button>
               </form>
               <div class="pg-quick-cmds" id="pg-quick-cmds">
@@ -182,9 +182,9 @@
       <div class="container">
         <div class="section-header">
           <div class="section-kicker">SCENARIO SELECTION &amp; DIAGNOSTICS</div>
-          <h2 class="section-title">常见问题场景与工具分流参考</h2>
+          <h2 class="section-title">遇到什么问题，用哪条命令</h2>
           <p class="section-desc">
-            常规应用调试优先使用 Frida 或 Unidbg；遇到代码完整性校验、硬件计数器测时、内联系统调用或伪造分支时，可按左侧场景查看原因分析与对应命令。
+            普通样本优先用 Frida 或 Unidbg；遇到一挂就崩、卡死超时、补环境报错或返回假签名时，在左侧点选你碰到的现象。
           </p>
         </div>
 
@@ -198,18 +198,18 @@
             </div>
             <div>
               <h3 id="diag-title" style="font-size:1.12rem;margin-bottom:6px;"></h3>
-              <div class="diag-block-lbl">原因分析</div>
+              <div class="diag-block-lbl">为什么会这样</div>
               <p class="diag-root-text" id="diag-root-cause"></p>
             </div>
             <div>
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                <span class="diag-block-lbl" style="margin-bottom:0;">操作命令</span>
+                <span class="diag-block-lbl" style="margin-bottom:0;">怎么解决</span>
                 <button type="button" class="copy-btn" id="diag-copy-recipe-btn">复制命令</button>
               </div>
               <pre class="terminal-body" id="diag-recipe-code" style="min-height:110px;padding:14px;border-radius:8px;border:1px solid var(--border-subtle);"></pre>
             </div>
             <div class="plain-explain-box" style="margin-top:2px;">
-              <div class="plain-explain-title">处理机制说明</div>
+              <div class="plain-explain-title">一句话原理</div>
               <p class="plain-explain-text" id="diag-outcome"></p>
             </div>
           </div>
@@ -222,9 +222,9 @@
       <div class="container">
         <div class="section-header">
           <div class="section-kicker">CORE SUBSYSTEMS</div>
-          <h2 class="section-title">核心子系统机制与运行日志</h2>
+          <h2 class="section-title">7 大核心模块做了什么</h2>
           <p class="section-desc">
-            点击下方模块切换查看 ARM64 系统调用与门控求逆、硬件断点与 SMC 脱壳、MCP 批处理流水线、无节表 ELF 重建、236 槽 JNI 沙箱、位向量求解器与无符号函数索引的实现细节。
+            点击下方卡片，查看每个模块解决的具体问题与实际运行输出。
           </p>
         </div>
 
@@ -284,79 +284,73 @@
       <div class="container">
         <div class="section-header">
           <div class="section-kicker">WORKFLOW GUIDES</div>
-          <h2 class="section-title">常用操作流程：导入外部样本、反插桩分析、伪造分支求逆与宿主机编译</h2>
+          <h2 class="section-title">4 个最常用的操作流程</h2>
           <p class="section-desc">
-            更完整的命令参数说明与排错指南请参阅仓库中的 <a href="https://github.com/overkazaf/nexus-re-os/blob/main/docs/USER_GUIDE_CN.md" target="_blank" rel="noopener" style="color: var(--accent-blue); font-weight: 600; text-decoration: underline;">USER_GUIDE_CN.md</a>。
+            完整命令说明与常见问题可查阅 <a href="https://github.com/overkazaf/nexus-re-os/blob/main/docs/USER_GUIDE_CN.md" target="_blank" rel="noopener" style="color: var(--accent-blue); font-weight: 600; text-decoration: underline;">用户操作手册 (USER_GUIDE_CN.md)</a>。
           </p>
         </div>
 
         <div class="advice-grid">
           <div class="advice-card">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
-              <h3 style="margin-bottom:0;">1. 零重打包导入外部样本并导出千组对拍 C99</h3>
-              <button type="button" class="copy-btn" id="copy-cookbook-1" data-copy="./nxre inspect ./my_lib.so&#10;./nxre slice ./my_lib.so target_func -o ./lifted_func.c --verify 1000&#10;gcc -O2 -shared -fPIC ./lifted_func.c -o ./liblifted.so">复制命令</button>
+              <h3 style="margin-bottom:0;">1. 分析本地文件并提取可编译 C 代码</h3>
+              <button type="button" class="copy-btn" id="copy-cookbook-1" data-copy="./nxre inspect ./my_lib.so&#10;./nxre slice ./my_lib.so target_func -o build/sliced_out --verify 1000">复制命令</button>
             </div>
-            <p>直接使用宿主机根目录 <code>./nxre</code> 经 <code>COM2</code> <code>NXIO</code> 二进制总线流式传入任意外部 <code>.so</code> / <code>.dll</code> / <code>.elf</code>，无需重打包 ISO 即可完成多基本块 C99 切片、1,000 组硬件随机对拍与 <code>SMT-LIB2</code> 求解：</p>
-            <pre class="terminal-body" style="margin-top:12px; font-size:0.79rem; padding:12px; border-radius:8px; min-height:170px;"># [宿主机] 零重打包巡检外部样本并导出经 1,000 组随机向量验证的独立 C99 源码
+            <p>不用重打镜像或进虚拟机，直接在宿主机用 <code>./nxre</code> 传入本地 <code>.so</code> / <code>.dll</code>，自动导出 C99 代码、编译成新 <code>.so</code> 并跑 1,000 次随机输入验算：</p>
+            <pre class="terminal-body" style="margin-top:12px; font-size:0.79rem; padding:12px; border-radius:8px; min-height:170px;"># 1. 查看文件里的函数与导出接口
 ./nxre inspect ./my_lib.so
-./nxre slice ./my_lib.so target_func -o ./lifted_func.c --verify 1000
-gcc -O2 -shared -fPIC ./lifted_func.c -o ./liblifted.so
 
-# [宿主机] 64 位符号求逆并同步导出 Z3/Bitwuzla 标准 QF_BV 脚本
-./nxre solve ./my_lib.so target_func --ret 0x1df8cfc551541af9 --smt2 ./gate.smt2
+# 2. 提取目标函数为 C99 代码，自动调用 gcc 编译并做 1000 次随机输入对拍
+./nxre slice ./my_lib.so target_func -o build/sliced_out --verify 1000
 
-# [可选] 生成单样本独立可引导微镜像 (~6.4MB ISO)
-python3 targets/tools/nxartifact.py mini-iso --target ./my_lib.so -o build/my.iso</pre>
+# 3. 已知函数返回值，反推输入参数并导出 Z3 求解脚本
+./nxre solve ./my_lib.so target_func --ret 0x1df8cfc551541af9 -o build/smt_out</pre>
           </div>
 
           <div class="advice-card">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
-              <h3 style="margin-bottom:0;">2. 处理代码段 CRC 自检、RDTSC 测时与多波 SMC</h3>
+              <h3 style="margin-bottom:0;">2. 绕过代码自检与耗时检测（无痕 Hook）</h3>
               <button type="button" class="copy-btn" id="copy-cookbook-2" data-copy="open samples/anti_frida_smc_lab&#10;vclock on ; vclock step 16 ; smc arm&#10;frida load docs/demo_frida_zero_hook.js ; frida run&#10;smc waves ; pdc smc_wave_2">复制命令</button>
             </div>
-            <p>通过 <code>DR0-DR3</code> 硬件断点执行兼容 Frida <code>Interceptor.attach</code> 的脚本（代码段零字节改动），配合 <code>CR4.TSD</code> 虚拟时钟、<code>W^X</code> 页表切换脱壳以及离线 <code>ET_CORE</code> 转储加载：</p>
-            <pre class="terminal-body" style="margin-top:12px; font-size:0.79rem; padding:12px; border-radius:8px; min-height:170px;"># 加载离线 Linux ELF64 ET_CORE 快照并结合堆内存求逆参数
-nexus&gt; minidump load samples/live_heap_session.core
-nexus&gt; cont ; angr solve 0x04001051 --ret 0x054ebb8ea8102d1c
+            <p>不修改目标代码一个字节，直接运行 Frida 钩子脚本或同时监控多达 64 个函数，并把运行期动态解密的代码逐层保存下来：</p>
+            <pre class="terminal-body" style="margin-top:12px; font-size:0.79rem; padding:12px; border-radius:8px; min-height:170px;"># 宿主机一条命令同时无痕监控多个函数（目标代码 0 字节改动）
+./nxre hook samples/wild_simd_tls_cipher.so wild_sbox_stream,wild_seal_simd,wild_stage_0
 
-# 硬件断点执行钩子脚本 + 固定 RDTSC 步长 + 捕获多波 SMC
+# OS 终端内：开启固定步长虚拟时钟 + 零修改运行 Frida 脚本 + 捕获自修改代码
 nexus&gt; open samples/anti_frida_smc_lab
 nexus&gt; vclock on ; vclock step 16 ; smc arm
 nexus&gt; frida load docs/demo_frida_zero_hook.js ; frida run
-nexus&gt; smc waves ; pdc smc_wave_2 ; smc dump 2 disk/smc_wave2.bin</pre>
+nexus&gt; smc waves ; pdc smc_wave_2</pre>
           </div>
 
           <div class="advice-card">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
-              <h3 style="margin-bottom:0;">3. 处理 ARM64 内联 SVC #0 与伪造签名分支</h3>
-              <button type="button" class="copy-btn" id="copy-cookbook-3" data-copy="open samples/arm64_anti_unidbg_demo.so&#10;jnivfs status&#10;jnirun signWithGuard &quot;pay=999&quot;&#10;jnisolve signWithGuard &quot;pay=999&quot;&#10;bundle pack disk/anti_unidbg_bundle.tar">复制命令</button>
+              <h3 style="margin-bottom:0;">3. 免补环境跑 Android .so 并识破“假签名”</h3>
+              <button type="button" class="copy-btn" id="copy-cookbook-3" data-copy="open samples/arm64_anti_unidbg_demo.so&#10;jnirun signWithGuard &quot;pay=999&quot;&#10;jnisolve signWithGuard &quot;pay=999&quot;">复制命令</button>
             </div>
-            <p>当样本绕过 <code>libc</code> 使用内联 <code>SVC #0</code> 校验 <code>/proc/self/*</code>，且在校验参数缺失时静默转向伪造签名分支时，可通过 <code>jnivfs</code> 与 <code>jnisolve</code> 对比求解：</p>
+            <p>直接运行 ARM64 JNI 库，自动补齐系统属性与 <code>/proc</code> 文件；若样本发现缺少隐藏参数偷偷返回假签名，用 <code>jnisolve</code> 自动反推真参数：</p>
             <pre class="terminal-body" style="margin-top:12px; font-size:0.79rem; padding:12px; border-radius:8px; min-height:170px;">nexus&gt; open samples/arm64_anti_unidbg_demo.so
-nexus&gt; jnivfs status ; jnivfs cat /proc/self/maps
 
-# 默认模拟（未传入隐藏整数校验参数，默认填 0）进入伪造分支：
+# 默认运行（未传隐藏参数）：样本不报错，但返回了假签名
 nexus&gt; jnirun signWithGuard "pay=999"   # -&gt; "HONEYPOT-FAKE-0000DEAD"
 
-# jnisolve 对 32 位耦合门控求模逆得出 0x41504558 ("APEX") 并执行真分支：
-nexus&gt; jnisolve signWithGuard "pay=999" # -&gt; "NXAPEX-REAL-9C576F0BFE295662"
-nexus&gt; bundle pack disk/anti_unidbg_bundle.tar</pre>
+# 自动反推出隐藏校验参数 0x41504558 ("APEX")，拿到真签名
+nexus&gt; jnisolve signWithGuard "pay=999" # -&gt; "NXAPEX-REAL-9C576F0BFE295662"</pre>
           </div>
 
           <div class="advice-card">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
-              <h3 style="margin-bottom:0;">4. 在宿主机编译导出的标准 C99 代码</h3>
-              <button type="button" class="copy-btn" id="copy-cookbook-4" data-copy="gcc -O2 -shared -fPIC -Wall -Ibuild/exported_artifacts/bundles/vault_bundle/include build/exported_artifacts/bundles/vault_bundle/src/vault_reconstructed.c -o build/libvault_native.so">复制命令</button>
+              <h3 style="margin-bottom:0;">4. 修复损坏 .so 并打包完整 C 工程</h3>
+              <button type="button" class="copy-btn" id="copy-cookbook-4" data-copy="open samples/corrupted_packed_demo.so&#10;sofix dump disk/clean.so&#10;bundle pack disk/vault_bundle.tar compute_vault_token">复制命令</button>
             </div>
-            <p><code>bundle pack</code> 生成的 C99 源码（含从 Linux/Android <code>.so</code> 或 Windows x64 <code>.dll</code> 提升的函数）不依赖虚拟机或 JVM，可直接使用宿主机 <code>gcc</code> 编译为共享库：</p>
-            <pre class="terminal-body" style="margin-top:12px; font-size:0.79rem; padding:12px; border-radius:8px; min-height:170px;"># 1. 执行导出的 Python 3 输入输出对拍验证脚本
-python3 build/exported_artifacts/bundles/vault_bundle/scripts/vault_repro.py
+            <p>针对抹掉节头表、IDA 打不开的加壳 <code>.so</code>，跑完初始化解密后自动修复成标准 <code>.so</code>，并连同 C 源码和 Python 验证脚本一起打包导出：</p>
+            <pre class="terminal-body" style="margin-top:12px; font-size:0.79rem; padding:12px; border-radius:8px; min-height:170px;"># [OS 内] 自动脱壳修复 .so 并打包工程到 disk/ 持久化盘
+nexus&gt; open samples/corrupted_packed_demo.so
+nexus&gt; sofix dump disk/clean.so
+nexus&gt; bundle pack disk/vault_bundle.tar compute_vault_token ; poweroff
 
-# 2. 编译导出的标准 C99 源码为原生 Linux 共享库
-gcc -O2 -shared -fPIC -Wall \
-  -Ibuild/exported_artifacts/bundles/vault_bundle/include \
-  build/exported_artifacts/bundles/vault_bundle/src/vault_reconstructed.c \
-  -o build/libvault_native.so</pre>
+# [宿主机] 一键提取到 build/exported_artifacts/ 并用 gcc 编译为原生库
+make artifacts</pre>
           </div>
         </div>
       </div>
@@ -367,86 +361,86 @@ gcc -O2 -shared -fPIC -Wall \
       <div class="container">
         <div class="section-header">
           <div class="section-kicker">SYSTEM ARCHITECTURE DIAGRAMS</div>
-          <h2 class="section-title">系统架构与数据流图集</h2>
-          <p class="section-desc">支持按模块类别筛选，点击任意矢量图可全屏查看细节。</p>
+          <h2 class="section-title">架构与工作流程图解</h2>
+          <p class="section-desc">按类别筛选，点击任意图片可放大查看。</p>
         </div>
 
         <div class="filter-pills" role="tablist" aria-label="架构图分类筛选">
           <button type="button" class="filter-pill arch-filter-pill active" id="arch-filter-all" data-arch-cat="all">全部图表 (7)</button>
-          <button type="button" class="filter-pill arch-filter-pill" id="arch-filter-stealth" data-arch-cat="stealth">反插桩与跨架构系统调用 (2)</button>
-          <button type="button" class="filter-pill arch-filter-pill" id="arch-filter-forge" data-arch-cat="forge">产物导出与 ELF 脱壳重建 (2)</button>
-          <button type="button" class="filter-pill arch-filter-pill" id="arch-filter-kernel" data-arch-cat="kernel">微内核内存布局与符号索引 (2)</button>
-          <button type="button" class="filter-pill arch-filter-pill" id="arch-filter-ir" data-arch-cat="ir">SSA 中间表示与静态审计 (1)</button>
+          <button type="button" class="filter-pill arch-filter-pill" id="arch-filter-stealth" data-arch-cat="stealth">无痕 Hook 与 JNI 模拟 (2)</button>
+          <button type="button" class="filter-pill arch-filter-pill" id="arch-filter-forge" data-arch-cat="forge">C 代码导出与 .so 修复 (2)</button>
+          <button type="button" class="filter-pill arch-filter-pill" id="arch-filter-kernel" data-arch-cat="kernel">内核内存与大文件索引 (2)</button>
+          <button type="button" class="filter-pill arch-filter-pill" id="arch-filter-ir" data-arch-cat="ir">反编译与漏洞扫描 (1)</button>
         </div>
 
         <div class="blueprint-grid" id="arch-blueprint-grid">
           <article class="blueprint-card full-span" data-arch-cat="stealth">
             <div class="blueprint-img-wrap">
-              <img class="zoomable-img" src="images/nexus_anti_unidbg_architecture.svg" alt="ARM64 内联 SVC、一致 ProcFS 与门控求逆架构图" />
+              <img class="zoomable-img" src="images/nexus_anti_unidbg_architecture.svg" alt="ARM64 免补环境与假签名反推流程图" />
             </div>
             <div class="blueprint-meta">
-              <h3>ARM64 内联 SVC #0、动态一致虚拟 ProcFS 与 jnisolve 门控求逆架构</h3>
-              <p>说明内联系统调用分发、包名/cmdline/maps 加载基址同步、CNTVCT_EL0 虚拟计时与 SMC 指令缓存刷新，以及针对伪造签名分支的 32 位算术门控模逆求解流程。</p>
+              <h3>Android ARM64 免补环境与“假签名”自动反推流程</h3>
+              <p>拦截底层系统调用并自动生成一致的虚拟 /proc 文件；通过算术求逆找出隐藏校验参数，避免把假签名当成真结果。</p>
             </div>
           </article>
 
           <article class="blueprint-card full-span" data-arch-cat="stealth">
             <div class="blueprint-img-wrap">
-              <img class="zoomable-img" src="images/nexus_hyperion_antifrida.svg" alt="Ring-0 硬件断点、虚拟时钟与离线快照架构图" />
+              <img class="zoomable-img" src="images/nexus_hyperion_antifrida.svg" alt="无痕断点、虚拟时钟与内存快照架构图" />
             </div>
             <div class="blueprint-meta">
-              <h3>离线 ET_CORE 快照水合、DR0-DR3 硬件断点钩子与 CR4.TSD / W^X SMC 脱壳架构</h3>
-              <p>左列展示进程内存转储原址映射与堆密钥求逆；中列展示 Frida 脚本到 DR0-DR3 硬件断点的零字节绑定；右列展示 CR4.TSD 拦截 RDTSC 与 4-KiB 页表权限乒乓捕获多波自修改代码。</p>
+              <h3>不改代码的无痕 Hook、虚拟时钟与自修改代码捕获</h3>
+              <p>左：直接加载离线进程内存快照；中：不改代码字节运行钩子脚本；右：固定计时步长绕过耗时检测，并逐层保存动态自修改代码。</p>
             </div>
           </article>
 
           <article class="blueprint-card full-span" data-arch-cat="forge">
             <div class="blueprint-img-wrap">
-              <img class="zoomable-img" src="images/nexus_ai_artifact_pipeline.svg" alt="双串口自动化控制与 C99 产物导出流水线" />
+              <img class="zoomable-img" src="images/nexus_ai_artifact_pipeline.svg" alt="自动化批处理与 C99 代码导出流水线" />
             </div>
             <div class="blueprint-meta">
-              <h3>双串口 MCP 批处理编排与独立 C99 工程包导出流水线</h3>
-              <p>展示宿主机编排器如何通过 COM1 命令通道与 COM2 插件热加载通道驱动分析流程，并从 ATA NXFS 分区提取 C99 源码、头文件、Python3 对拍脚本及单样本微镜像。</p>
+              <h3>宿主机一键控制与可编译 C 代码导出流水线</h3>
+              <p>宿主机通过串口直接把样本送入内核分析，自动导出修复后的 .so、可编译 C99 代码、Python 验证脚本与独立微镜像。</p>
             </div>
           </article>
 
           <article class="blueprint-card full-span" data-arch-cat="forge">
             <div class="blueprint-img-wrap">
-              <img class="zoomable-img" src="images/nexus_sofix_unidbg_pipeline.svg" alt="SoFixer 节表重建与 236 槽免补环境 JNI 流水线" />
+              <img class="zoomable-img" src="images/nexus_sofix_unidbg_pipeline.svg" alt="损坏 .so 自动修复与 JNI 自动补环境流程" />
             </div>
             <div class="blueprint-meta">
-              <h3>无节表 ELF 构造器脱壳重建 (SoFixer) 与 236 槽 ARM64 JNI 模拟流水线</h3>
-              <p>上半部分展示无节表 .so 经 DT_INIT_ARRAY 自解密后从 PT_DYNAMIC 重建 Elf64_Shdr；下半部分展示 236 槽 JNIEnv 惰性代理句柄与 UC-SMT 分支约束回填。</p>
+              <h3>损坏 .so 自动脱壳修复与 JNI 属性自动补齐</h3>
+              <p>上：跑完初始化解密函数后自动重建被抹掉的 ELF 节头表；下：运行期遇到缺失的 Android 属性时自动推导并回填。</p>
             </div>
           </article>
 
           <article class="blueprint-card full-span" data-arch-cat="kernel">
             <div class="blueprint-img-wrap">
-              <img class="zoomable-img" src="images/nexus_architecture_blueprint.svg" alt="六层系统架构与 320MB 线性地址空间布局" />
+              <img class="zoomable-img" src="images/nexus_architecture_blueprint.svg" alt="系统分层与内存隔离布局" />
             </div>
             <div class="blueprint-meta">
-              <h3>六层裸机微内核架构与 320 MiB 线性地址空间布局</h3>
-              <p>包含 128 MiB Ring-3 W^X 用户态沙箱 (0x04000000..0x0C000000)、128 MiB 符号索引与脱壳分配区 (0x0C000000..0x14000000) 以及 16 MiB PC32 零跳板 .rpl 插件区。</p>
+              <h3>系统分层与沙箱内存隔离</h3>
+              <p>将待分析样本隔离在 128 MB 用户态沙箱中运行，与内核分析区、热加载插件区严格分离，崩溃或恶意指令不会破坏分析器。</p>
             </div>
           </article>
 
           <article class="blueprint-card" data-arch-cat="kernel">
             <div class="blueprint-img-wrap">
-              <img class="zoomable-img" src="images/nexus_enterprise_scaling.svg" alt="无符号大型二进制索引扩容架构图" />
+              <img class="zoomable-img" src="images/nexus_enterprise_scaling.svg" alt="去符号程序函数恢复与多核并行索引" />
             </div>
             <div class="blueprint-meta">
-              <h3>无符号二进制函数边界恢复与并发哈希索引</h3>
-              <p>解析 .eh_frame / .pdata 异常展开表恢复无栈帧函数、合成 PLT 动态导入符号，并在 4 颗 APIC 核心上并行构建 131K 槽位 FNV-1a 哈希表。</p>
+              <h3>去符号程序函数恢复与 4 核并行扫描</h3>
+              <p>即便二进制被 strip 删光符号表，也能从异常展开信息中找回上千个函数边界，并用 4 核并行建立快速查找索引。</p>
             </div>
           </article>
 
           <article class="blueprint-card" data-arch-cat="ir">
             <div class="blueprint-img-wrap">
-              <img class="zoomable-img" src="images/nexus_commercial_pipeline.svg" alt="NXIR SSA、SMT、Fuzzer 与 SARIF 流水线" />
+              <img class="zoomable-img" src="images/nexus_commercial_pipeline.svg" alt="反编译、参数求解、Fuzzing 与漏洞扫描" />
             </div>
             <div class="blueprint-meta">
-              <h3>NXIR SSA 中间表示、位向量求解、快照 Fuzzer 与 SARIF 审计流水线</h3>
-              <p>机器码结合 .til 类型库提升为带 PHI 节点的 NXIR SSA 中间层，分别支撑结构化伪 C 生成、耦合位向量求解、覆盖率快照 Fuzzing 与 CWE SARIF 报告导出。</p>
+              <h3>反编译伪 C、参数反推、内置 Fuzzing 与漏洞扫描</h3>
+              <p>把不同架构的机器码统一转为中间表示，一套流程同时支持查看伪 C、反推输入参数、自动变异测试和栈溢出风险扫描。</p>
             </div>
           </article>
         </div>
@@ -458,9 +452,9 @@ gcc -O2 -shared -fPIC -Wall \
       <div class="container">
         <div class="section-header">
           <div class="section-kicker">STEP-BY-STEP WALKTHROUGHS</div>
-          <h2 class="section-title">分阶段上手指南</h2>
+          <h2 class="section-title">3 步快速上手</h2>
           <p class="section-desc">
-            镜像内置 16 个不同复杂度的合成测试样本，可按使用需求选择基础静态/动态分析、高对抗样本处理或内核插件扩展路径。
+            镜像自带 17 个练习样本，按你的熟悉程度点选下方阶段，跟着敲命令就能跑通。
           </p>
         </div>
 
@@ -472,19 +466,19 @@ gcc -O2 -shared -fPIC -Wall \
 
         <div class="tier-selector" role="tablist">
           <button type="button" class="tier-btn active" id="tier-btn-beginner" data-tier="beginner">
-            <span class="tier-badge">STAGE 01 · BASICS</span>
-            <div class="tier-name">基础流程：装载、伪 C 反编译与沙箱运行</div>
-            <div class="tier-audience">熟悉基本命令行与 C 语法的使用者</div>
+            <span class="tier-badge">STAGE 01 · 入门</span>
+            <div class="tier-name">打开程序、看伪 C 代码、跑出正确输入</div>
+            <div class="tier-audience">适合刚接触逆向或初次体验本系统的开发者</div>
           </button>
           <button type="button" class="tier-btn" id="tier-btn-practitioner" data-tier="practitioner">
-            <span class="tier-badge">STAGE 02 · BINARY ANALYSIS</span>
-            <div class="tier-name">进阶流程：反插桩、伪造分支求逆与 ELF 重建</div>
-            <div class="tier-audience">移动端与二进制安全分析人员</div>
+            <span class="tier-badge">STAGE 02 · 实战</span>
+            <div class="tier-name">搞定反调试、假签名、损坏 .so 与混淆分支</div>
+            <div class="tier-audience">适合日常处理 App 加固与算法还原的工程师</div>
           </button>
           <button type="button" class="tier-btn" id="tier-btn-architect" data-tier="architect">
-            <span class="tier-badge">STAGE 03 · KERNEL &amp; IR</span>
-            <div class="tier-name">扩展开发：SSA 中间表示、逆向单步与热插件</div>
-            <div class="tier-audience">分析工具开发者与系统研究人员</div>
+            <span class="tier-badge">STAGE 03 · 进阶扩展</span>
+            <div class="tier-name">时间倒流调试、挂载 GDB 与编写自定义插件</div>
+            <div class="tier-audience">适合需要定制分析工具或接入自动化流水线的团队</div>
           </button>
         </div>
 
@@ -500,13 +494,13 @@ gcc -O2 -shared -fPIC -Wall \
           <div class="terminal-panel">
             <div class="terminal-window">
               <div class="terminal-bar">
-                <span>Dual-Head Shell Output (COM1 + 1280x800 Framebuffer)</span>
+                <span>终端运行输出</span>
                 <span id="term-active-cmd" style="color: var(--accent-blue);"></span>
               </div>
               <pre class="terminal-body" id="term-active-output"></pre>
             </div>
             <div class="plain-explain-box">
-              <div class="plain-explain-title">机制说明</div>
+              <div class="plain-explain-title">这一步在干什么</div>
               <p class="plain-explain-text" id="plain-explain-text"></p>
             </div>
           </div>
@@ -519,9 +513,9 @@ gcc -O2 -shared -fPIC -Wall \
       <div class="container">
         <div class="section-header">
           <div class="section-kicker">FEATURE MATRIX</div>
-          <h2 class="section-title">与主流逆向分析及动态模拟工具的能力对比</h2>
+          <h2 class="section-title">和其他逆向工具怎么配合、有什么区别</h2>
           <p class="section-desc">
-            客观对比静态反编译平台（IDA Pro、Ghidra、Binary Ninja）、动态插桩与模拟框架（Frida、Unidbg）以及符号执行工具（angr）的架构侧重点。
+            日常静态看代码用 IDA/Ghidra，普通动态调试用 Frida/Unidbg；当遇到反插桩、重度补环境或需要直接导出可编译 C 代码时，用本系统补位。
           </p>
         </div>
 
@@ -532,18 +526,18 @@ gcc -O2 -shared -fPIC -Wall \
         </div>
 
         <div class="filter-pills" role="tablist" aria-label="对比维度筛选">
-          <button type="button" class="filter-pill comp-filter-pill active" id="filter-all" data-cat="all">全部维度 (14)</button>
-          <button type="button" class="filter-pill comp-filter-pill" id="filter-mobile" data-cat="mobile">反插桩 / JNI 系统调用 / ELF 修复</button>
-          <button type="button" class="filter-pill comp-filter-pill" id="filter-runtime" data-cat="runtime">运行形态与代码产物</button>
-          <button type="button" class="filter-pill comp-filter-pill" id="filter-analysis" data-cat="analysis">符号恢复、伪 C 与反混淆</button>
-          <button type="button" class="filter-pill comp-filter-pill" id="filter-security" data-cat="security">约束求解、Fuzzing 与静态审计</button>
+          <button type="button" class="filter-pill comp-filter-pill active" id="filter-all" data-cat="all">全部对比项 (14)</button>
+          <button type="button" class="filter-pill comp-filter-pill" id="filter-mobile" data-cat="mobile">反调试 / JNI / .so 修复</button>
+          <button type="button" class="filter-pill comp-filter-pill" id="filter-runtime" data-cat="runtime">使用门槛与导出 C 代码</button>
+          <button type="button" class="filter-pill comp-filter-pill" id="filter-analysis" data-cat="analysis">反编译与去混淆</button>
+          <button type="button" class="filter-pill comp-filter-pill" id="filter-security" data-cat="security">参数反推与漏洞扫描</button>
         </div>
 
         <div class="table-scroll">
           <table class="comp-table">
             <thead>
               <tr>
-                <th>对比维度</th>
+                <th>场景 / 能力</th>
                 <th class="col-nexus">NEXUS-RE OS</th>
                 <th>IDA Pro + Hex-Rays</th>
                 <th>Ghidra</th>
@@ -554,130 +548,130 @@ gcc -O2 -shared -fPIC -Wall \
             </thead>
             <tbody id="comp-tbody">
               <tr data-cat="mobile">
-                <td><strong>代码 CRC 自检、RDTSC 测时与多波 SMC</strong></td>
-                <td class="col-nexus">DR0-DR3 + 64 槽 RO+NX 页保护零字节钩子 (pghook) + CR4.TSD 时钟 + W^X 多波脱壳</td>
-                <td>静态分析为主，动态需配外部调试器</td>
-                <td>无内置硬件级反测时沙箱</td>
-                <td>Inline Hook 修改 .text 易触发自检，用户态无法拦截 RDTSC</td>
-                <td>无内置硬件反测时与多波 SMC 沙箱</td>
-                <td>多波自修改代码下纯符号执行状态空间较大</td>
+                <td><strong>程序自检代码被改、测耗时、动态自修改</strong></td>
+                <td class="col-nexus">最多 64 点零字节修改 Hook + 固定计时步长 + 逐层保存自修改代码</td>
+                <td>偏静态分析，需另配外部调试器</td>
+                <td>无动态反测时沙箱</td>
+                <td>改代码挂钩易触发自检；用户态拦不住计时指令</td>
+                <td>无动态反测时沙箱</td>
+                <td>多层自修改代码下符号执行较慢</td>
               </tr>
               <tr data-cat="mobile">
-                <td><strong>内联 SVC #0、/proc 一致性与伪造分支</strong></td>
-                <td class="col-nexus">内置 ARM64 SVC #0 + 包名/基址一致虚拟 ProcFS + jnisolve 门控求逆</td>
-                <td>无跨架构系统调用模拟与分支对拍</td>
-                <td>无 Android 运行时与虚拟 ProcFS</td>
-                <td>Unidbg 需手写 Syscall/IOResolver；默认参数模拟不易发现伪造分支</td>
-                <td>无 ARM64 Bionic/SVC 运行环境</td>
-                <td>需自行实现 SimProcedures 与虚拟文件系统</td>
+                <td><strong>Android .so 绕过 libc 调系统调用、返回假签名</strong></td>
+                <td class="col-nexus">内置 ARM64 系统调用与一致 /proc 文件 + jnisolve 自动反推真参数</td>
+                <td>不能跨架构模拟运行</td>
+                <td>无 Android 运行环境</td>
+                <td>Unidbg 需手写系统调用和文件补丁；默认参数易拿到假签名</td>
+                <td>无 Android 运行环境</td>
+                <td>需自己写大量模拟函数</td>
               </tr>
               <tr data-cat="mobile">
-                <td><strong>无节表 .so 内存脱壳与节表重建</strong></td>
-                <td class="col-nexus">无 Hook 执行 DT_INIT_ARRAY + 从 PT_DYNAMIC 重建 Elf64_Shdr</td>
-                <td>节表抹除时需外部工具预先修复</td>
-                <td>无动态脱壳，依赖外部转储与修复工具</td>
-                <td>Frida 转储后需配合外部 SoFixer 修复节表</td>
-                <td>无动态内存脱壳与 ELF 节表重建</td>
-                <td>无内置 Android .so 脱壳重建流程</td>
+                <td><strong>加壳 .so 抹掉节头表（IDA 打不开）</strong></td>
+                <td class="col-nexus">跑完初始化解密函数后，自动修复为标准可加载 .so (sofix)</td>
+                <td>需先找第三方工具修复后才能打开</td>
+                <td>无动态脱壳，需外部修复</td>
+                <td>Frida 导出内存后仍需额外工具修节表</td>
+                <td>无动态脱壳与节表修复</td>
+                <td>无内置 .so 脱壳修复流程</td>
               </tr>
               <tr data-cat="mobile">
-                <td><strong>Android JNI 环境模拟</strong></td>
-                <td class="col-nexus">236 槽 JNIEnv 惰性句柄 + UC-SMT 自动回填属性分支约束</td>
-                <td>无跨架构 JNI 执行模拟</td>
-                <td>无 JNI 运行期模拟</td>
-                <td>遇到未实现的 JNI 调用需编写 Java 补桩代码</td>
-                <td>无 Android JNI 虚拟环境</td>
-                <td>支持欠约束执行，但无预置 236 槽 JNI 环境</td>
+                <td><strong>Android JNI 补环境工作量</strong></td>
+                <td class="col-nexus">预置 236 个 JNI 接口，遇到缺失的系统属性自动推导回填</td>
+                <td>不能运行 JNI</td>
+                <td>不能运行 JNI</td>
+                <td>缺哪个 Java 类/方法就得手写补哪段代码</td>
+                <td>不能运行 JNI</td>
+                <td>无预置完整 JNI 环境</td>
               </tr>
               <tr data-cat="runtime">
-                <td><strong>还原代码导出与服务端集成</strong></td>
-                <td class="col-nexus">多基本块/SSE2/S-Box C99 切片 + 1,000 组硬件随机对拍 (./nxre slice) + 微镜像</td>
-                <td>导出伪 C 文本，不可直接编译</td>
-                <td>导出伪 C 文本，不可直接编译</td>
-                <td>Unidbg 运行依赖 JVM 环境</td>
-                <td>导出 HLIL 文本，不含工程包合成</td>
-                <td>无内置 C99 工程包与可引导微镜像打包</td>
+                <td><strong>把算法导出成可编译的 C 代码</strong></td>
+                <td class="col-nexus">./nxre slice 直接导出独立 C99 源码，自动跑 1,000 次随机输入验算</td>
+                <td>导出伪 C 仅供阅读，不能直接编译</td>
+                <td>导出伪 C 仅供阅读，不能直接编译</td>
+                <td>调用依赖手机进程或 Java 虚拟机 (JVM)</td>
+                <td>导出伪代码，不能直接编译</td>
+                <td>不提供独立 C 工程导出</td>
               </tr>
               <tr data-cat="analysis">
-                <td><strong>stripped 无符号二进制函数恢复</strong></td>
-                <td class="col-nexus">解析 .eh_frame/.pdata 恢复无栈帧函数 + 131K 槽位 FNV-1a 哈希表</td>
-                <td>成熟商业 FLIRT 签名库与异常表恢复</td>
-                <td>支持 .eh_frame，大体积样本全量索引耗时较长</td>
-                <td>无静态全局函数边界恢复</td>
-                <td>支持线性扫描与展开表恢复，速度较快</td>
-                <td>CFGFast 在大型样本上内存占用较高</td>
+                <td><strong>删光符号表 (stripped) 的大型程序</strong></td>
+                <td class="col-nexus">自动从异常表找回上千个函数边界 + 4 核并行建立查找表</td>
+                <td>商业签名库完善，恢复能力强</td>
+                <td>支持恢复，大文件首次分析较慢</td>
+                <td>不做全局静态函数恢复</td>
+                <td>恢复速度较快</td>
+                <td>大文件生成控制流图占内存较高</td>
               </tr>
               <tr data-cat="runtime">
-                <td><strong>运行形态与宿主依赖</strong></td>
-                <td class="col-nexus">独立可引导微内核镜像 (~7.1MB ISO) + ./nxre COM2 零重打包流式导入</td>
-                <td>桌面原生软件 (Win/macOS/Linux)</td>
-                <td>桌面软件 (依赖 Java JVM)</td>
-                <td>需测试设备/模拟器与 Java/Maven 环境</td>
-                <td>桌面原生软件</td>
-                <td>Python 库 / 大体积 Linux 虚拟机镜像</td>
+                <td><strong>安装体积与运行方式</strong></td>
+                <td class="col-nexus">7.1 MB 镜像（只需装 QEMU），宿主机 ./nxre 一条命令直传文件</td>
+                <td>桌面大型软件</td>
+                <td>桌面软件（需装 Java）</td>
+                <td>需真机/模拟器、ADB 及 Java 环境</td>
+                <td>桌面商业软件</td>
+                <td>Python 库或数 GB 虚拟机镜像</td>
               </tr>
               <tr data-cat="runtime">
-                <td><strong>启动耗时与环境一致性</strong></td>
-                <td class="col-nexus">冷启动约 1 秒，镜像固化无宿主库版本冲突</td>
-                <td>秒级启动，安装包体积较大</td>
-                <td>需 JVM 启动与工程分析预热</td>
-                <td>需匹配 ADB、Frida 版本与 SDK 环境</td>
+                <td><strong>启动速度与环境折腾程度</strong></td>
+                <td class="col-nexus">约 1 秒启动，环境全打包在单文件镜像里，不会遇到依赖冲突</td>
                 <td>秒级启动</td>
-                <td>Python 与求解器依赖配置相对复杂</td>
+                <td>需等待工程索引预热</td>
+                <td>常需处理设备版本、端口与依赖兼容</td>
+                <td>秒级启动</td>
+                <td>Python 与求解器环境较易冲突</td>
               </tr>
               <tr data-cat="runtime">
-                <td><strong>执行隔离机制与真实二进制兼容</strong></td>
-                <td class="col-nexus">CPL=3 W^X 页表 + FXSAVE64 XMM 隔离 + IA32_FS_BASE TLS + 4-KiB cowsnap</td>
-                <td>本地调试需另配虚拟机隔离</td>
-                <td>无内置样本执行沙箱</td>
-                <td>Unidbg 基于 Unicorn 用户态指令模拟</td>
-                <td>无内置样本执行沙箱</td>
-                <td>angr 为模拟执行；REMnux 依赖完整客户机 OS</td>
+                <td><strong>运行安全性与真实编译器兼容</strong></td>
+                <td class="col-nexus">虚拟机硬件级隔离；直接支持常规 -O2 / SSE2 向量 / 栈保护编译的二进制</td>
+                <td>本机调试需自己另搭虚拟机</td>
+                <td>无内置运行沙箱</td>
+                <td>Unidbg 为指令模拟执行</td>
+                <td>无内置运行沙箱</td>
+                <td>angr 为模拟执行；REMnux 需跑完整 Linux</td>
               </tr>
               <tr data-cat="analysis">
-                <td><strong>多架构伪 C 反编译与中间表示</strong></td>
-                <td class="col-nexus">内置 x86_64 (含 SSE2/FS_BASE)/Win64/ARM64/RV64 伪 C 与 NXIR SSA</td>
-                <td>成熟商业反编译器（按架构授权）</td>
-                <td>支持数十种架构反编译（开源核心优势）</td>
-                <td>无静态反编译与伪代码生成</td>
-                <td>具备清晰的 LLIL / MLIL / HLIL 分层 IR</td>
-                <td>使用 VEX IR，侧重程序分析而非交互式伪 C</td>
+                <td><strong>多架构反编译看伪代码</strong></td>
+                <td class="col-nexus">内置 x86_64 / Win64 / ARM64 / RISC-V 64 伪 C 反编译</td>
+                <td>行业标杆（按架构付费）</td>
+                <td>支持几十种冷门架构（开源强项）</td>
+                <td>无静态反编译伪代码</td>
+                <td>中间表示清晰，体验好</td>
+                <td>侧重程序分析，非交互看伪代码</td>
               </tr>
               <tr data-cat="analysis">
-                <td><strong>C++ 虚表恢复与 OLLVM 反混淆</strong></td>
-                <td class="col-nexus">内置 rtti 虚表解析、deflat 状态机恢复与 mba 向量验证</td>
-                <td>支持 RTTI，反平坦化依赖第三方插件</td>
-                <td>支持 RTTI，OLLVM 反混淆需编写脚本</td>
-                <td>提供执行流 Trace，无 CFG 结构重建</td>
-                <td>支持 RTTI，反混淆依赖社区插件</td>
-                <td>适合编写 Python 脚本定制脱混淆逻辑</td>
+                <td><strong>C++ 虚表还原与控制流反混淆</strong></td>
+                <td class="col-nexus">内置 C++ 虚表识别、OLLVM 平坦化还原与算术混淆化简</td>
+                <td>需安装社区反混淆插件</td>
+                <td>需自己写脚本去混淆</td>
+                <td>只能抓执行轨迹，不还原代码结构</td>
+                <td>需装社区插件</td>
+                <td>适合写 Python 脚本定制脱混淆</td>
               </tr>
               <tr data-cat="security">
-                <td><strong>符号执行与位向量约束求解</strong></td>
-                <td class="col-nexus">内置 symexec / angr / jnisolve + 标准 SMT-LIB2 QF_BV 脚本导出 (smt2)</td>
-                <td>需借助外部 Z3 插件</td>
-                <td>需编写脚本桥接外部求解器</td>
-                <td>需另行桥接外部求解库</td>
-                <td>需安装社区插件</td>
-                <td>功能完整的符号执行框架</td>
+                <td><strong>已知结果反推输入参数</strong></td>
+                <td class="col-nexus">内置求解器一键反推参数，也可导出标准 SMT-LIB2 脚本给 Z3</td>
+                <td>需配合外部插件</td>
+                <td>需写脚本接求解器</td>
+                <td>需自己外接求解库</td>
+                <td>需安装插件</td>
+                <td>符号执行生态成熟全面</td>
               </tr>
               <tr data-cat="security">
-                <td><strong>覆盖率引导灰盒 Fuzzing</strong></td>
-                <td class="col-nexus">内核集成快照重置与覆盖率位图反馈 Fuzzer (fuzz 命令)</td>
-                <td>无内置集成</td>
-                <td>无内置集成</td>
-                <td>需手工对接 AFL++ / Unicorn 模式</td>
-                <td>无内置集成</td>
-                <td>需单独配置 AFL++ / QEMU 插桩</td>
+                <td><strong>自动变异输入跑测试 (Fuzzing)</strong></td>
+                <td class="col-nexus">内置快照灰盒 Fuzzer，一条 fuzz 命令直接开跑</td>
+                <td>无内置</td>
+                <td>无内置</td>
+                <td>需手动对接 AFL++</td>
+                <td>无内置</td>
+                <td>需另配 AFL++ / QEMU</td>
               </tr>
               <tr data-cat="security">
-                <td><strong>CWE 静态边界审计与 SARIF 导出</strong></td>
-                <td class="col-nexus">内置栈帧/整数汇点审计并导出 OASIS SARIF v2.1.0</td>
-                <td>依赖额外审计插件</td>
-                <td>需自行编写导出脚本</td>
-                <td>无静态漏洞源汇审计</td>
-                <td>依赖额外插件服务</td>
-                <td>无内置 SARIF 报告导出</td>
+                <td><strong>常见漏洞扫描与报告导出</strong></td>
+                <td class="col-nexus">内置栈溢出/整数溢出扫描，一键导出标准 SARIF 报告</td>
+                <td>需额外插件</td>
+                <td>需自己写脚本</td>
+                <td>无静态漏洞扫描</td>
+                <td>需额外插件</td>
+                <td>无内置 SARIF 导出</td>
               </tr>
             </tbody>
           </table>
@@ -690,12 +684,12 @@ gcc -O2 -shared -fPIC -Wall \
       <div class="container">
         <div class="section-header">
           <div class="section-kicker">PLUGINS &amp; COMMAND REFERENCE</div>
-          <h2 class="section-title">内置 .rpl 插件与内核分析命令检索</h2>
-          <p class="section-desc">所有插件以 ELF64 可重定位目标文件 (.rpl) 编译，启动时自动重定位至 0x03000000 插件区，也支持运行期通过 COM2 串口动态加载或由 ./nxre 宿主机命令行直接驱动。</p>
+          <h2 class="section-title">内置插件与常用命令速查</h2>
+          <p class="section-desc">输入关键词即可筛选命令（支持在运行期不重启虚拟机直接热加载新插件）。</p>
         </div>
 
         <div class="search-bar-row">
-          <input type="search" id="plugin-search-input" class="search-input" placeholder="按名称或功能筛选，如：slice、pghook、cowsnap、smt2、nxre、jnisolve、frida、vclock、smc、sofix..." aria-label="检索插件或命令" />
+          <input type="search" id="plugin-search-input" class="search-input" placeholder="搜功能或命令，如：提取C代码、slice、无痕Hook、pghook、假签名、jnisolve、脱壳、sofix..." aria-label="检索插件或命令" />
         </div>
 
         <div class="plugin-grid" id="plugin-grid"></div>
