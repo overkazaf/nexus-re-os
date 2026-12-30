@@ -485,114 +485,147 @@ nexus:0x04001180> fuzz 400 AAAA
    ========================================================================== */
 const DIAGNOSTIC_ROUTES = [
   {
-    id: 'honeypot',
-    cat: 'Unidbg 常见问题 · 返回“假签名”',
-    catClass: 'cat-unidbg',
-    title: '模拟运行没报错、也拿到了签名字符串，但发给服务端校验总是失败',
-    verdict: '处理方法：用 jnisolve 自动反推隐藏校验参数',
-    playgroundKey: 'antiunidbg',
-    rootCause: '不少加固 .so 在缺少隐藏校验参数时不会报错崩溃，而是悄悄走入“假分支”，返回格式很像但数值无效的假签名（如示例里的 HONEYPOT-FAKE-0000DEAD）。',
-    recipe: `open samples/arm64_anti_unidbg_demo.so
-jnirun signWithGuard "pay=999"      # 默认参数运行，观察到假签名 "HONEYPOT-FAKE-0000DEAD"
-jnisolve signWithGuard "pay=999"    # 自动反推隐藏参数 -> 0x41504558 ("APEX")，拿到真签名`,
-    outcome: 'jnisolve 自动追踪参数上的算术校验条件并反推出正确参数值，对比默认分支与解锁分支的差异，直接拿到真实签名 "NXAPEX-REAL-9C576F0BFE295662"。'
-  },
-  {
-    id: 'rawsvc',
-    cat: 'Unidbg 常见问题 · 系统调用与文件校验',
-    catClass: 'cat-unidbg',
-    title: 'Unidbg 报未处理的系统调用，或 /proc/self/maps 包名与基址校验不过',
-    verdict: '处理方法：内置 ARM64 系统调用与自动对齐虚拟 /proc',
-    playgroundKey: 'antiunidbg',
-    rootCause: '样本绕过 libc 库函数，直接用底层汇编指令 (SVC #0) 读取 /proc/self/maps 和 cmdline，核对包名与当前加载地址。手工挂载写死的假文件很容易因地址对不上而失败。',
-    recipe: `open samples/arm64_anti_unidbg_demo.so
-jnivfs status
-jnivfs cat /proc/self/maps
-jnitrace signWithGuard "pay=999"`,
-    outcome: '系统在加载 .so 时自动生成包名、加载基址 (04000000-) 与 TracerPid: 0 完全一致的虚拟 /proc 文件，并内置处理常见 ARM64 底层系统调用。'
-  },
-  {
     id: 'frida_crc',
-    cat: 'Frida 常见问题 · 一挂钩就崩溃 / 多函数监控',
+    cat: 'Frida 常见问题 · 一挂就无日志闪退 / 多函数监控',
     catClass: 'cat-frida',
-    title: '挂上 Frida Interceptor 后程序立刻崩溃，或需要同时无痕监控超过 4 个函数',
-    verdict: '处理方法：零字节硬件断点 + 64 点页表无痕 Hook',
+    title: '刚执行 frida 附加或 Interceptor.attach，进程瞬间闪退 (SIGSEGV / 直接退出)，或需同时无痕监控 >4 个函数',
+    verdict: '处理方法：进程零注入 + 零字节 DR0-DR3 / 64 槽 pghook',
     playgroundKey: 'antifrida',
-    rootCause: '传统挂钩要修改目标函数开头的机器码，程序一旦自检代码段校验和 (CRC32) 就会发现；而普通 CPU 硬件断点最多只能设 4 个。',
-    recipe: `# 4 个以内函数：零修改直接运行 Frida 脚本
+    rootCause: `具体现象：不挂钩时运行正常，一挂 Frida 终端立刻提示 Process terminated，连有意义的崩溃栈都没有（有时故意崩在 0x0 空指针误导排查）。
+底层原因：
+1) 内存与线程特征暴露：Frida 注入会在目标进程加载 frida-agent.so、创建 gmain / gum-js-loop 线程并开 27042 端口；加固巡检线程扫 /proc/self/maps 和 task/*/comm 一旦发现特征，直接调内联 syscall(exit_group) 自杀或写空指针制造崩溃。
+2) Inline Hook 改坏代码段 CRC32：Interceptor.attach 必须把函数头 5~16 字节覆写成跳转指令（如 x86 的 E9 或 ARM64 的 LDR+BR；软件断点也会写 0xCC）；程序算一遍 .text 段 CRC32 发现哪怕 1 个字节变了就清栈闪退。
+3) 硬件断点槽位不足：普通 CPU 硬件断点 (DR0-DR3) 最多只能挂 4 个函数，没法大面积跟踪调用链。`,
+    recipe: `# 4 个以内函数：零字节修改直接运行 Frida JS 脚本
 open samples/anti_frida_smc_lab ; vclock on ; frida load docs/demo_frida_zero_hook.js ; frida run
-# 超过 4 个函数：宿主机一条命令挂载最多 64 个零修改钩子
+# 5~64 个函数：宿主机一条命令挂载最多 64 个页表无痕钩子 (:ret=1 可强改返回值)
 ./nxre hook samples/wild_simd_tls_cipher.so wild_sbox_stream,wild_seal_simd,wild_stage_0,wild_stage_1,wild_stage_2`,
-    outcome: '从操作系统内核层通过硬件寄存器或内存页权限拦截函数执行，目标代码段 1 个字节都不改（modified_bytes=0），代码自检自然通过。'
+    outcome: '沙箱内不注入任何 agent.so 或额外线程；4 点以内走 CPU DR0-DR3，5~64 点走 Ring-0 内核页表执行权限拦截 (#PF)，目标 .text 代码段全程改动字节数为 0 (modified_bytes=0)，CRC32 自检原样通过。'
   },
   {
     id: 'rdtsc_cntvct',
-    cat: 'Frida / Unidbg 常见问题 · 单步追踪超时卡死',
+    cat: 'Frida / GDB 常见问题 · 单步或追踪一开就超时卡死',
     catClass: 'cat-frida',
-    title: '一开指令追踪 (Stalker / Trace) 程序就超时退出或跳进错误分支',
+    title: '全速跑结果正常，但一按 GDB 单步或开启 Frida Stalker 指令追踪就卡死、超时或跳进失败分支',
     verdict: '处理方法：开启 vclock 固定步长虚拟时钟',
     playgroundKey: 'antifrida',
-    rootCause: '程序在关键逻辑前后读取两次 CPU 计时器（RDTSC 或 CNTVCT_EL0）。一旦开启追踪变慢，两次时间差超过阈值就会触发反调试。',
-    recipe: `# x86_64 / Win64 程序开启固定步长虚拟时钟：
+    rootCause: `具体现象：不单步时能过校验，一旦下断点停顿几毫秒或开指令级 Trace，程序立刻判定校验失败或进入死循环。
+底层原因：样本在敏感代码块前后紧挨着放了两条直接读 CPU 硬件时钟计数器的汇编指令（x86 为 RDTSC / RDTSCP，ARM64 为 MRS CNTVCT_EL0）。这两条指令不经过任何 libc 函数，用户态没法 Hook；正常跑过去只需几十周期（如阈值 <= 128 周期），单步停顿或动态重编译插桩会让差值暴涨到几百万周期以上。`,
+    recipe: `# x86_64 / Win64 程序开启固定步长虚拟时钟（每次读时钟固定只加 16 周期）：
 vclock on ; vclock step 16 ; run
-# ARM64 JNI 程序默认已内置固定计时步长 (+16 ticks)：
+# ARM64 JNI 程序已默认接管 CNTVCT_EL0 (+16 ticks)：
 jnitrace signWithGuard "pay=999"`,
-    outcome: '内核接管 CPU 计时指令，不管后台追踪或求解花了多久，每次读取只固定增加 16 个周期，让程序认为运行速度完全正常。'
+    outcome: '内核置位 CR4.TSD 锁死用户态直接读硬件时钟的权限，每次执行 RDTSC 均陷入内核返回按固定步长 (+16 周期) 递增的虚拟计数值；哪怕你在断点上停十分钟，程序测出的耗时依然是 16 周期。'
   },
   {
     id: 'multi_smc',
-    cat: '动态脱壳 · 代码边跑边改写 (SMC)',
+    cat: '动态脱壳 · 代码边跑边原地改写 (SMC)',
     catClass: 'cat-frida',
-    title: '程序运行时在同一块内存反复解密覆盖新代码，事后 Dump 抓不全',
-    verdict: '处理方法：smc arm 自动逐层保存每一波解密代码',
+    title: 'IDA 静态打开是乱码，下软件断点报 SIGILL 非法指令崩溃，等跑完再 Dump 内存又丢了前几层代码',
+    verdict: '处理方法：smc arm 利用 W^X 页表逐层抓拍每一波明文代码',
     playgroundKey: 'antifrida',
-    rootCause: '程序先解密执行第 1 层代码，跑完又在同一个地址覆盖写入第 2 层代码。静态看全是密文，等跑完再导出内存又把第 1 层丢了。',
+    rootCause: `具体现象：核心地址（如 0x04002000）静态看全是加密数据；往里下 0xCC 断点直接触发 SIGILL 崩溃；等跑完再转储内存只剩最后一段收尾逻辑。
+底层原因：样本使用“单缓冲区多波自修改 (Multi-Wave SMC)”——先在 0x04002000 解密跑完第 1 层函数，紧接着在同一个地址原地异或覆盖成第 2 层函数再跑。事后 Dump 自然拿不到已被覆盖的前序层；而提前写入的 0xCC 断点字节会被样本参杂进下一轮异或解密运算里，把解密后的机器码直接算坏。`,
     recipe: `open samples/anti_frida_smc_lab
 vclock on ; smc arm
 smc run HYPERION
 smc waves ; pdc smc_wave_2 ; smc dump 2 disk/smc_wave2.bin`,
-    outcome: '每次某块内存刚写完新代码、准备跳转执行的那一刻，内核自动拍下快照并生成函数名（如 smc_wave_1、smc_wave_2），随时可用 pdc 看任一层的伪 C 代码。'
+    outcome: '内核通过 W^X 页表权限跟踪目标区：写入时关闭执行位 (RW+NX)；每层代码刚写完、CPU 跳过去执行第 1 条指令的瞬间触发 #PF 页异常，内核自动拍下干净快照 (smc_wave_1、smc_wave_2...)，随时可用 pdc 反编译任意一层伪 C。'
   },
   {
-    id: 'live_coredump',
-    cat: 'Frida 常见问题 · 进程禁止附加调试',
-    catClass: 'cat-frida',
-    title: '目标进程禁止 ptrace 挂载，但算法依赖运行后才生成在堆内存里的密钥',
-    verdict: '处理方法：加载离线进程快照 (minidump) + 参数反推',
-    playgroundKey: 'livedump',
-    rootCause: '线上进程不让挂调试器，而只拿静态文件分析又缺了运行期分配在堆内存里的动态会话密钥。',
-    recipe: `minidump load samples/live_heap_session.core
-minidump status ; cont
-angr solve 0x04001051 --ret 0x054ebb8ea8102d1c`,
-    outcome: '把离线转储的 Linux core dump 原封不动映射进沙箱，直接结合堆内存 (0x04802000) 里的现成密钥反推出输入参数 0x5150cafe。'
+    id: 'honeypot',
+    cat: 'Unidbg 常见问题 · 零报错却返回“假签名”',
+    catClass: 'cat-unidbg',
+    title: 'Android .so 模拟运行全程零报错、也拿到了签名字符串，但发给服务端永远提示 401 / 签名无效',
+    verdict: '处理方法：用 jnisolve 对比分支并反推隐藏校验参数',
+    playgroundKey: 'antiunidbg',
+    rootCause: `具体现象：模拟器控制台没有任何报错，JNI 接口也正常吐出了一串格式逼真的签名字符串，但线上服务器 100% 拒收。
+底层原因：风控 .so 检测到某个隐藏校验入参（如前置初始化生成的 32 位校验因子 auth_factor）缺失或环境属性不对时，故意不崩溃、不返回 NULL，而是静默跳进“假签名欺骗分支 (Decoy Branch)”，用假常数算出一串外观几乎一样的假签名（如示例里的 HONEYPOT-FAKE-0000DEAD），单靠普通模拟根本察觉不到。`,
+    recipe: `open samples/arm64_anti_unidbg_demo.so
+jnirun signWithGuard "pay=999"      # 默认隐藏参数填 0，观察到假签名 "HONEYPOT-FAKE-0000DEAD"
+jnisolve signWithGuard "pay=999"    # 自动求逆隐藏参数 -> 0x41504558 ("APEX")，拿到真签名`,
+    outcome: 'jnisolve 自动捕获分支指令上的 32 位算术门控约束（如 ((w3 ^ 0x13572468) * 0x045d9f3b) == 0x8b803610），通过模逆算出隐藏参数 0x41504558 ("APEX") 并重跑核验，直接输出真签名 "NXAPEX-REAL-9C576F0BFE295662"。'
+  },
+  {
+    id: 'rawsvc',
+    cat: 'Unidbg 常见问题 · 补环境繁琐与 SVC #0 / maps 校验失败',
+    catClass: 'cat-unidbg',
+    title: '补完一个 Java 方法又崩下一个，或报 Unimplemented syscall、挂载静态 /proc/self/maps 依然过不了校验',
+    verdict: '处理方法：236 槽自动属性回填 + 内核 SVC #0 与自洽虚拟 /proc',
+    playgroundKey: 'antiunidbg',
+    rootCause: `具体现象：跑 JNI_OnLoad 不停抛缺少 Java 类异常；Hook 了 libc 的 open/fopen 却完全拦不到样本读文件，挂上真机抠出来的 maps 文件依然报错退出。
+底层原因：
+1) 样本不走 libc，直接用内联汇编 MOV X8, #56 ; SVC #0 向内核发系统调用读取 /proc/self/{maps,cmdline,status}。
+2) 跨文件交叉核对：样本先从 cmdline 读包名，再拿当前 PC 指令地址去 maps 里核对自身加载基址所在行是否包含该包名，同时查 status 里的 TracerPid 是否为 0。手工挂真机静态 maps（基址如 7f9b000000-）与模拟器实际加载基址对不上，当场穿帮。`,
+    recipe: `open samples/arm64_anti_unidbg_demo.so
+jnivfs status
+jnivfs cat /proc/self/maps
+jnitrace signWithGuard "pay=999"`,
+    outcome: '内置 236 槽 JNIEnv 自动跑通 RegisterNatives 并推导回填缺失系统属性；内核直接分发 ARM64 SVC #0，并根据当前沙箱真实加载基址 (04000000-) 与包名动态合成完全自洽的虚拟 /proc 文件。'
   },
   {
     id: 'wiped_shdr',
-    cat: '加壳修复 · 节头表被抹除',
+    cat: '加壳修复 · 节头表被抹零导致 IDA 打不开',
     catClass: 'cat-unidbg',
-    title: 'IDA / Ghidra 打开 .so 报错节表损坏，代码段也全是加密乱码',
-    verdict: '处理方法：sofix dump 自动跑完解密并修复 .so',
+    title: '拿到的 .so 拖进 IDA / Ghidra 弹窗报节表损坏 (SHT invalid)，或打开后无函数列表、代码段全是加密乱码',
+    verdict: '处理方法：sofix dump 无痕跑完初始化解密并重建 13 项标准节表',
     playgroundKey: 'sofix',
-    rootCause: '加固工具故意删掉了给反编译器看的 ELF 节头表，并把解密逻辑藏在加载期初始化函数 (DT_INIT_ARRAY) 里。',
+    rootCause: `具体现象：readelf -S 显示节数量为 0 或偏移越界，IDA 报错打不开，强行按二进制加载也看不到任何有效指令。
+底层原因：
+1) Android linker64 加载运行时只看程序头表 (PT_LOAD / PT_DYNAMIC)，不看节头表；加固壳故意把 ELF 头里的 e_shoff / e_shnum 全部抹成 0，专卡依赖节头表解析的 IDA 与 Ghidra。
+2) 磁盘上的代码段本身是加密密文，必须等加载期跑完 DT_INIT_ARRAY 初始化构造函数后才会在内存里解密成真指令，光修文件头不跑解密看到的还是乱码。`,
     recipe: `open samples/corrupted_packed_demo.so
 sofix status
 sofix dump disk/repaired_vault.so
 pdc compute_vault_token`,
-    outcome: '模仿系统加载器先跑完初始化解密函数，再从动态链接信息里反推出完整的 13 个标准节头表，输出一个 IDA 能直接打开、宿主机也能直接调用的干净 .so。'
+    outcome: '内核仅凭 PT_LOAD 将残损 .so 装入干净沙箱，无痕跑完 DT_INIT_ARRAY 把代码段原地解密，再从内存 PT_DYNAMIC 标签反推符号边界、重建 13 个标准 Elf64_Shdr 节区，输出 IDA 能开、宿主机也能 dlopen 的干净 .so。'
+  },
+  {
+    id: 'live_coredump',
+    cat: '反附加对抗 · ptrace 被占且依赖运行期堆密钥',
+    catClass: 'cat-frida',
+    title: 'gdb / frida -p 报 Operation not permitted 挂不上，单拿静态文件跑又因全局堆指针为空而崩溃',
+    verdict: '处理方法：加载离线进程快照 (minidump load) + 堆状态求逆',
+    playgroundKey: 'livedump',
+    rootCause: `具体现象：在线附加调试器被拒绝或触发 TracerPid 自毁；单拿磁盘上的静态二进制调校验函数立刻触发空指针崩溃，符号执行也算不出解。
+底层原因：进程启动时调用了 prctl(PR_SET_DUMPABLE, 0) 或双进程互挂 ptrace 堵死调试接口；同时校验函数内部需要读取登录后才 malloc 分配在堆内存（如 0x04802000）里的动态会话密钥，静态文件里该指针还是 NULL。`,
+    recipe: `minidump load samples/live_heap_session.core
+minidump status ; cont
+angr solve 0x04001051 --ret 0x054ebb8ea8102d1c`,
+    outcome: '无需硬刚在线 ptrace 检测，直接将离线采集的 Linux ET_CORE 转储快照按原虚拟地址恢复进沙箱（堆上 0x04802000 密钥直接就位），立即结合现成堆状态反推出输入参数 0x5150cafe。'
   },
   {
     id: 'c99_forge',
-    cat: '算法复用 · 提取为可编译 C 代码',
+    cat: '算法复用 · 伪代码编不过 / 手抄 C 代码总算不对',
     catClass: 'cat-unidbg',
-    title: '算法看懂了，想把二进制里的函数（含循环、查表、SSE2 或 Win64 .dll）直接转成 C 代码复用',
-    verdict: '处理方法：./nxre slice 导出独立 C99 + 1,000 次随机对拍',
+    title: 'IDA 伪代码直接用 gcc 编不过，照着 -O2 汇编手写改写成 C 代码能编译，但算出的结果跟原程序对不上',
+    verdict: '处理方法：./nxre slice 导出独立 C99 + 1,000 组随机输入硬件对拍',
     playgroundKey: 'wildslice',
-    rootCause: 'IDA 导出的伪代码编不过，手写改写成 C 又极易在位运算、查表或 128 位向量指令上写错一位导致结果全错。',
-    recipe: `# 自动导出独立 C99 代码、调用 gcc 编译 .so 并跑 1000 组随机输入对比原函数：
+    rootCause: `具体现象：复制伪代码编译报满屏 HIBYTE / __ROL4__ / _OWORD 宏错误；花一天手抄成 C 代码，喂同样输入算出的值却跟原 .so 完全不同。
+底层原因：
+1) 32/64 位隐式截断与符号扩展陷阱：x86 写 eax 会自动清零高 32 位，movsx 与 movzx 符号位不同，手写漏一处掩码经多轮循环就会完全失真。
+2) 128 位 SSE2 向量通道易抄反：-O2 常生成 paddd（4 通道并行不进位加）、pshufd 0x4e（通道重排）与向量移位，掩码顺序错一位全错。
+3) 漏抠 .rodata 里的 256 字节 S-Box 查表，或自建沙箱未初始化 Linux fs:[0x28] TLS 栈保护导致原函数刚进门就段错误。`,
+    recipe: `# 自动提取多块循环 + .rodata 常量表 + SSE2 向量为纯 C99，调用 gcc 编译并做 1000 组随机对拍：
 ./nxre slice samples/wild_simd_tls_cipher.so wild_seal_simd -o build/sliced_out --verify 1000
-# Windows x64 .dll 同样一条命令直接转成 Linux 可编译 C 代码：
+# Windows x64 .dll 同样一条命令转成 Linux 原生可编译 C 代码：
 ./nxre slice samples/win64_crypto_sdk.dll ComputeLicenseMac -o build/win64_out --verify 1000`,
-    outcome: '自动把函数控制流、内部子函数和只读常量表（如 256 字节 S-Box）打包生成纯 C99 文件，并在沙箱里用 1,000 组随机输入跟原二进制核对无误后才输出。'
+    outcome: '沙箱原生支持硬件 SSE2 与 fs:[0x28] 栈金丝雀；func_slicer 自动内联 .rodata 查表与 128 位向量通道逻辑生成零依赖 C99，并在宿主机生成 1,000 组随机输入与原二进制逐一比对，100% 零误差才输出。'
+  },
+  {
+    id: 'strip_ollvm',
+    cat: '大型去符号与混淆 · 满屏 sub_xxx 与平坦化死循环',
+    catClass: 'cat-unidbg',
+    title: '发布版程序被 strip 删光符号且含 C++ 虚表跳转，点进核心函数全是几百行 while-switch 平坦化混淆',
+    verdict: '处理方法：unwind/rtti 恢复函数与虚表 + deflat/mba + 页级快照 Fuzz',
+    playgroundKey: 'scale_fuzz',
+    rootCause: `具体现象：readelf -s 显示无符号，满屏都是匿名的 sub_401xxx 和看不出目标的 call [rax+0x18]；核心函数被拍平成几十个并列 case 的巨型 switch 状态机，连加法都被膨胀成 (x^y)+2*(x&y)。
+底层原因：发布编译执行了 strip --strip-all 移除 .symtab，并开启了 OLLVM 控制流平坦化与混合布尔算术 (MBA) 混淆；传统进程级 Fuzz 每轮重启开销大，很难快速撞开多层状态机。`,
+    recipe: `# 1. 从 .eh_frame 异常帧找回 1,067 个无符号函数并并行建索引：
+open samples/commercial_stripped_app.elf ; unwind ; scale bench
+# 2. 还原 C++ 类虚表、去平坦化、化简 MBA 算式并用 4KB 快照 Fuzzer 撞开状态机：
+open samples/cpp_ollvm_lab ; rtti ; deflat ; mba ; fuzz 400 AAAA`,
+    outcome: '利用编译器保留的 .eh_frame/.pdata 精确恢复千级函数边界与 C++ RTTI 虚表；deflat 重连真实控制流、mba 用 256 组真值表化简算式，内置 4KB 脏页快照 Fuzzer 仅需 77 次微秒级回滚即可撞开 4 层状态机拿到 "FUZ!"。'
   }
 ];
 

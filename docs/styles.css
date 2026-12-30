@@ -1345,7 +1345,9 @@ pre {
 }
 
 .diag-root-text {
-  font-size: 0.93rem;
+  font-size: 0.92rem;
+  line-height: 1.65;
+  white-space: pre-line;
   color: var(--text-secondary);
 }
 
