@@ -18,6 +18,7 @@
         <span class="brand-code">v11.0</span>
       </a>
       <nav class="nav-links" aria-label="主导航">
+        <a href="#motivation" id="nav-motivation">设计初衷</a>
         <a href="#playground" id="nav-playground">在线终端</a>
         <a href="#router" id="nav-router">场景选型</a>
         <a href="#enterprise-lab" id="nav-enterprise">核心子系统</a>
@@ -113,6 +114,54 @@
           <div class="hud-caption-bar">
             <span id="hud-caption-text"></span>
             <span class="hud-caption-cmd" id="hud-caption-cmd"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 0: WHY THIS PROJECT — TOOL LIMITATIONS & HISTORICAL WORKAROUNDS -->
+    <section class="section" id="motivation">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-kicker">WHY NEXUS-RE OS</div>
+          <h2 class="section-title">为什么做这个项目：主流工具的局限与以前怎么折腾的</h2>
+          <p class="section-desc">
+            分析无保护的常规程序时，<code>IDA / radare2 + Frida + Unicorn / Unidbg</code> 非常高效；但遇到代码自检、内联系统调用或加壳混淆时，传统用户态工具都会撞上架构边界。
+          </p>
+        </div>
+
+        <div class="advice-grid">
+          <div class="advice-card">
+            <h3>1. Frida 的局限与传统魔改瓶颈</h3>
+            <p>
+              <strong>原生局限</strong>：必须向目标进程注入 <code>frida-agent.so</code>，在 <code>/proc/self/maps</code>、<code>gmain</code> 线程与 <code>27042</code> 端口留下痕迹；<code>Interceptor</code> 改写函数头 5~16 字节机器码，<code>Stalker</code> 又会让执行耗时暴涨。<br />
+              <strong>以前怎么改</strong>：拉源码自编去特征 <code>hluda-server</code>（随机化模块/线程名、改端口、挂 <code>libc</code> 过滤 <code>maps</code>），或刷定制手机内核。但只要还在同一用户态，样本直发 <code>SVC #0</code> 扫匿名 <code>rwxp</code> 页、算一遍 <code>.text</code> 段 <code>CRC32</code>（改 1 字节即自毁）或用两条用户态拦不住的 <code>RDTSC</code> 测时，去特征改版就全线失效；刷机内核又绑死单一硬件。
+            </p>
+          </div>
+
+          <div class="advice-card">
+            <h3>2. Unicorn / Unidbg 的局限与补桩痛点</h3>
+            <p>
+              <strong>原生局限</strong>：<code>Unicorn</code> 只是裸 CPU 解释器，无加载器、文件系统与 JNI；<code>Unidbg</code> 用 Java 封装了 Android 模拟，但缺少硬件页表、分支约束求逆能力，且绑死 Android ARM（遇 Win64 <code>.dll</code> 或 x86 <code>SSE2</code> 库需换工具重搭）。<br />
+              <strong>以前怎么改</strong>：在 Unicorn 手写几百行 Python 映射缺页，或在 Unidbg 继承 <code>AbstractJni</code>“崩一次补一个 Java 桩”、改 <code>SyscallHandler</code> 喂静态假 <code>maps</code>。不仅补桩动辄耗费数天，遇到缺少隐藏参数触发的<strong>静默假签名分支</strong>时，模拟器零报错照跑不误，且跑通后仍绑在 JVM 上无法直接导出纯 C 代码。
+            </p>
+          </div>
+
+          <div class="advice-card">
+            <h3>3. IDA / Ghidra / radare2 的局限与手抄误差</h3>
+            <p>
+              <strong>原生局限</strong>：<code>IDA</code> / <code>Ghidra</code> 强依赖完整 ELF 节头表（<code>Elf64_Shdr</code>），遇到抹零 <code>e_shnum=0</code> 或运行期原地多波自修改（SMC）即报错或显示乱码；<code>radare2</code> 动态调试仍走宿主机用户态 <code>ptrace</code> 与 <code>0xCC</code> 断点，遇到占死 <code>ptrace</code> 的进程同样挂不上；且反编译伪 C 充斥 <code>LODWORD</code> / <code>_OWORD</code> 私有宏，<code>gcc</code> 根本编不过。<br />
+              <strong>以前怎么改</strong>：真机 Dump -&gt; 改开源 <code>SoFixer</code> C++ 源码修头 -&gt; 写 <code>IDAPython</code> / <code>r2pipe</code> 去平坦化 -&gt; 人工看着 <code>-O2</code> <code>XMM</code> 汇编手抄成 C，错一个移位截断就全盘算错。
+            </p>
+          </div>
+
+          <div class="advice-card">
+            <h3>4. 本项目的目的：下沉至 7.1 MB Ring-0 微内核</h3>
+            <p>
+              与其在用户态反复魔改去特征、手写补桩或在五六个工具间倒腾文件，不如用 C/C++ 从零写一个跑在 QEMU 里的<strong>逆向专用微内核系统</strong>，让目标单独跑在干净的 Ring-3 沙箱，由底层 Ring-0 内核统一接管：<br />
+              <strong>替代魔改 Frida</strong>：进程零注入，<code>DR0-DR3</code> + 64 槽页表钩子实现代码 <strong>0 字节修改</strong>，<code>CR4.TSD</code> 固定计时步长，<code>W^X</code> 逐层抓拍自修改代码；<br />
+              <strong>替代手工补桩与手抄 C</strong>：内核原生分发 <code>SVC #0</code>、合成自洽 <code>/proc</code>、236 槽 JNI 自动回填、<code>jnisolve</code> 求逆识破假签名，并支持宿主机一条 <code>./nxre slice</code> 导出零依赖 C99 源码完成 <strong>1,000 组随机输入硬件对拍</strong>。
+            </p>
           </div>
         </div>
       </div>
