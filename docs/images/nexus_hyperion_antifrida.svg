@@ -1,311 +1,123 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" width="1200" height="620">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 524" width="1200" height="524">
+
   <defs>
-    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FAFBFD"/>
-      <stop offset="52%" stop-color="#F8FAFC"/>
-      <stop offset="100%" stop-color="#EEF3F9"/>
-    </linearGradient>
-    <linearGradient id="blue-soft" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#EFF6FF"/>
-      <stop offset="100%" stop-color="#DBEAFE" stop-opacity="0.5"/>
-    </linearGradient>
-    <linearGradient id="emerald-soft" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#ECFDF5"/>
-      <stop offset="100%" stop-color="#D1FAE5" stop-opacity="0.5"/>
-    </linearGradient>
-    <linearGradient id="purple-soft" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#F5F3FF"/>
-      <stop offset="100%" stop-color="#EDE9FE" stop-opacity="0.55"/>
-    </linearGradient>
-    <linearGradient id="bar-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#FFFFFF"/>
-      <stop offset="50%" stop-color="#F8FAFC"/>
-      <stop offset="100%" stop-color="#FFFFFF"/>
-    </linearGradient>
-    <linearGradient id="tri-accent" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#2563EB"/>
-      <stop offset="50%" stop-color="#059669"/>
-      <stop offset="100%" stop-color="#7C3AED"/>
-    </linearGradient>
-    <filter id="card-shadow" x="-6%" y="-6%" width="112%" height="116%">
-      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#0F172A" flood-opacity="0.055"/>
-      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#0F172A" flood-opacity="0.035"/>
-    </filter>
-    <filter id="glow-dot" x="-60%" y="-60%" width="220%" height="220%">
-      <feGaussianBlur stdDeviation="2.1" result="blur"/>
-      <feMerge>
-        <feMergeNode in="blur"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
-    <marker id="arrow-blue" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
-      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#2563EB"/>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#F1F5F9" stroke-width="1"/>
+    </pattern>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#64748B"/>
     </marker>
-    <marker id="arrow-sky" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
-      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#0284C7"/>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#1D4ED8"/>
     </marker>
-    <marker id="arrow-emerald" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
-      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#059669"/>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#0F766E"/>
     </marker>
-    <marker id="arrow-teal" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
-      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#0D9488"/>
+    <marker id="arr-rust" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#B45309"/>
     </marker>
-    <marker id="arrow-purple" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
-      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#7C3AED"/>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#B91C1C"/>
     </marker>
+    <style>
+      .sans { font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+      .mono { font-family: 'JetBrains Mono', 'SFMono-Regular', 'Menlo', 'Consolas', monospace; }
+      .bus-flow { stroke-dasharray: 6 5; animation: dashMove 1.8s linear infinite; }
+      .bus-flow-rev { stroke-dasharray: 6 5; animation: dashMoveRev 1.8s linear infinite; }
+      @keyframes dashMove { to { stroke-dashoffset: -22; } }
+      @keyframes dashMoveRev { to { stroke-dashoffset: 22; } }
+    </style>
   </defs>
 
-  <style>
-    .sans { font-family: Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif; }
-    .mono { font-family: 'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, 'Liberation Mono', monospace; }
-    .flow-line {
-      stroke-dasharray: 5 5;
-      animation: dashFlow 1.35s linear infinite;
-    }
-    .pulse-ring {
-      transform-box: fill-box;
-      transform-origin: center;
-      animation: pulseScale 2.4s ease-out infinite;
-    }
-    @keyframes dashFlow {
-      to { stroke-dashoffset: -20; }
-    }
-    @keyframes pulseScale {
-      0%   { transform: scale(0.85); opacity: 0.85; }
-      70%  { transform: scale(2.15); opacity: 0; }
-      100% { transform: scale(2.15); opacity: 0; }
-    }
-  </style>
-
-  <!-- Outer Light-Theme Canvas -->
-  <rect x="2" y="2" width="1196" height="616" rx="22" fill="url(#bg-grad)" stroke="#DCE4F0" stroke-width="1.5"/>
-
-  <!-- Top Header Card -->
-  <g filter="url(#card-shadow)">
-    <rect x="24" y="16" width="1152" height="76" rx="16" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2"/>
-    <circle cx="48" cy="42" r="5.5" fill="#2563EB" opacity="0.28" class="pulse-ring"/>
-    <circle cx="48" cy="42" r="3.5" fill="#2563EB"/>
-
-    <text x="64" y="48" class="sans" font-size="19.5" font-weight="800" fill="#0F172A">NEXUS-RE OS v9.0 HYPERION // 超越用户态 Frida 的三大 Ring-0 破局架构</text>
-    <text x="64" y="73" class="sans" font-size="12" fill="#64748B">Live-Dump 零注入内存快照桥接  ·  Frida 语法零字节 DR0-DR3 硬件 Hook DSL  ·  CR4.TSD 虚拟时钟欺骗与 W⊕X 自修改代码多波脱壳</text>
-
-    <rect x="892" y="26" width="132" height="24" rx="12" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
-    <text x="958" y="42" text-anchor="middle" class="mono" font-size="10.8" font-weight="700" fill="#2563EB">RING-0 STEALTH</text>
-
-    <rect x="1032" y="26" width="128" height="24" rx="12" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1"/>
-    <text x="1096" y="42" text-anchor="middle" class="mono" font-size="10.8" font-weight="700" fill="#059669">ZERO-FOOTPRINT</text>
-  </g>
-
-  <!-- Cross-Lane & Convergence Flow Connectors -->
-  <path id="lane-12" d="M 392 316 L 414 316" fill="none" stroke="#2563EB" stroke-width="2" class="flow-line" marker-end="url(#arrow-blue)"/>
-  <path id="lane-23" d="M 784 316 L 806 316" fill="none" stroke="#059669" stroke-width="2" class="flow-line" marker-end="url(#arrow-emerald)"/>
-  <path id="conv-1" d="M 208 526 L 208 546" fill="none" stroke="#2563EB" stroke-width="2.2" class="flow-line" marker-end="url(#arrow-blue)"/>
-  <path id="conv-2" d="M 600 526 L 600 546" fill="none" stroke="#059669" stroke-width="2.2" class="flow-line" marker-end="url(#arrow-emerald)"/>
-  <path id="conv-3" d="M 992 526 L 992 546" fill="none" stroke="#7C3AED" stroke-width="2.2" class="flow-line" marker-end="url(#arrow-purple)"/>
-
-  <!-- ===================================================================== -->
-  <!-- CARD 1: Live-Dump-to-NEXUS Zero-Injection Snapshot Bridge (Blue)      -->
-  <!-- ===================================================================== -->
-  <g filter="url(#card-shadow)">
-    <rect x="24" y="108" width="368" height="418" rx="16" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.5"/>
-    <rect x="24" y="108" width="368" height="38" rx="16" fill="url(#blue-soft)"/>
-    <text x="40" y="132" class="sans" font-size="14" font-weight="800" fill="#1D4ED8">01. Live-Dump 离线进程快照水合</text>
-    <rect x="314" y="117" width="64" height="20" rx="10" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1"/>
-    <text x="346" y="131" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#2563EB">NXMD v1</text>
-  </g>
-
-  <!-- Card 1 Step 01 -->
-  <rect x="38" y="158" width="340" height="92" rx="11" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
-  <rect x="38" y="158" width="5" height="92" rx="2.5" fill="#2563EB"/>
-  <text x="52" y="178" class="sans" font-size="12.5" font-weight="800" fill="#0F172A">01 · 真机进程零注入内存快照捕获</text>
-  <rect x="52" y="186" width="314" height="22" rx="5" fill="#EFF6FF"/>
-  <text x="60" y="201" class="mono" font-size="10.5" font-weight="700" fill="#2563EB">ELF64 ET_CORE / NXMD v1 · Heap 0x04802000</text>
-  <text x="52" y="223" class="sans" font-size="11.5" fill="#334155">• 捕获真机 Heap 0x04802000 + Regs + Stack 现场</text>
-  <text x="52" y="241" class="sans" font-size="11.5" fill="#334155">• 免插桩、零 Agent 驻留，彻底避开在线风控检测</text>
-
-  <path id="c1-f1" d="M 208 250 L 208 268" fill="none" stroke="#2563EB" stroke-width="2" class="flow-line" marker-end="url(#arrow-blue)"/>
-
-  <!-- Card 1 Step 02 -->
-  <rect x="38" y="270" width="340" height="92" rx="11" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
-  <rect x="38" y="270" width="5" height="92" rx="2.5" fill="#0284C7"/>
-  <text x="52" y="290" class="sans" font-size="12.5" font-weight="800" fill="#0F172A">02 · Ring-0 沙箱原址水合与符号缝合</text>
-  <rect x="52" y="298" width="314" height="22" rx="5" fill="#F0F9FF"/>
-  <text x="60" y="313" class="mono" font-size="10.5" font-weight="700" fill="#0284C7">coredump load -&gt; SessionVaultCtx 内存挂载</text>
-  <text x="52" y="335" class="sans" font-size="11.5" fill="#334155">• 自动叠加磁盘静态 ELF 符号与实时动态高熵堆页</text>
-  <text x="52" y="353" class="sans" font-size="11.5" fill="#334155">• 完整复原 g_live_session_ptr 动态会话密钥指针</text>
-
-  <path id="c1-f2" d="M 208 362 L 208 380" fill="none" stroke="#0284C7" stroke-width="2" class="flow-line" marker-end="url(#arrow-sky)"/>
-
-  <!-- Card 1 Step 03 -->
-  <rect x="38" y="382" width="340" height="96" rx="11" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
-  <rect x="38" y="382" width="5" height="96" rx="2.5" fill="#059669"/>
-  <text x="52" y="402" class="sans" font-size="12.5" font-weight="800" fill="#0F172A">03 · 离线时光倒带 &amp; 堆密钥符号反解</text>
-  <rect x="52" y="410" width="314" height="22" rx="5" fill="#ECFDF5"/>
-  <text x="60" y="425" class="mono" font-size="10.5" font-weight="700" fill="#059669">Time-Travel rstep + angr Claripy 64-bit SAT</text>
-  <text x="52" y="447" class="sans" font-size="11.5" fill="#334155">• 离线无限重放回溯，无视心跳超时与服务端封禁</text>
-  <text x="52" y="466" class="sans" font-size="11.5" font-weight="700" fill="#047857">• 直接读取实时堆密钥 0x04802000 反解输入参数 Nonce</text>
-
-  <!-- Card 1 Footer Pill -->
-  <rect x="38" y="488" width="340" height="26" rx="8" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
-  <text x="208" y="505" text-anchor="middle" class="mono" font-size="10.8" font-weight="700" fill="#1D4ED8">[PASS] LIVE_DUMP_SESSION_OK · 0 注入复现</text>
-
-  <!-- ===================================================================== -->
-  <!-- CARD 2: Zero-Footprint Frida Hook DSL (Emerald)                       -->
-  <!-- ===================================================================== -->
-  <g filter="url(#card-shadow)">
-    <rect x="416" y="108" width="368" height="418" rx="16" fill="#FFFFFF" stroke="#A7F3D0" stroke-width="1.5"/>
-    <rect x="416" y="108" width="368" height="38" rx="16" fill="url(#emerald-soft)"/>
-    <text x="432" y="132" class="sans" font-size="14" font-weight="800" fill="#047857">02. DR0-DR3 零字节 Frida 钩子引擎</text>
-    <rect x="702" y="117" width="68" height="20" rx="10" fill="#FFFFFF" stroke="#A7F3D0" stroke-width="1"/>
-    <text x="736" y="131" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#059669">DR0-DR3</text>
-  </g>
-
-  <!-- Card 2 Step 01 -->
-  <rect x="430" y="158" width="340" height="92" rx="11" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
-  <rect x="430" y="158" width="5" height="92" rx="2.5" fill="#059669"/>
-  <text x="444" y="178" class="sans" font-size="12.5" font-weight="800" fill="#0F172A">01 · 原生 Frida 语法转译内核热插件</text>
-  <rect x="444" y="186" width="314" height="22" rx="5" fill="#ECFDF5"/>
-  <text x="452" y="201" class="mono" font-size="10.5" font-weight="700" fill="#059669">Interceptor.attach / nxfrida2rpl.py -&gt; .rpl</text>
-  <text x="444" y="223" class="sans" font-size="11.5" fill="#334155">• 完整兼容 onEnter(args) 与 onLeave(retval) 语法</text>
-  <text x="444" y="241" class="sans" font-size="11.5" fill="#334155">• COM2 免重启毫秒级热加载，目标进程空间零驻留</text>
-
-  <path id="c2-f1" d="M 600 250 L 600 268" fill="none" stroke="#059669" stroke-width="2" class="flow-line" marker-end="url(#arrow-emerald)"/>
-
-  <!-- Card 2 Step 02 -->
-  <rect x="430" y="270" width="340" height="92" rx="11" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
-  <rect x="430" y="270" width="5" height="92" rx="2.5" fill="#0D9488"/>
-  <text x="444" y="290" class="sans" font-size="12.5" font-weight="800" fill="#0F172A">02 · 硬件执行陷阱 + 返回栈无痕劫持</text>
-  <rect x="444" y="298" width="314" height="22" rx="5" fill="#F0FDFA"/>
-  <text x="452" y="313" class="mono" font-size="10.5" font-weight="700" fill="#0D9488">DR0-DR3 #DB Trap + Ret-Stack Watch</text>
-  <text x="444" y="335" class="sans" font-size="11.5" fill="#334155">• CPU 硬件寄存器触发 #DB，绝不覆写 0xCC / 0xE9</text>
-  <text x="444" y="353" class="sans" font-size="11.5" fill="#334155">• 自动监控返回栈顶并在函数出口执行 retval.replace</text>
-
-  <path id="c2-f2" d="M 600 362 L 600 380" fill="none" stroke="#0D9488" stroke-width="2" class="flow-line" marker-end="url(#arrow-teal)"/>
-
-  <!-- Card 2 Step 03 -->
-  <rect x="430" y="382" width="340" height="96" rx="11" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
-  <rect x="430" y="382" width="5" height="96" rx="2.5" fill="#047857"/>
-  <text x="444" y="402" class="sans" font-size="12.5" font-weight="800" fill="#0F172A">03 · 代码段零字节修改免疫全段自校验</text>
-  <rect x="444" y="410" width="314" height="22" rx="5" fill="#ECFDF5"/>
-  <text x="452" y="425" class="mono" font-size="10.5" font-weight="700" fill="#047857">.text 0 Byte 修改 · IEEE CRC32=0x52748084</text>
-  <text x="444" y="447" class="sans" font-size="11.5" fill="#334155">• 彻底规避 Inline Trampoline 机器码扫描与完整性哨兵</text>
-  <text x="444" y="466" class="sans" font-size="11.5" font-weight="800" fill="#047857">• 运行时 .text CRC32 自校验 100% 原样通过</text>
-
-  <!-- Card 2 Footer Pill -->
-  <rect x="430" y="488" width="340" height="26" rx="8" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1"/>
-  <text x="600" y="505" text-anchor="middle" class="mono" font-size="10.8" font-weight="700" fill="#047857">[PASS] GUARD-1 TEXT_CRC_OK · 0 Byte Patch</text>
-
-  <!-- ===================================================================== -->
-  <!-- CARD 3: CR4.TSD Virtual Clock + W^X Multi-Wave SMC Unpacker (Purple)  -->
-  <!-- ===================================================================== -->
-  <g filter="url(#card-shadow)">
-    <rect x="808" y="108" width="368" height="418" rx="16" fill="#FFFFFF" stroke="#DDD6FE" stroke-width="1.5"/>
-    <rect x="808" y="108" width="368" height="38" rx="16" fill="url(#purple-soft)"/>
-    <text x="824" y="132" class="sans" font-size="13.8" font-weight="800" fill="#6D28D9">03. CR4.TSD 虚拟时钟与 W^X SMC 捕获</text>
-  </g>
-
-  <!-- Card 3 Step 01 -->
-  <rect x="822" y="158" width="340" height="92" rx="11" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
-  <rect x="822" y="158" width="5" height="92" rx="2.5" fill="#7C3AED"/>
-  <text x="836" y="178" class="sans" font-size="12.5" font-weight="800" fill="#0F172A">01 · CR4.TSD 确定性虚拟时钟欺骗</text>
-  <rect x="836" y="186" width="314" height="22" rx="5" fill="#F5F3FF"/>
-  <text x="844" y="201" class="mono" font-size="10.5" font-weight="700" fill="#7C3AED">CR4.TSD -&gt; Ring-3 RDTSC #GP (Δ=16 cycles)</text>
-  <text x="836" y="223" class="sans" font-size="11.5" fill="#334155">• Ring-0 拦截所有用户态 RDTSC 并返回恒定虚拟步进</text>
-  <text x="836" y="241" class="sans" font-size="11.5" fill="#334155">• 恒定步进 Δ=16 (&lt;=128) 秒过紧致双 RDTSC 时间差探针</text>
-
-  <path id="c3-f1" d="M 992 250 L 992 268" fill="none" stroke="#7C3AED" stroke-width="2" class="flow-line" marker-end="url(#arrow-purple)"/>
-
-  <!-- Card 3 Step 02 -->
-  <rect x="822" y="270" width="340" height="92" rx="11" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
-  <rect x="822" y="270" width="5" height="92" rx="2.5" fill="#8B5CF6"/>
-  <text x="836" y="290" class="sans" font-size="12.5" font-weight="800" fill="#0F172A">02 · 4-KiB 页表 W⊕X 硬件乒乓监控</text>
-  <rect x="836" y="298" width="314" height="22" rx="5" fill="#F5F3FF"/>
-  <text x="844" y="313" class="mono" font-size="10.5" font-weight="700" fill="#6D28D9">4-KiB PTE: RW+NX &lt;-&gt; RO+EXEC #PF Ping-Pong</text>
-  <text x="836" y="335" class="sans" font-size="11.5" fill="#334155">• WRITE-&gt;EXEC #PF 瞬时抓取刚解密完成的纯净指令页</text>
-  <text x="836" y="353" class="sans" font-size="11.5" fill="#334155">• EXEC-&gt;WRITE #PF 自动翻转权限捕捉原址下一波覆写</text>
-
-  <path id="c3-f2" d="M 992 362 L 992 380" fill="none" stroke="#7C3AED" stroke-width="2" class="flow-line" marker-end="url(#arrow-purple)"/>
-
-  <!-- Card 3 Step 03 -->
-  <rect x="822" y="382" width="340" height="96" rx="11" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
-  <rect x="822" y="382" width="5" height="96" rx="2.5" fill="#059669"/>
-  <text x="836" y="402" class="sans" font-size="12.5" font-weight="800" fill="#0F172A">03 · 多波自修改代码快照直出 F6 伪 C</text>
-  <rect x="836" y="410" width="314" height="22" rx="5" fill="#ECFDF5"/>
-  <text x="844" y="425" class="mono" font-size="10.5" font-weight="700" fill="#059669">Wave #1 (^0x5A) -&gt; Wave #2 (^0xA5) -&gt; F6 伪 C</text>
-  <text x="836" y="447" class="sans" font-size="11.5" fill="#334155">• 逐波独立存档被二次覆写销毁的历史 SMC 动态镜像层</text>
-  <text x="836" y="466" class="sans" font-size="11.5" font-weight="700" fill="#6D28D9">• 任意动态自修改层一键送入 Hex-Lift 直出 F6 伪 C</text>
-
-  <!-- Card 3 Footer Pill -->
-  <rect x="822" y="488" width="340" height="26" rx="8" fill="#F5F3FF" stroke="#DDD6FE" stroke-width="1"/>
-  <text x="992" y="505" text-anchor="middle" class="mono" font-size="10.8" font-weight="700" fill="#6D28D9">[PASS] VCLOCK Δ=16 · SMC Wave #1/#2 脱壳</text>
-
-  <!-- ===================================================================== -->
-  <!-- BOTTOM UNIFIED SUMMARY BAR                                            -->
-  <!-- ===================================================================== -->
-  <g filter="url(#card-shadow)">
-    <rect x="24" y="548" width="1152" height="54" rx="14" fill="url(#bar-grad)" stroke="#CBD5E1" stroke-width="1.3"/>
-    <rect x="24" y="548" width="1152" height="3.5" rx="2" fill="url(#tri-accent)">
-      <animate attributeName="opacity" values="0.72;1;0.72" dur="2.8s" repeatCount="indefinite"/>
-    </rect>
-    <rect x="38" y="562" width="146" height="28" rx="8" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
-    <text x="111" y="580" text-anchor="middle" class="mono" font-size="11" font-weight="800" fill="#1D4ED8">HYPERION vs DBI</text>
-    <text x="198" y="580" class="sans" font-size="12.8" font-weight="700" fill="#0F172A">对比 Frida 用户态寄生 DBI：0 进程内 Agent 注入 · 0 代码段字节破坏 · 0 时间戳膨胀 · 离线可确定性重放与 C99/Python3/Mini-ISO 交付</text>
-  </g>
-
-  <!-- 60fps Animated Signal Pulses -->
-  <circle r="3.6" fill="#2563EB" filter="url(#glow-dot)">
-    <animateMotion dur="1.3s" begin="0s" repeatCount="indefinite">
-      <mpath href="#c1-f1"/>
-    </animateMotion>
-  </circle>
-  <circle r="3.6" fill="#0284C7" filter="url(#glow-dot)">
-    <animateMotion dur="1.3s" begin="0.45s" repeatCount="indefinite">
-      <mpath href="#c1-f2"/>
-    </animateMotion>
-  </circle>
-  <circle r="3.6" fill="#059669" filter="url(#glow-dot)">
-    <animateMotion dur="1.3s" begin="0.15s" repeatCount="indefinite">
-      <mpath href="#c2-f1"/>
-    </animateMotion>
-  </circle>
-  <circle r="3.6" fill="#0D9488" filter="url(#glow-dot)">
-    <animateMotion dur="1.3s" begin="0.6s" repeatCount="indefinite">
-      <mpath href="#c2-f2"/>
-    </animateMotion>
-  </circle>
-  <circle r="3.6" fill="#7C3AED" filter="url(#glow-dot)">
-    <animateMotion dur="1.3s" begin="0.3s" repeatCount="indefinite">
-      <mpath href="#c3-f1"/>
-    </animateMotion>
-  </circle>
-  <circle r="3.6" fill="#7C3AED" filter="url(#glow-dot)">
-    <animateMotion dur="1.3s" begin="0.75s" repeatCount="indefinite">
-      <mpath href="#c3-f2"/>
-    </animateMotion>
-  </circle>
-  <circle r="3.8" fill="#2563EB" filter="url(#glow-dot)">
-    <animateMotion dur="1.2s" begin="0.2s" repeatCount="indefinite">
-      <mpath href="#lane-12"/>
-    </animateMotion>
-  </circle>
-  <circle r="3.8" fill="#059669" filter="url(#glow-dot)">
-    <animateMotion dur="1.2s" begin="0.7s" repeatCount="indefinite">
-      <mpath href="#lane-23"/>
-    </animateMotion>
-  </circle>
-  <circle r="3.8" fill="#2563EB" filter="url(#glow-dot)">
-    <animateMotion dur="1.25s" begin="0.1s" repeatCount="indefinite">
-      <mpath href="#conv-1"/>
-    </animateMotion>
-  </circle>
-  <circle r="3.8" fill="#059669" filter="url(#glow-dot)">
-    <animateMotion dur="1.25s" begin="0.5s" repeatCount="indefinite">
-      <mpath href="#conv-2"/>
-    </animateMotion>
-  </circle>
-  <circle r="3.8" fill="#7C3AED" filter="url(#glow-dot)">
-    <animateMotion dur="1.25s" begin="0.9s" repeatCount="indefinite">
-      <mpath href="#conv-3"/>
-    </animateMotion>
-  </circle>
+  <rect width="1200" height="524" fill="#FFFFFF"/>
+  <rect x="0.5" y="0.5" width="1199" height="523" fill="url(#grid)" stroke="#CBD5E1" stroke-width="1"/>
+  <rect x="1" y="1" width="1198" height="56" fill="#F8FAFC"/>
+  <line x1="1" y1="57" x2="1199" y2="57" stroke="#CBD5E1" stroke-width="1"/>
+  <rect x="20" y="15" width="4" height="28" fill="#1E40AF"/>
+  <text x="34" y="28" class="sans" font-size="15" font-weight="700" fill="#0F172A" text-anchor="start">FIG 02  |  内核态无痕拦截、虚拟时钟与自修改代码捕获原理</text>
+  <text x="34" y="46" class="sans" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start">对比传统用户态注入的暴露点，展示如何利用 CPU 页表异常与控制寄存器在代码段零修改前提下完成观测</text>
+  <rect x="951.6" y="18" width="228.4" height="22" rx="3" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1"/>
+  <text x="1065.79" y="32.8" class="mono" font-size="10.5" font-weight="600" fill="#334155" text-anchor="middle">anti_frida.rpl | smc_unpacker.rpl</text>
+  <rect x="20" y="70" width="1160" height="116" rx="4" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+  <text x="32" y="88" class="mono" font-size="10.5" font-weight="700" fill="#991B1B" text-anchor="start">USER-SPACE INJECTION FAILURE MODE  (传统进程内 Hook 被风控识别的三个原因)</text>
+  <rect x="36" y="98" width="360" height="76" rx="4" fill="#FFFFFF" stroke="#FCA5A5" stroke-width="1.1"/>
+  <path d="M 36.5 124 L 36.5 102 Q 36.5 98.5 40 98.5 L 392 98.5 Q 395.5 98.5 395.5 102 L 395.5 124 Z" fill="#FEF2F2"/>
+  <line x1="36" y1="124" x2="396" y2="124" stroke="#FCA5A5" stroke-width="1"/>
+  <text x="46" y="115.5" class="sans" font-size="12" font-weight="700" fill="#991B1B" text-anchor="start">1. 内存映射与线程暴露</text>
+  <text x="386" y="115" class="mono" font-size="10" font-weight="600" fill="#475569" text-anchor="end">PROCFS</text>
+  <text x="46" y="141" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">注入代理库后在 <tspan class="mono" font-size="10.6" font-weight="600" fill="#0F172A">/proc/self/maps</tspan> 留下模块路径，</text>
+  <text x="46" y="158.5" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">监听端口 (27042) 与附加线程名可直接被遍历检出</text>
+  <rect x="420" y="98" width="360" height="76" rx="4" fill="#FFFFFF" stroke="#FCA5A5" stroke-width="1.1"/>
+  <path d="M 420.5 124 L 420.5 102 Q 420.5 98.5 424 98.5 L 776 98.5 Q 779.5 98.5 779.5 102 L 779.5 124 Z" fill="#FEF2F2"/>
+  <line x1="420" y1="124" x2="780" y2="124" stroke="#FCA5A5" stroke-width="1"/>
+  <text x="430" y="115.5" class="sans" font-size="12" font-weight="700" fill="#991B1B" text-anchor="start">2. 代码段字节篡改</text>
+  <text x="770" y="115" class="mono" font-size="10" font-weight="600" fill="#475569" text-anchor="end">CRC32</text>
+  <text x="430" y="141" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">Inline Hook 需向目标函数头部写入 <tspan class="mono" font-size="10.6" font-weight="600" fill="#0F172A">0xE9 / BR X16</tspan>，</text>
+  <text x="430" y="158.5" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">样本自校验 <tspan class="mono" font-size="10.6" font-weight="600" fill="#0F172A">.text</tspan> 哈希值时立即发现字节不匹配</text>
+  <rect x="804" y="98" width="360" height="76" rx="4" fill="#FFFFFF" stroke="#FCA5A5" stroke-width="1.1"/>
+  <path d="M 804.5 124 L 804.5 102 Q 804.5 98.5 808 98.5 L 1160 98.5 Q 1163.5 98.5 1163.5 102 L 1163.5 124 Z" fill="#FEF2F2"/>
+  <line x1="804" y1="124" x2="1164" y2="124" stroke="#FCA5A5" stroke-width="1"/>
+  <text x="814" y="115.5" class="sans" font-size="12" font-weight="700" fill="#991B1B" text-anchor="start">3. 指令耗时与离线指针失效</text>
+  <text x="1154" y="115" class="mono" font-size="10" font-weight="600" fill="#475569" text-anchor="end">RDTSC</text>
+  <text x="814" y="141" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">插桩代理放大两条 <tspan class="mono" font-size="10.6" font-weight="600" fill="#0F172A">RDTSC</tspan> 之间的时钟差触发超时；</text>
+  <text x="814" y="158.5" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">离线切片缺少运行时 <tspan class="mono" font-size="10.6" font-weight="600" fill="#0F172A">malloc</tspan> 堆表导致空指针崩溃</text>
+  <line x1="20" y1="204" x2="1180" y2="204" stroke="#1E40AF" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <rect x="351.5" y="193" width="496.9" height="22" rx="3" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1"/>
+  <text x="600.0" y="207.8" class="mono" font-size="10.5" font-weight="600" fill="#1E3A8A" text-anchor="middle">CPU PRIVILEGE BOUNDARY  //  CPL=3 TARGET  &lt;---&gt;  CPL=0 KERNEL TRAP HANDLERS</text>
+  <rect x="20" y="238" width="1160" height="248" rx="4" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+  <text x="32" y="256" class="mono" font-size="10.5" font-weight="700" fill="#1E3A8A" text-anchor="start">RING-0 HARDWARE TRAP MECHANISMS  (内核态硬件拦截与离线堆状态补齐)</text>
+  <rect x="36" y="268" width="276" height="202" rx="4" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1.1"/>
+  <path d="M 36.5 294 L 36.5 272 Q 36.5 268.5 40 268.5 L 308 268.5 Q 311.5 268.5 311.5 272 L 311.5 294 Z" fill="#EFF6FF"/>
+  <line x1="36" y1="294" x2="312" y2="294" stroke="#93C5FD" stroke-width="1"/>
+  <text x="46" y="285.5" class="sans" font-size="12" font-weight="700" fill="#1E3A8A" text-anchor="start">64 槽页表断点 + DR0-DR3</text>
+  <text x="302" y="285" class="mono" font-size="10" font-weight="600" fill="#475569" text-anchor="end">#PF / #DB</text>
+  <text x="46" y="311" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">清除目标 4KB 页 <tspan class="mono" font-size="10.6" font-weight="600" fill="#0F172A">PTE_P/NX</tspan> 位</text>
+  <text x="46" y="328.5" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">执行到目标地址触发 <tspan class="mono" font-size="10.6" font-weight="600" fill="#0F172A">#PF</tspan> 进内核</text>
+  <text x="46" y="346.0" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start"><tspan class="mono" font-size="10.6" font-weight="600" fill="#0F172A">.text</tspan> 改动字节数为 0，哈希不变</text>
+  <rect x="44" y="356.5" width="260" height="56.5" rx="3" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="50" y="370.5" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">pghook &lt;addr&gt;</text>
+  <text x="50" y="386.0" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">frida stalk &lt;fn&gt;</text>
+  <text x="50" y="401.5" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">modified_bytes == 0</text>
+  <rect x="320" y="268" width="276" height="202" rx="4" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1.1"/>
+  <path d="M 320.5 294 L 320.5 272 Q 320.5 268.5 324 268.5 L 592 268.5 Q 595.5 268.5 595.5 272 L 595.5 294 Z" fill="#EFF6FF"/>
+  <line x1="320" y1="294" x2="596" y2="294" stroke="#93C5FD" stroke-width="1"/>
+  <text x="330" y="285.5" class="sans" font-size="12" font-weight="700" fill="#1E3A8A" text-anchor="start">CR4.TSD 虚拟单调时钟</text>
+  <text x="586" y="285" class="mono" font-size="10" font-weight="600" fill="#475569" text-anchor="end">#GP TRAP</text>
+  <text x="330" y="311" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">置位 <tspan class="mono" font-size="10.6" font-weight="600" fill="#0F172A">CR4.TSD</tspan> 锁死用户态读时钟</text>
+  <text x="330" y="328.5" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">每次 <tspan class="mono" font-size="10.6" font-weight="600" fill="#0F172A">RDTSC</tspan> 陷入 <tspan class="mono" font-size="10.6" font-weight="600" fill="#0F172A">#GP</tspan> 由内核接管</text>
+  <text x="330" y="346.0" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">按固定步长返回虚拟周期，消除抖动</text>
+  <rect x="328" y="356.5" width="260" height="56.5" rx="3" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="334" y="370.5" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">vclock on</text>
+  <text x="334" y="386.0" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">vclock step 16</text>
+  <text x="334" y="401.5" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">delta_tsc == 16 cyc</text>
+  <rect x="604" y="268" width="276" height="202" rx="4" fill="#FFFFFF" stroke="#5EEAD4" stroke-width="1.1"/>
+  <path d="M 604.5 294 L 604.5 272 Q 604.5 268.5 608 268.5 L 876 268.5 Q 879.5 268.5 879.5 272 L 879.5 294 Z" fill="#F0FDFA"/>
+  <line x1="604" y1="294" x2="880" y2="294" stroke="#5EEAD4" stroke-width="1"/>
+  <text x="614" y="285.5" class="sans" font-size="12" font-weight="700" fill="#115E59" text-anchor="start">W^X 页权限自修改代码捕获</text>
+  <text x="870" y="285" class="mono" font-size="10" font-weight="600" fill="#475569" text-anchor="end">SMC WAVE</text>
+  <text x="614" y="311" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">写入页设为 <tspan class="mono" font-size="10.6" font-weight="600" fill="#0F172A">RW+NX</tspan>，跳入执行即 <tspan class="mono" font-size="10.6" font-weight="600" fill="#0F172A">#PF</tspan></text>
+  <text x="614" y="328.5" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">内核在跳转瞬间自动保存明文指令快照</text>
+  <text x="614" y="346.0" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">切换为 <tspan class="mono" font-size="10.6" font-weight="600" fill="#0F172A">RO+X</tspan> 放行，支持多层连续脱壳</text>
+  <rect x="612" y="356.5" width="260" height="56.5" rx="3" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="618" y="370.5" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">smc arm 0x04000000</text>
+  <text x="618" y="386.0" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">smc run -&gt; Wave #1..N</text>
+  <text x="618" y="401.5" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">smc dump 2 out.bin</text>
+  <rect x="888" y="268" width="276" height="202" rx="4" fill="#FFFFFF" stroke="#5EEAD4" stroke-width="1.1"/>
+  <path d="M 888.5 294 L 888.5 272 Q 888.5 268.5 892 268.5 L 1160 268.5 Q 1163.5 268.5 1163.5 272 L 1163.5 294 Z" fill="#F0FDFA"/>
+  <line x1="888" y1="294" x2="1164" y2="294" stroke="#5EEAD4" stroke-width="1"/>
+  <text x="898" y="285.5" class="sans" font-size="12" font-weight="700" fill="#115E59" text-anchor="start">ET_CORE 离线堆内存回填</text>
+  <text x="1154" y="285" class="mono" font-size="10" font-weight="600" fill="#475569" text-anchor="end">CORE DUMP</text>
+  <text x="898" y="311" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">直接加载崩溃或 gdb <tspan class="mono" font-size="10.6" font-weight="600" fill="#0F172A">gcore</tspan> 转储文件</text>
+  <text x="898" y="328.5" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">自动恢复所有的 <tspan class="mono" font-size="10.6" font-weight="600" fill="#0F172A">PT_LOAD</tspan> 运行时堆页</text>
+  <text x="898" y="346.0" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">初始化好的全局指针直接就位，可立即切片</text>
+  <rect x="896" y="356.5" width="260" height="56.5" rx="3" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="902" y="370.5" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">open app.core</text>
+  <text x="902" y="386.0" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">heap @ 0x04802000</text>
+  <text x="902" y="401.5" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">slice -&gt; C99 + 校验</text>
+  <path d="M 174 204 L 174 238" fill="none" stroke="#1D4ED8" stroke-width="1.4" class="bus-flow" marker-end="url(#arr-blue)"/>
+  <path d="M 600 215 L 600 238" fill="none" stroke="#1D4ED8" stroke-width="1.4" class="bus-flow" marker-end="url(#arr-blue)"/>
+  <path d="M 1026 204 L 1026 238" fill="none" stroke="#1D4ED8" stroke-width="1.4" class="bus-flow" marker-end="url(#arr-blue)"/>
+  <line x1="20" y1="498" x2="1180" y2="498" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="20" y="515" class="mono" font-size="10.5" font-weight="400" fill="#64748B" text-anchor="start">INVARIANT: Guest .text CRC32 before &amp; after pghook/vclock == IDENTICAL   |   Zero injected .so or agent threads in /proc/self/maps</text>
+  <text x="1180" y="515" class="mono" font-size="10.5" font-weight="400" fill="#64748B" text-anchor="end">Ring-0 Trap Architecture</text>
 </svg>

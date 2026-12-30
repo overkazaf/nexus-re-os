@@ -1,280 +1,107 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1360 860" width="1360" height="860">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 530" width="1240" height="530">
 
   <defs>
-    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FAFBFD"/>
-      <stop offset="55%" stop-color="#F4F7FB"/>
-      <stop offset="100%" stop-color="#EEF3F9"/>
-    </linearGradient>
-    <linearGradient id="header-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#FFFFFF"/>
-      <stop offset="100%" stop-color="#F8FAFC"/>
-    </linearGradient>
-    <linearGradient id="blue-soft" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#EFF6FF"/>
-      <stop offset="100%" stop-color="#DBEAFE" stop-opacity="0.45"/>
-    </linearGradient>
-    <linearGradient id="emerald-soft" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#ECFDF5"/>
-      <stop offset="100%" stop-color="#D1FAE5" stop-opacity="0.45"/>
-    </linearGradient>
-    <linearGradient id="amber-soft" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#FFFBEB"/>
-      <stop offset="100%" stop-color="#FEF3C7" stop-opacity="0.45"/>
-    </linearGradient>
-    <linearGradient id="rose-soft" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#FFF1F2"/>
-      <stop offset="100%" stop-color="#FFE4E6" stop-opacity="0.45"/>
-    </linearGradient>
-    <linearGradient id="teal-soft" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#F0FDFA"/>
-      <stop offset="100%" stop-color="#CCFBF1" stop-opacity="0.45"/>
-    </linearGradient>
-    <filter id="card-shadow" x="-6%" y="-6%" width="112%" height="116%">
-      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#0F172A" flood-opacity="0.055"/>
-      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#0F172A" flood-opacity="0.035"/>
-    </filter>
-    <filter id="chip-shadow" x="-6%" y="-8%" width="112%" height="120%">
-      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.04"/>
-    </filter>
-    <filter id="glow-dot" x="-50%" y="-50%" width="200%" height="200%">
-      <feGaussianBlur stdDeviation="2.2" result="blur"/>
-      <feMerge>
-        <feMergeNode in="blur"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
-    <marker id="arrow-blue" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#2563EB"/>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#F1F5F9" stroke-width="1"/>
+    </pattern>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#64748B"/>
     </marker>
-    <marker id="arrow-emerald" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#059669"/>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#1D4ED8"/>
     </marker>
-    <marker id="arrow-amber" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#D97706"/>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#0F766E"/>
     </marker>
-    <marker id="arrow-rose" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#E11D48"/>
+    <marker id="arr-rust" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#B45309"/>
     </marker>
-    <marker id="arrow-teal" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#0D9488"/>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#B91C1C"/>
     </marker>
+    <style>
+      .sans { font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+      .mono { font-family: 'JetBrains Mono', 'SFMono-Regular', 'Menlo', 'Consolas', monospace; }
+      .bus-flow { stroke-dasharray: 6 5; animation: dashMove 1.8s linear infinite; }
+      .bus-flow-rev { stroke-dasharray: 6 5; animation: dashMoveRev 1.8s linear infinite; }
+      @keyframes dashMove { to { stroke-dashoffset: -22; } }
+      @keyframes dashMoveRev { to { stroke-dashoffset: 22; } }
+    </style>
   </defs>
-  <style>
-    .sans { font-family: Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif; }
-    .mono { font-family: 'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, 'Liberation Mono', monospace; }
-    .flow-line {
-      stroke-dasharray: 6 6;
-      animation: dashFlow 1.4s linear infinite;
-    }
-    .flow-line-rev {
-      stroke-dasharray: 6 6;
-      animation: dashFlowRev 1.6s linear infinite;
-    }
-    .pulse-ring {
-      transform-box: fill-box;
-      transform-origin: center;
-      animation: pulseScale 2.4s ease-out infinite;
-    }
-    .float-slow {
-      animation: floatY 4.6s ease-in-out infinite;
-    }
-    .float-mid {
-      animation: floatY 4.6s ease-in-out 0.9s infinite;
-    }
-    .float-fast {
-      animation: floatY 4.6s ease-in-out 1.8s infinite;
-    }
-    .scan-bar {
-      animation: sweepX 5.5s ease-in-out infinite;
-    }
-    .stage-1 { animation: stageGlow 6s ease-in-out 0s infinite; }
-    .stage-2 { animation: stageGlow 6s ease-in-out 1.5s infinite; }
-    .stage-3 { animation: stageGlow 6s ease-in-out 3.0s infinite; }
-    .stage-4 { animation: stageGlow 6s ease-in-out 4.5s infinite; }
-    @keyframes dashFlow {
-      to { stroke-dashoffset: -24; }
-    }
-    @keyframes dashFlowRev {
-      to { stroke-dashoffset: 24; }
-    }
-    @keyframes pulseScale {
-      0%   { transform: scale(0.85); opacity: 0.85; }
-      70%  { transform: scale(2.1); opacity: 0; }
-      100% { transform: scale(2.1); opacity: 0; }
-    }
-    @keyframes floatY {
-      0%, 100% { transform: translateY(0px); }
-      50%      { transform: translateY(-4px); }
-    }
-    @keyframes sweepX {
-      0%, 100% { transform: translateX(0px); opacity: 0.35; }
-      50%      { transform: translateX(1060px); opacity: 0.75; }
-    }
-    @keyframes stageGlow {
-      0%, 30%, 100% { stroke-opacity: 0.25; }
-      15%           { stroke-opacity: 1; }
-    }
-  </style>
 
-<rect x="2" y="2" width="1356" height="856" rx="22" fill="url(#bg-grad)" stroke="#DCE4F0" stroke-width="1.5"/>
-<g filter="url(#card-shadow)">
-  <rect x="28" y="22" width="1304" height="74" rx="16" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2"/>
-
-    <g>
-      <circle cx="54" cy="48" r="5.5" fill="#059669" opacity="0.28" class="pulse-ring"/>
-      <circle cx="54" cy="48" r="3.5" fill="#059669"/>
-    </g>
-  <text x="70" y="54" class="sans" font-size="22" font-weight="800" fill="#0F172A">商业级二进制智能分析流水线 (TIL · NXIR SSA · SMT/Fuzzer · CWE SARIF)</text>
-  <text x="70" y="78" class="sans" font-size="13" fill="#64748B">对标 Hex-Rays Microcode · Binary Ninja MLIL · angr · AFL++ · CodeQL SARIF 的端到端自动化程序分析闭环</text>
-
-    <g>
-      <rect x="1010" y="36" width="148" height="26" rx="13" fill="#F0F9FF" stroke="#BAE6FD" stroke-width="1"/>
-      <text x="1084.0" y="53.14" text-anchor="middle" class="mono" font-size="11.5" font-weight="600" fill="#0284C7">NXIR SSA O2 ENGINE</text>
-    </g>
-
-    <g>
-      <rect x="1168" y="36" width="142" height="26" rx="13" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1"/>
-      <text x="1239.0" y="53.14" text-anchor="middle" class="mono" font-size="11.5" font-weight="600" fill="#059669">OASIS SARIF 2.1</text>
-    </g>
-</g>
-<path id="pipe-12" d="M 420 265 L 466 265" fill="none" stroke="#3B82F6" stroke-width="2.5" class="flow-line" marker-end="url(#arrow-blue)"/>
-<path id="pipe-23" d="M 902 265 L 948 265" fill="none" stroke="#059669" stroke-width="2.5" class="flow-line" marker-end="url(#arrow-emerald)"/>
-<path id="pipe-down-a" d="M 580 416 C 580 448, 350 444, 350 474" fill="none" stroke="#059669" stroke-width="2.5" class="flow-line" marker-end="url(#arrow-emerald)"/>
-<path id="pipe-down-b" d="M 780 416 C 780 448, 1010 444, 1010 474" fill="none" stroke="#E11D48" stroke-width="2.5" class="flow-line" marker-end="url(#arrow-rose)"/>
-<g filter="url(#card-shadow)">
-  <rect x="28" y="118" width="392" height="298" rx="16" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.5"/>
-  <rect x="28" y="118" width="392" height="40" rx="16" fill="url(#blue-soft)"/>
-  <text x="46" y="143" class="sans" font-size="14.5" font-weight="700" fill="#1D4ED8">STAGE 01 · 四架构装载与类型/虚表恢复</text>
-</g>
-<rect x="46" y="172" width="356" height="68" rx="10" fill="#F8FAFC" stroke="#E2E8F0"/>
-<text x="60" y="195" class="sans" font-size="13" font-weight="700" fill="#0F172A">1. 四指令集解码与 .eh_frame/.pdata 恢复</text>
-<text x="60" y="218" class="mono" font-size="11.5" fill="#475569">ELF64 (x86_64/ARM64/RV64) + Win64 .exe</text>
-<rect x="46" y="252" width="356" height="68" rx="10" fill="#F8FAFC" stroke="#E2E8F0"/>
-<text x="60" y="275" class="sans" font-size="13" font-weight="700" fill="#0F172A">2. 内置 .til 平台类型库与 @plt 合成</text>
-<text x="60" y="298" class="mono" font-size="11.5" fill="#0284C7">linux_x64.til · win64_sdk.til · printf@plt</text>
-<rect x="46" y="332" width="356" height="68" rx="10" fill="#F8FAFC" stroke="#E2E8F0"/>
-<text x="60" y="355" class="sans" font-size="13" font-weight="700" fill="#0F172A">3. C++ ABI 反修饰与 RTTI 虚表继承树</text>
-<text x="60" y="378" class="mono" font-size="11.5" fill="#059669">_ZTI/_ZTV -&gt; ZenithVaultCipher : CipherModule</text>
-<g filter="url(#card-shadow)">
-  <rect x="468" y="118" width="434" height="298" rx="16" fill="#FFFFFF" stroke="#99F6E4" stroke-width="1.5"/>
-  <rect x="468" y="118" width="434" height="40" rx="16" fill="url(#teal-soft)"/>
-  <text x="486" y="143" class="sans" font-size="14.5" font-weight="700" fill="#0F766E">STAGE 02 · NXIR SSA 微码与 O2 优化器 [F6]</text>
-</g>
-<rect x="486" y="172" width="398" height="228" rx="12" fill="#F8FAFC" stroke="#CBD5E1"/>
-<text x="502" y="198" class="mono" font-size="12" font-weight="700" fill="#0284C7">BB#0 [entry 0x04001148] -&gt; BB#1, BB#4</text>
-<text x="502" y="222" class="mono" font-size="11.5" fill="#334155">  rdi#0 = param_0 (const char *key) [u:2]</text>
-<text x="502" y="246" class="mono" font-size="11.5" fill="#059669">  rax#1 = 0x0               [folded xor]</text>
-<text x="502" y="272" class="mono" font-size="12" font-weight="700" fill="#0284C7">BB#2 [loop_hdr] preds:(BB#1, BB#3)</text>
-<text x="502" y="296" class="mono" font-size="11.5" font-weight="700" fill="#0D9488">  rax#3 = phi(BB#1: 0x0, BB#3: rax#4)</text>
-<text x="502" y="320" class="mono" font-size="11.5" fill="#334155">  rcx#2 = load8(KEY + rax#3) ^ 0x5a</text>
-<text x="502" y="344" class="mono" font-size="11.5" fill="#D97706">  if (rcx#2 != load8(rdi#0+rax#3)) goto BB#5</text>
-<rect x="500" y="360" width="370" height="26" rx="6" fill="#ECFDF5" stroke="#A7F3D0"/>
-<text x="512" y="377" class="mono" font-size="11" font-weight="700" fill="#047857">O2 Pass: Dead FLAGS#1..#13 Eliminated + MBA Folded</text>
-<g filter="url(#card-shadow)">
-  <rect x="950" y="118" width="382" height="298" rx="16" fill="#FFFFFF" stroke="#A7F3D0" stroke-width="1.5"/>
-  <rect x="950" y="118" width="382" height="40" rx="16" fill="url(#emerald-soft)"/>
-  <text x="968" y="143" class="sans" font-size="14.5" font-weight="700" fill="#047857">STAGE 03 · Hex-Lift v8.0 结构化伪 C</text>
-</g>
-<rect x="968" y="172" width="346" height="228" rx="12" fill="#F8FAFC" stroke="#CBD5E1"/>
-<text x="984" y="198" class="mono" font-size="11.5" font-weight="700" fill="#1D4ED8">int32_t verify_license(const char *key)</text>
-<text x="984" y="220" class="mono" font-size="11.5" fill="#334155">{</text>
-<text x="984" y="242" class="mono" font-size="11.5" fill="#D97706">  if (key == NULL) return 0;</text>
-<text x="984" y="264" class="mono" font-size="11.5" fill="#0F766E">  for (rax = 0; rax &lt;= 0x18; ++rax) {</text>
-<text x="984" y="286" class="mono" font-size="11.5" fill="#334155">    uint8_t b = ENC_KEY[rax] ^ 0x5a;</text>
-<text x="984" y="308" class="mono" font-size="11.5" fill="#D97706">    if (key[rax] != b) return 0;</text>
-<text x="984" y="330" class="mono" font-size="11.5" fill="#0F766E">  }</text>
-<rect x="980" y="340" width="320" height="24" rx="5" fill="#DCFCE7"/>
-<text x="984" y="356" class="mono" font-size="11.5" font-weight="700" fill="#047857">  return 1; // [Lighthouse: 25x HIT]</text>
-<text x="984" y="382" class="mono" font-size="11.5" fill="#334155">}</text>
-<g filter="url(#card-shadow)">
-  <rect x="28" y="476" width="636" height="356" rx="16" fill="#FFFFFF" stroke="#A7F3D0" stroke-width="1.5"/>
-  <rect x="28" y="476" width="636" height="40" rx="16" fill="url(#emerald-soft)"/>
-  <text x="48" y="501" class="sans" font-size="15" font-weight="700" fill="#047857">STAGE 04A · 符号执行 SMT 约束求解 &amp; 覆盖率灰盒快照 Fuzzer</text>
-</g>
-<rect x="46" y="530" width="600" height="128" rx="12" fill="#F8FAFC" stroke="#E2E8F0"/>
-<text x="64" y="555" class="sans" font-size="13.5" font-weight="700" fill="#0F172A">路径 A：多变量耦合位向量方程 SMT 自动求解 (symexec_smt.rpl)</text>
-<text x="64" y="580" class="mono" font-size="11.5" fill="#0284C7">(sym[0]^0x1b)==0x55 &amp;&amp; (sym[0]+sym[1])==0xa6 &amp;&amp; (sym[1]^sym[2])==0x6e ...</text>
-<text x="64" y="604" class="sans" font-size="12.5" fill="#475569">无需任何明文字典，代数传播+弧相容回溯秒级算出唯一满足解，并自动送入 Ring-3 沙箱实机验证：</text>
-
-    <g>
-      <rect x="64" y="618" width="286" height="28" rx="14" fill="#ECFDF5" stroke="#6EE7B7" stroke-width="1"/>
-      <text x="207.0" y="636.14" text-anchor="middle" class="mono" font-size="11.5" font-weight="600" fill="#047857">SAT -&gt; &quot;NX6Z-SMT&quot; [RING-3 VERIFIED]</text>
-    </g>
-<rect x="46" y="672" width="600" height="142" rx="12" fill="#F8FAFC" stroke="#E2E8F0"/>
-<text x="64" y="697" class="sans" font-size="13.5" font-weight="700" fill="#0F172A">路径 B：覆盖率制导灰盒快照 Fuzzer 实时进化链 (77 次快照迭代覆盖四层状态分支)</text>
-<text x="64" y="720" class="sans" font-size="12" fill="#64748B">每当候选变异点亮新基本块（Lighthouse 位图新增命中），自动晋升为新一代父种子：</text>
-<rect x="64" y="738" width="98" height="58" rx="10" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="2" class="stage-1"/>
-<text x="113" y="762" text-anchor="middle" class="mono" font-size="13" font-weight="700" fill="#64748B">&quot;AAAA&quot;</text>
-<text x="113" y="783" text-anchor="middle" class="mono" font-size="11" font-weight="600" fill="#64748B">cov:150</text>
-<path d="M 165 767 L 175 767" stroke="#94A3B8" stroke-width="2"/>
-<rect x="178" y="738" width="98" height="58" rx="10" fill="#F0F9FF" stroke="#BAE6FD" stroke-width="2" class="stage-2"/>
-<text x="227" y="762" text-anchor="middle" class="mono" font-size="13" font-weight="700" fill="#0284C7">&quot;FAAA&quot;</text>
-<text x="227" y="783" text-anchor="middle" class="mono" font-size="11" font-weight="600" fill="#0284C7">cov:155</text>
-<path d="M 279 767 L 289 767" stroke="#94A3B8" stroke-width="2"/>
-<rect x="292" y="738" width="98" height="58" rx="10" fill="#EFF6FF" stroke="#93C5FD" stroke-width="2" class="stage-3"/>
-<text x="341" y="762" text-anchor="middle" class="mono" font-size="13" font-weight="700" fill="#2563EB">&quot;FUAA&quot;</text>
-<text x="341" y="783" text-anchor="middle" class="mono" font-size="11" font-weight="600" fill="#2563EB">cov:160</text>
-<path d="M 393 767 L 403 767" stroke="#94A3B8" stroke-width="2"/>
-<rect x="406" y="738" width="98" height="58" rx="10" fill="#FFFBEB" stroke="#FCD34D" stroke-width="2" class="stage-4"/>
-<text x="455" y="762" text-anchor="middle" class="mono" font-size="13" font-weight="700" fill="#D97706">&quot;FUZA&quot;</text>
-<text x="455" y="783" text-anchor="middle" class="mono" font-size="11" font-weight="600" fill="#D97706">cov:166</text>
-<path d="M 507 767 L 517 767" stroke="#94A3B8" stroke-width="2"/>
-<rect x="520" y="738" width="98" height="58" rx="10" fill="#DCFCE7" stroke="#34D399" stroke-width="2" class="stage-1"/>
-<text x="569" y="762" text-anchor="middle" class="mono" font-size="13" font-weight="700" fill="#059669">&quot;FUZ!&quot;</text>
-<text x="569" y="783" text-anchor="middle" class="mono" font-size="11" font-weight="600" fill="#059669">EXIT=0!</text>
-<g filter="url(#card-shadow)">
-  <rect x="696" y="476" width="636" height="356" rx="16" fill="#FFFFFF" stroke="#FECDD3" stroke-width="1.5"/>
-  <rect x="696" y="476" width="636" height="40" rx="16" fill="url(#rose-soft)"/>
-  <text x="716" y="501" class="sans" font-size="15" font-weight="700" fill="#BE123C">STAGE 04B · OLLVM 反平坦化、CWE 污点审计与 SARIF v2.1.0 合规导出</text>
-</g>
-<rect x="714" y="530" width="600" height="92" rx="12" fill="#F8FAFC" stroke="#E2E8F0"/>
-<text x="732" y="555" class="sans" font-size="13.5" font-weight="700" fill="#0F172A">1. OLLVM 状态机反平坦化 &amp; 256 向量 MBA 化简 (deflat_mba.rpl)</text>
-<text x="732" y="580" class="mono" font-size="11.5" fill="#D97706">State 0x1100('F') -&gt; 0x2200('U') -&gt; 0x3300('Z') -&gt; 0x4400('!') -&gt; 0x7777</text>
-<text x="732" y="603" class="mono" font-size="11.5" fill="#059669">MBA: (x ^ y) + 2*(x &amp; y)  ==&gt;  x + y   [256/256 BV64 Vectors Verified]</text>
-<rect x="714" y="636" width="600" height="178" rx="12" fill="#F8FAFC" stroke="#E2E8F0"/>
-<text x="732" y="661" class="sans" font-size="13.5" font-weight="700" fill="#0F172A">2. 栈帧容量 vs 读写汇点数据流切片审计 (vuln_audit.cpp)</text>
-<text x="732" y="688" class="mono" font-size="11.5" fill="#475569">Stack Buffer (sub rsp, 0x20):</text>
-<rect x="955" y="676" width="110" height="16" rx="4" fill="#DBEAFE" stroke="#60A5FA"/>
-<text x="1010" y="688" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#1D4ED8">32 Bytes</text>
-<text x="732" y="714" class="mono" font-size="11.5" fill="#BE123C">Sink Read    (mov edx, 0x60):</text>
-<rect x="955" y="702" width="320" height="16" rx="4" fill="#FFE4E6" stroke="#F43F5E">
-  <animate attributeName="opacity" values="0.72;1;0.72" dur="1.8s" repeatCount="indefinite"/>
-</rect>
-<text x="1115" y="714" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#BE123C">96 Bytes (+64B OVERFLOW -&gt; CRITICAL CWE-121)</text>
-<text x="732" y="746" class="sans" font-size="12" fill="#475569">同步检出 CWE-190 整数乘法溢出、CWE-327 弱异或流密码、CWE-798 硬编码密钥，一键落盘：</text>
-
-    <g>
-      <rect x="732" y="764" width="272" height="30" rx="15" fill="#FFF1F2" stroke="#FDA4AF" stroke-width="1"/>
-      <text x="868.0" y="783.14" text-anchor="middle" class="mono" font-size="11.5" font-weight="600" fill="#BE123C">$ sarif cwe_audit.sarif -&gt; /disk</text>
-    </g>
-
-    <g>
-      <rect x="1018" y="764" width="276" height="30" rx="15" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
-      <text x="1156.0" y="783.32" text-anchor="middle" class="sans" font-size="12" font-weight="600" fill="#2563EB">GitHub Security / VS Code 直读</text>
-    </g>
-
-    <circle r="4.2" fill="#2563EB" filter="url(#glow-dot)">
-      <animateMotion dur="1.6s" begin="0s" repeatCount="indefinite">
-        <mpath href="#pipe-12"/>
-      </animateMotion>
-    </circle>
-
-    <circle r="4.2" fill="#059669" filter="url(#glow-dot)">
-      <animateMotion dur="1.6s" begin="0.5s" repeatCount="indefinite">
-        <mpath href="#pipe-23"/>
-      </animateMotion>
-    </circle>
-
-    <circle r="4.2" fill="#059669" filter="url(#glow-dot)">
-      <animateMotion dur="2.2s" begin="0.2s" repeatCount="indefinite">
-        <mpath href="#pipe-down-a"/>
-      </animateMotion>
-    </circle>
-
-    <circle r="4.2" fill="#E11D48" filter="url(#glow-dot)">
-      <animateMotion dur="2.2s" begin="0.9s" repeatCount="indefinite">
-        <mpath href="#pipe-down-b"/>
-      </animateMotion>
-    </circle>
+  <rect width="1240" height="530" fill="#FFFFFF"/>
+  <rect x="0.5" y="0.5" width="1239" height="529" fill="url(#grid)" stroke="#CBD5E1" stroke-width="1"/>
+  <rect x="1" y="1" width="1238" height="56" fill="#F8FAFC"/>
+  <line x1="1" y1="57" x2="1239" y2="57" stroke="#CBD5E1" stroke-width="1"/>
+  <rect x="20" y="15" width="4" height="28" fill="#1E40AF"/>
+  <text x="34" y="28" class="sans" font-size="15" font-weight="700" fill="#0F172A" text-anchor="start">FIG 08  |  NXIR SSA 中间表示提升与静态/动态分析流水线</text>
+  <text x="34" y="46" class="sans" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start">将四种指令集统一翻译为带类型的 SSA 微码，向上支撑伪 C 结构化反编译、独立函数切片、符号执行求解、模糊测试与漏洞扫描</text>
+  <rect x="1029.8" y="18" width="190.2" height="22" rx="3" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1"/>
+  <text x="1124.8999999999999" y="32.8" class="mono" font-size="10.5" font-weight="600" fill="#334155" text-anchor="middle">NXIR SSA | SMT2 | SARIF 2.1</text>
+  <rect x="20" y="74" width="236" height="410" rx="4" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+  <text x="32" y="92" class="mono" font-size="10.5" font-weight="700" fill="#475569" text-anchor="start">1. ISA FRONTENDS  (前端解码)</text>
+  <rect x="34" y="104" width="208" height="68" rx="4" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.1"/>
+  <text x="46" y="129" class="mono" font-size="11.5" font-weight="700" fill="#0F172A" text-anchor="start">x86_64 (ELF64 / Core)</text>
+  <text x="46" y="151" class="sans" font-size="10.5" font-weight="400" fill="#475569" text-anchor="start">含 SSE2 XMM0-15 与 RIP 寻址</text>
+  <rect x="34" y="186" width="208" height="68" rx="4" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.1"/>
+  <text x="46" y="211" class="mono" font-size="11.5" font-weight="700" fill="#0F172A" text-anchor="start">Windows x64 (PE32+)</text>
+  <text x="46" y="233" class="sans" font-size="10.5" font-weight="400" fill="#475569" text-anchor="start">MS ABI (RCX/RDX/R8/R9) + IAT</text>
+  <rect x="34" y="268" width="208" height="68" rx="4" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.1"/>
+  <text x="46" y="293" class="mono" font-size="11.5" font-weight="700" fill="#0F172A" text-anchor="start">ARM64 (AArch64 .so)</text>
+  <text x="46" y="315" class="sans" font-size="10.5" font-weight="400" fill="#475569" text-anchor="start">A64 算术/分支/访存 + SVC #0</text>
+  <rect x="34" y="350" width="208" height="68" rx="4" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.1"/>
+  <text x="46" y="375" class="mono" font-size="11.5" font-weight="700" fill="#0F172A" text-anchor="start">RISC-V 64 (RV64IMAC)</text>
+  <text x="46" y="397" class="sans" font-size="10.5" font-weight="400" fill="#475569" text-anchor="start">基础整数、乘除与压缩指令集</text>
+  <text x="138" y="458" class="sans" font-size="10.8" font-weight="400" fill="#475569" text-anchor="middle">统一寄存器文件与访存语义</text>
+  <rect x="296" y="74" width="384" height="410" rx="4" fill="#F8FAFC" stroke="#93C5FD" stroke-width="1"/>
+  <text x="308" y="92" class="mono" font-size="10.5" font-weight="700" fill="#1E3A8A" text-anchor="start">2. NXIR SSA CORE  (静态单赋值微码核心)</text>
+  <rect x="312" y="104" width="352" height="178" rx="4" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1.1"/>
+  <path d="M 312.5 130 L 312.5 108 Q 312.5 104.5 316 104.5 L 660 104.5 Q 663.5 104.5 663.5 108 L 663.5 130 Z" fill="#EFF6FF"/>
+  <line x1="312" y1="130" x2="664" y2="130" stroke="#93C5FD" stroke-width="1"/>
+  <text x="322" y="121.5" class="sans" font-size="12" font-weight="700" fill="#1E3A8A" text-anchor="start">SSA 提升与控制流平坦化消除</text>
+  <text x="654" y="121" class="mono" font-size="10" font-weight="600" fill="#475569" text-anchor="end">CFG / PHI</text>
+  <text x="322" y="147" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">插入 <tspan class="mono" font-size="10.6" font-weight="600" fill="#0F172A">PHI</tspan> 节点并执行常量折叠与死代码消除；</text>
+  <text x="322" y="164.5" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start"><tspan class="mono" font-size="10.6" font-weight="600" fill="#0F172A">deobf</tspan> 自动识别 OLLVM 状态分发主循环并重连真实边:</text>
+  <rect x="320" y="175.0" width="336" height="72.0" rx="3" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="326" y="189.0" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">bb_2: v3.32 = PHI(bb_0: v1, bb_1: v2)</text>
+  <text x="326" y="204.5" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">      v4.32 = XOR v3.32, 0x5A3C91E7</text>
+  <text x="326" y="220.0" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">      v5.1  = CMP_EQ v4.32, 0x4E585245</text>
+  <text x="326" y="235.5" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">      BR_COND v5.1, bb_pass, bb_fail</text>
+  <rect x="312" y="298" width="352" height="168" rx="4" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.1"/>
+  <path d="M 312.5 324 L 312.5 302 Q 312.5 298.5 316 298.5 L 660 298.5 Q 663.5 298.5 663.5 302 L 663.5 324 Z" fill="#F1F5F9"/>
+  <line x1="312" y1="324" x2="664" y2="324" stroke="#94A3B8" stroke-width="1"/>
+  <text x="322" y="315.5" class="sans" font-size="12" font-weight="700" fill="#0F172A" text-anchor="start">类型推导与 C++ 虚表 / RTTI 还原</text>
+  <text x="654" y="315" class="mono" font-size="10" font-weight="600" fill="#475569" text-anchor="end">TYPE / ABI</text>
+  <text x="322" y="341" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">结合调用约定与 Itanium ABI <tspan class="mono" font-size="10.6" font-weight="600" fill="#0F172A">typeinfo</tspan> 结构体，</text>
+  <text x="322" y="358.5" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">恢复类继承关系与虚函数槽位调用可读名称:</text>
+  <rect x="320" y="369.0" width="336" height="56.5" rx="3" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="326" y="383.0" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">*(obj-&gt;vptr + 0x10)(obj, key)</text>
+  <text x="326" y="398.5" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">  -&gt; AesChannel::encrypt_block(this, key)</text>
+  <text x="326" y="414.0" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">自动标注指针参数: uint8_t*, size_t, int64_t</text>
+  <path d="M 256 278 L 296 278" fill="none" stroke="#1D4ED8" stroke-width="1.4" class="bus-flow" marker-end="url(#arr-blue)"/>
+  <rect x="720" y="74" width="500" height="410" rx="4" fill="#F8FAFC" stroke="#5EEAD4" stroke-width="1"/>
+  <text x="732" y="92" class="mono" font-size="10.5" font-weight="700" fill="#115E59" text-anchor="start">3. DOWNSTREAM PASSES &amp; OUTPUTS  (五类下游分析产物)</text>
+  <rect x="742" y="102" width="462" height="64" rx="4" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.1"/>
+  <text x="756" y="126" class="sans" font-size="11.8" font-weight="700" fill="#0F172A" text-anchor="start">结构化伪 C 反编译 (pdc / F6)</text>
+  <text x="756" y="147" class="sans" font-size="10.8" font-weight="400" fill="#475569" text-anchor="start">消除 goto 还原嵌套 if/else/while，可在 HUD 或串口直接阅读</text>
+  <path d="M 680 278 L 704 278 L 704 134 L 742 134" fill="none" stroke="#1D4ED8" stroke-width="1.4" marker-end="url(#arr-blue)"/>
+  <rect x="742" y="176" width="462" height="64" rx="4" fill="#FFFFFF" stroke="#5EEAD4" stroke-width="1.1"/>
+  <text x="756" y="200" class="sans" font-size="11.8" font-weight="700" fill="#0F172A" text-anchor="start">独立可编译 C99 函数切片 (func_slicer)</text>
+  <text x="756" y="221" class="sans" font-size="10.8" font-weight="400" fill="#475569" text-anchor="start">连带子函数与常量表一键导出 .c，宿主机 GCC 编译 + 1000 组校验</text>
+  <path d="M 680 278 L 704 278 L 704 208 L 742 208" fill="none" stroke="#0F766E" stroke-width="1.4" class="bus-flow" marker-end="url(#arr-teal)"/>
+  <rect x="742" y="250" width="462" height="64" rx="4" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1.1"/>
+  <text x="756" y="274" class="sans" font-size="11.8" font-weight="700" fill="#0F172A" text-anchor="start">路径符号执行与约束导出 (angr / smt2)</text>
+  <text x="756" y="295" class="sans" font-size="10.8" font-weight="400" fill="#475569" text-anchor="start">沿指定目标地址收集位向量约束，内置求解或导出 QF_BV .smt2</text>
+  <path d="M 680 278 L 704 278 L 704 282 L 742 282" fill="none" stroke="#1D4ED8" stroke-width="1.4" marker-end="url(#arr-blue)"/>
+  <rect x="742" y="324" width="462" height="64" rx="4" fill="#FFFFFF" stroke="#5EEAD4" stroke-width="1.1"/>
+  <text x="756" y="348" class="sans" font-size="11.8" font-weight="700" fill="#0F172A" text-anchor="start">4KB CoW 快照覆盖率模糊测试 (fuzz)</text>
+  <text x="756" y="369" class="sans" font-size="10.8" font-weight="400" fill="#475569" text-anchor="start">按边覆盖位图变异输入，实测 77 次快照回滚跑通 4 层状态机 &quot;FUZ!&quot;</text>
+  <path d="M 680 278 L 704 278 L 704 356 L 742 356" fill="none" stroke="#0F766E" stroke-width="1.4" class="bus-flow" marker-end="url(#arr-teal)"/>
+  <rect x="742" y="398" width="462" height="64" rx="4" fill="#FFFFFF" stroke="#FCD34D" stroke-width="1.1"/>
+  <text x="756" y="422" class="sans" font-size="11.8" font-weight="700" fill="#0F172A" text-anchor="start">静态安全缺陷扫描 (audit -&gt; SARIF 2.1.0)</text>
+  <text x="756" y="443" class="sans" font-size="10.8" font-weight="400" fill="#475569" text-anchor="start">基于栈帧大小与符号污染链检测缓冲区溢出/格式化串/整数溢出</text>
+  <path d="M 680 278 L 704 278 L 704 430 L 742 430" fill="none" stroke="#1D4ED8" stroke-width="1.4" marker-end="url(#arr-blue)"/>
+  <line x1="20" y1="504" x2="1220" y2="504" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="20" y="521" class="mono" font-size="10.5" font-weight="400" fill="#64748B" text-anchor="start">SHELL COMMANDS: pdc &lt;fn&gt;   |   deobf &lt;fn&gt;   |   smt2 &lt;addr&gt;   |   fuzz 400 AAAA   |   sarif</text>
+  <text x="1220" y="521" class="mono" font-size="10.5" font-weight="400" fill="#64748B" text-anchor="end">Static &amp; Dynamic Analysis DAG</text>
 </svg>

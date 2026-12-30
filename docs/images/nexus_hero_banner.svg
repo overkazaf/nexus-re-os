@@ -1,240 +1,137 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 420" width="1280" height="420">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 414" width="1280" height="414">
 
   <defs>
-    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FAFBFD"/>
-      <stop offset="55%" stop-color="#F4F7FB"/>
-      <stop offset="100%" stop-color="#EEF3F9"/>
-    </linearGradient>
-    <linearGradient id="header-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#FFFFFF"/>
-      <stop offset="100%" stop-color="#F8FAFC"/>
-    </linearGradient>
-    <linearGradient id="blue-soft" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#EFF6FF"/>
-      <stop offset="100%" stop-color="#DBEAFE" stop-opacity="0.45"/>
-    </linearGradient>
-    <linearGradient id="emerald-soft" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#ECFDF5"/>
-      <stop offset="100%" stop-color="#D1FAE5" stop-opacity="0.45"/>
-    </linearGradient>
-    <linearGradient id="amber-soft" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#FFFBEB"/>
-      <stop offset="100%" stop-color="#FEF3C7" stop-opacity="0.45"/>
-    </linearGradient>
-    <linearGradient id="rose-soft" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#FFF1F2"/>
-      <stop offset="100%" stop-color="#FFE4E6" stop-opacity="0.45"/>
-    </linearGradient>
-    <linearGradient id="teal-soft" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#F0FDFA"/>
-      <stop offset="100%" stop-color="#CCFBF1" stop-opacity="0.45"/>
-    </linearGradient>
-    <filter id="card-shadow" x="-6%" y="-6%" width="112%" height="116%">
-      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#0F172A" flood-opacity="0.055"/>
-      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#0F172A" flood-opacity="0.035"/>
-    </filter>
-    <filter id="chip-shadow" x="-6%" y="-8%" width="112%" height="120%">
-      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.04"/>
-    </filter>
-    <filter id="glow-dot" x="-50%" y="-50%" width="200%" height="200%">
-      <feGaussianBlur stdDeviation="2.2" result="blur"/>
-      <feMerge>
-        <feMergeNode in="blur"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
-    <marker id="arrow-blue" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#2563EB"/>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#F1F5F9" stroke-width="1"/>
+    </pattern>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#64748B"/>
     </marker>
-    <marker id="arrow-emerald" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#059669"/>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#1D4ED8"/>
     </marker>
-    <marker id="arrow-amber" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#D97706"/>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#0F766E"/>
     </marker>
-    <marker id="arrow-rose" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#E11D48"/>
+    <marker id="arr-rust" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#B45309"/>
     </marker>
-    <marker id="arrow-teal" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#0D9488"/>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#B91C1C"/>
     </marker>
+    <style>
+      .sans { font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+      .mono { font-family: 'JetBrains Mono', 'SFMono-Regular', 'Menlo', 'Consolas', monospace; }
+      .bus-flow { stroke-dasharray: 6 5; animation: dashMove 1.8s linear infinite; }
+      .bus-flow-rev { stroke-dasharray: 6 5; animation: dashMoveRev 1.8s linear infinite; }
+      @keyframes dashMove { to { stroke-dashoffset: -22; } }
+      @keyframes dashMoveRev { to { stroke-dashoffset: 22; } }
+    </style>
   </defs>
-  <style>
-    .sans { font-family: Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif; }
-    .mono { font-family: 'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, 'Liberation Mono', monospace; }
-    .flow-line {
-      stroke-dasharray: 6 6;
-      animation: dashFlow 1.4s linear infinite;
-    }
-    .flow-line-rev {
-      stroke-dasharray: 6 6;
-      animation: dashFlowRev 1.6s linear infinite;
-    }
-    .pulse-ring {
-      transform-box: fill-box;
-      transform-origin: center;
-      animation: pulseScale 2.4s ease-out infinite;
-    }
-    .float-slow {
-      animation: floatY 4.6s ease-in-out infinite;
-    }
-    .float-mid {
-      animation: floatY 4.6s ease-in-out 0.9s infinite;
-    }
-    .float-fast {
-      animation: floatY 4.6s ease-in-out 1.8s infinite;
-    }
-    .scan-bar {
-      animation: sweepX 5.5s ease-in-out infinite;
-    }
-    .stage-1 { animation: stageGlow 6s ease-in-out 0s infinite; }
-    .stage-2 { animation: stageGlow 6s ease-in-out 1.5s infinite; }
-    .stage-3 { animation: stageGlow 6s ease-in-out 3.0s infinite; }
-    .stage-4 { animation: stageGlow 6s ease-in-out 4.5s infinite; }
-    @keyframes dashFlow {
-      to { stroke-dashoffset: -24; }
-    }
-    @keyframes dashFlowRev {
-      to { stroke-dashoffset: 24; }
-    }
-    @keyframes pulseScale {
-      0%   { transform: scale(0.85); opacity: 0.85; }
-      70%  { transform: scale(2.1); opacity: 0; }
-      100% { transform: scale(2.1); opacity: 0; }
-    }
-    @keyframes floatY {
-      0%, 100% { transform: translateY(0px); }
-      50%      { transform: translateY(-4px); }
-    }
-    @keyframes sweepX {
-      0%, 100% { transform: translateX(0px); opacity: 0.35; }
-      50%      { transform: translateX(1060px); opacity: 0.75; }
-    }
-    @keyframes stageGlow {
-      0%, 30%, 100% { stroke-opacity: 0.25; }
-      15%           { stroke-opacity: 1; }
-    }
-  </style>
 
-<rect x="2" y="2" width="1276" height="416" rx="22" fill="url(#bg-grad)" stroke="#DCE4F0" stroke-width="1.5"/>
-<circle cx="1040" cy="90" r="210" fill="#DBEAFE" opacity="0.35"/>
-<circle cx="920" cy="330" r="170" fill="#D1FAE5" opacity="0.35"/>
-
-    <g>
-      <circle cx="54" cy="56" r="5.5" fill="#059669" opacity="0.28" class="pulse-ring"/>
-      <circle cx="54" cy="56" r="3.5" fill="#059669"/>
-    </g>
-<text x="68" y="61" class="mono" font-size="11.2" font-weight="700" letter-spacing="0.3" fill="#059669">RING-3 SIMD/TLS · MULTI-BLOCK C99 SLICER · COM2 NXIO · ANTI-FRIDA/UNIDBG · v11.0</text>
-<text x="46" y="114" class="sans" font-size="40" font-weight="800" letter-spacing="-0.8" fill="#0F172A">NEXUS-RE OS</text>
-
-    <g>
-      <rect x="334" y="84" width="142" height="30" rx="15" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
-      <text x="405.0" y="103.5" text-anchor="middle" class="mono" font-size="12.5" font-weight="700" fill="#2563EB">v11.0 CORE</text>
-    </g>
-<text x="46" y="156" class="sans" font-size="17.2" font-weight="600" fill="#334155">多基本块 C99 函数切片 · 免重打包 nxre CLI · 零字节页表插桩 · ARM64 系统调用沙箱</text>
-<text x="46" y="188" class="sans" font-size="13" fill="#64748B">原生执行 -O2 SSE2/TLS 编译产物 · 1000 向量硬件对拍 C99 提取 · 处理 CRC32/RDTSC/SMC 与内联 SVC#0</text>
-
-    <g>
-      <rect x="46" y="214" width="186" height="30" rx="15" fill="#F0F9FF" stroke="#BAE6FD" stroke-width="1"/>
-      <text x="139.0" y="233.5" text-anchor="middle" class="sans" font-size="12.5" font-weight="600" fill="#0284C7">多块 S-Box/SSE2 C99 切片</text>
-    </g>
-
-    <g>
-      <rect x="242" y="214" width="182" height="30" rx="15" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1"/>
-      <text x="333.0" y="233.5" text-anchor="middle" class="sans" font-size="12.5" font-weight="600" fill="#059669">反 Unidbg 4D + jnisolve</text>
-    </g>
-
-    <g>
-      <rect x="434" y="214" width="182" height="30" rx="15" fill="#FFFBEB" stroke="#FDE68A" stroke-width="1"/>
-      <text x="525.0" y="233.5" text-anchor="middle" class="sans" font-size="12.5" font-weight="600" fill="#D97706">angr 求解 &amp; QF_BV SMT2</text>
-    </g>
-
-    <g>
-      <rect x="46" y="254" width="186" height="30" rx="15" fill="#F0FDFA" stroke="#99F6E4" stroke-width="1"/>
-      <text x="139.0" y="273.5" text-anchor="middle" class="sans" font-size="12.5" font-weight="600" fill="#0D9488">免重打包 COM2 nxre CLI</text>
-    </g>
-
-    <g>
-      <rect x="242" y="254" width="182" height="30" rx="15" fill="#FFF1F2" stroke="#FECDD3" stroke-width="1"/>
-      <text x="333.0" y="273.5" text-anchor="middle" class="sans" font-size="12.5" font-weight="600" fill="#E11D48">64 槽位 0字节 Page-Guard</text>
-    </g>
-
-    <g>
-      <rect x="434" y="254" width="182" height="30" rx="15" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
-      <text x="525.0" y="273.5" text-anchor="middle" class="sans" font-size="12.5" font-weight="600" fill="#2563EB">Ring-3 SIMD + TLS 栈保护</text>
-    </g>
-<g filter="url(#chip-shadow)">
-  <rect x="46" y="308" width="570" height="72" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2"/>
-  <text x="64" y="332" class="mono" font-size="11.5" font-weight="700" fill="#64748B">ZERO-ISO-REPACK HOST CLI (`./nxre`) &amp; 6-CASE AUTOMATED SUITE (`make demo`)</text>
-  <text x="64" y="359" class="mono" font-size="12.5" font-weight="600" fill="#0F172A">$ ./nxre slice /path/to/lib.so wild_seal_simd -o out/ --verify 1000</text>
-</g>
-<path id="hero-bus-1" d="M 820 124 C 820 152, 820 160, 820 184" fill="none" stroke="#93C5FD" stroke-width="2" class="flow-line"/>
-<path id="hero-bus-2" d="M 1060 124 C 1060 152, 1060 160, 1060 184" fill="none" stroke="#6EE7B7" stroke-width="2" class="flow-line"/>
-<path id="hero-bus-3" d="M 820 264 C 820 288, 820 296, 820 316" fill="none" stroke="#FDA4AF" stroke-width="2" class="flow-line"/>
-<path id="hero-bus-4" d="M 1060 264 C 1060 288, 1060 296, 1060 316" fill="none" stroke="#FCD34D" stroke-width="2" class="flow-line"/>
-<g class="float-slow" filter="url(#card-shadow)">
-  <rect x="668" y="44" width="564" height="82" rx="14" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.5"/>
-  <rect x="668" y="44" width="8" height="82" rx="4" fill="#2563EB"/>
-  <text x="692" y="72" class="sans" font-size="15" font-weight="700" fill="#0F172A">1280x800 图形工作台 · COM2 NXIO 免重打包 · 1000 向量对拍</text>
-  <text x="692" y="96" class="mono" font-size="11.5" fill="#475569">slice · pghook · cowsnap · smt2 · jnisolve · frida · sofix · angr</text>
-
-    <g>
-      <rect x="1126" y="56" width="88" height="24" rx="12" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
-      <text x="1170.0" y="71.96" text-anchor="middle" class="mono" font-size="11" font-weight="600" fill="#2563EB">NXRE + VBE</text>
-    </g>
-</g>
-<g class="float-mid" filter="url(#card-shadow)">
-  <rect x="668" y="176" width="272" height="90" rx="14" fill="#FFFFFF" stroke="#A7F3D0" stroke-width="1.5"/>
-  <rect x="668" y="176" width="8" height="90" rx="4" fill="#059669"/>
-  <text x="690" y="204" class="sans" font-size="14.5" font-weight="700" fill="#0F172A">多块函数 C99 切片与对拍</text>
-  <text x="690" y="226" class="mono" font-size="11.5" fill="#059669">Loops · .rodata S-Box · SSE2</text>
-  <text x="690" y="246" class="sans" font-size="12" fill="#64748B">1000/1000 随机向量硬件等价验证</text>
-</g>
-<g class="float-mid" filter="url(#card-shadow)">
-  <rect x="960" y="176" width="272" height="90" rx="14" fill="#FFFFFF" stroke="#FECDD3" stroke-width="1.5"/>
-  <rect x="960" y="176" width="8" height="90" rx="4" fill="#E11D48"/>
-  <text x="982" y="204" class="sans" font-size="14.5" font-weight="700" fill="#0F172A">零字节插桩与跨架构沙箱</text>
-  <text x="982" y="226" class="mono" font-size="11.5" fill="#E11D48">64-Slot pghook · Raw SVC#0</text>
-  <text x="982" y="246" class="sans" font-size="12" fill="#64748B">.text 0 字节写入 + jnisolve 门控求逆</text>
-</g>
-<g class="float-fast" filter="url(#card-shadow)">
-  <rect x="668" y="308" width="564" height="76" rx="14" fill="#FFFFFF" stroke="#FDE68A" stroke-width="1.5"/>
-  <rect x="668" y="308" width="8" height="76" rx="4" fill="#D97706"/>
-  <text x="692" y="335" class="sans" font-size="14.5" font-weight="700" fill="#0F172A">Ring-0 四核 SMP 并行微内核 &amp; 320MB 零跳板地址空间</text>
-  <text x="692" y="359" class="mono" font-size="11.5" fill="#64748B">42/42 QEMU+NXRE PASS · FXSAVE64 SIMD · FS_BASE TLS · 4-KiB CoW</text>
-  <g transform="translate(1072, 322)">
-    <text x="0" y="10" class="mono" font-size="10.5" font-weight="700" fill="#D97706">SMP 4-CORE LIVE</text>
-    <rect x="0" y="18" width="138" height="6" rx="3" fill="#FEF3C7"/>
-    <rect x="0" y="18" width="114" height="6" rx="3" fill="#059669"><animate attributeName="width" values="88;128;104;88" dur="2.6s" repeatCount="indefinite"/></rect>
-    <rect x="0" y="29" width="138" height="6" rx="3" fill="#FEF3C7"/>
-    <rect x="0" y="29" width="100" height="6" rx="3" fill="#2563EB"><animate attributeName="width" values="118;82;126;118" dur="2.9s" repeatCount="indefinite"/></rect>
-    <rect x="0" y="40" width="138" height="6" rx="3" fill="#FEF3C7"/>
-    <rect x="0" y="40" width="122" height="6" rx="3" fill="#0D9488"><animate attributeName="width" values="92;130;108;92" dur="2.3s" repeatCount="indefinite"/></rect>
-  </g>
-</g>
-
-    <circle r="4.2" fill="#2563EB" filter="url(#glow-dot)">
-      <animateMotion dur="2.1s" begin="0s" repeatCount="indefinite">
-        <mpath href="#hero-bus-1"/>
-      </animateMotion>
-    </circle>
-
-    <circle r="4.2" fill="#059669" filter="url(#glow-dot)">
-      <animateMotion dur="2.3s" begin="0.6s" repeatCount="indefinite">
-        <mpath href="#hero-bus-2"/>
-      </animateMotion>
-    </circle>
-
-    <circle r="4.2" fill="#E11D48" filter="url(#glow-dot)">
-      <animateMotion dur="2.0s" begin="0.3s" repeatCount="indefinite">
-        <mpath href="#hero-bus-3"/>
-      </animateMotion>
-    </circle>
-
-    <circle r="4.2" fill="#D97706" filter="url(#glow-dot)">
-      <animateMotion dur="2.4s" begin="1.0s" repeatCount="indefinite">
-        <mpath href="#hero-bus-4"/>
-      </animateMotion>
-    </circle>
+  <rect width="1280" height="414" fill="#FFFFFF"/>
+  <rect x="0.5" y="0.5" width="1279" height="413" fill="url(#grid)" stroke="#CBD5E1" stroke-width="1"/>
+  <rect x="1" y="1" width="1278" height="56" fill="#F8FAFC"/>
+  <line x1="1" y1="57" x2="1279" y2="57" stroke="#CBD5E1" stroke-width="1"/>
+  <rect x="20" y="15" width="4" height="28" fill="#1E40AF"/>
+  <text x="34" y="28" class="sans" font-size="15" font-weight="700" fill="#0F172A" text-anchor="start">FIG 01  |  NEXUS-RE OS v11.0 系统边界与硬件隔离架构</text>
+  <text x="34" y="46" class="sans" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start">在 QEMU 独立微内核 (Ring-0) 中运行与观测不可信目标代码 (Ring-3)，通过双串口总线向宿主机导出分析结果</text>
+  <rect x="1088.9" y="18" width="171.1" height="22" rx="3" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1"/>
+  <text x="1174.4550000000002" y="32.8" class="mono" font-size="10.5" font-weight="600" fill="#334155" text-anchor="middle">ISO 7.1 MiB | 42/42 PASS</text>
+  <rect x="20" y="72" width="230" height="304" rx="4" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+  <text x="32" y="90" class="mono" font-size="10.5" font-weight="700" fill="#475569" text-anchor="start">HOST WORKSTATION</text>
+  <rect x="345" y="72" width="575" height="304" rx="4" fill="#F8FAFC" stroke="#93C5FD" stroke-width="1"/>
+  <text x="357" y="90" class="mono" font-size="10.5" font-weight="700" fill="#1E3A8A" text-anchor="start">QEMU GUEST  //  RING-0 KERNEL (CPL=0)</text>
+  <rect x="955" y="72" width="305" height="304" rx="4" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1"/>
+  <text x="967" y="90" class="mono" font-size="10.5" font-weight="700" fill="#475569" text-anchor="start">ISOLATED SANDBOX (CPL=3)</text>
+  <rect x="34" y="102" width="202" height="120" rx="4" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.1"/>
+  <path d="M 34.5 128 L 34.5 106 Q 34.5 102.5 38 102.5 L 232 102.5 Q 235.5 102.5 235.5 106 L 235.5 128 Z" fill="#F1F5F9"/>
+  <line x1="34" y1="128" x2="236" y2="128" stroke="#94A3B8" stroke-width="1"/>
+  <text x="44" y="119.5" class="sans" font-size="12" font-weight="700" fill="#0F172A" text-anchor="start">宿主机 CLI 控制端</text>
+  <text x="44" y="145" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">单条命令驱动样本加载与求解</text>
+  <rect x="42" y="155.5" width="186" height="56.5" rx="3" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="48" y="169.5" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">./nxre slice &lt;so&gt; &lt;sym&gt;</text>
+  <text x="48" y="185.0" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">./nxre solve &lt;so&gt;</text>
+  <text x="48" y="200.5" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">python3 ai_re_agent.py</text>
+  <rect x="34" y="236" width="202" height="122" rx="4" fill="#FFFFFF" stroke="#5EEAD4" stroke-width="1.1"/>
+  <path d="M 34.5 262 L 34.5 240 Q 34.5 236.5 38 236.5 L 232 236.5 Q 235.5 236.5 235.5 240 L 235.5 262 Z" fill="#F0FDFA"/>
+  <line x1="34" y1="262" x2="236" y2="262" stroke="#5EEAD4" stroke-width="1"/>
+  <text x="44" y="253.5" class="sans" font-size="12" font-weight="700" fill="#115E59" text-anchor="start">宿主机落地文件与校验</text>
+  <text x="44" y="279" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">自动编译并做 1000 组差分测试</text>
+  <rect x="42" y="289.5" width="186" height="56.5" rx="3" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="48" y="303.5" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">extracted.c + lib.so</text>
+  <text x="48" y="319.0" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">repaired_dump.so</text>
+  <text x="48" y="334.5" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">path_cond.smt2 / .sarif</text>
+  <text x="297" y="134" class="mono" font-size="10.5" font-weight="700" fill="#1D4ED8" text-anchor="middle">COM1</text>
+  <text x="297" y="148" class="mono" font-size="9.5" font-weight="400" fill="#475569" text-anchor="middle">JSON-RPC</text>
+  <path d="M 236 158 L 345 158" fill="none" stroke="#1D4ED8" stroke-width="1.4" class="bus-flow" marker-end="url(#arr-blue)"/>
+  <path d="M 345 173 L 236 173" fill="none" stroke="#64748B" stroke-width="1.4" marker-end="url(#arr-slate)"/>
+  <text x="297" y="270" class="mono" font-size="10.5" font-weight="700" fill="#0F766E" text-anchor="middle">COM2</text>
+  <text x="297" y="284" class="mono" font-size="9.5" font-weight="400" fill="#475569" text-anchor="middle">NXIO 流</text>
+  <path d="M 345 295 L 236 295" fill="none" stroke="#0F766E" stroke-width="1.4" class="bus-flow" marker-end="url(#arr-teal)"/>
+  <rect x="360" y="102" width="268" height="100" rx="4" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1.1"/>
+  <path d="M 360.5 128 L 360.5 106 Q 360.5 102.5 364 102.5 L 624 102.5 Q 627.5 102.5 627.5 106 L 627.5 128 Z" fill="#EFF6FF"/>
+  <line x1="360" y1="128" x2="628" y2="128" stroke="#93C5FD" stroke-width="1"/>
+  <text x="370" y="119.5" class="sans" font-size="12" font-weight="700" fill="#1E3A8A" text-anchor="start">硬件异常与页表拦截</text>
+  <text x="618" y="119" class="mono" font-size="10" font-weight="600" fill="#475569" text-anchor="end">IDT / CR3</text>
+  <text x="370" y="145" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">无软件补丁断点与确定性时钟</text>
+  <rect x="368" y="155.5" width="252" height="41.0" rx="3" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="374" y="169.5" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">pghook (64-slot RO+NX #PF)</text>
+  <text x="374" y="185.0" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">DR0-DR3 | CR4.TSD +16 cyc</text>
+  <rect x="638" y="102" width="268" height="100" rx="4" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1.1"/>
+  <path d="M 638.5 128 L 638.5 106 Q 638.5 102.5 642 102.5 L 902 102.5 Q 905.5 102.5 905.5 106 L 905.5 128 Z" fill="#EFF6FF"/>
+  <line x1="638" y1="128" x2="906" y2="128" stroke="#93C5FD" stroke-width="1"/>
+  <text x="648" y="119.5" class="sans" font-size="12" font-weight="700" fill="#1E3A8A" text-anchor="start">多架构加载与执行引擎</text>
+  <text x="896" y="119" class="mono" font-size="10" font-weight="600" fill="#475569" text-anchor="end">4-ISA</text>
+  <text x="648" y="145" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">原生执行 x86_64，解释跨架构指令</text>
+  <rect x="646" y="155.5" width="252" height="41.0" rx="3" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="652" y="169.5" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">ELF64 / PE32+ / ET_CORE</text>
+  <text x="652" y="185.0" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">ARM64 JNI | RISC-V64</text>
+  <rect x="360" y="214" width="268" height="100" rx="4" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.1"/>
+  <path d="M 360.5 240 L 360.5 218 Q 360.5 214.5 364 214.5 L 624 214.5 Q 627.5 214.5 627.5 218 L 627.5 240 Z" fill="#F1F5F9"/>
+  <line x1="360" y1="240" x2="628" y2="240" stroke="#94A3B8" stroke-width="1"/>
+  <text x="370" y="231.5" class="sans" font-size="12" font-weight="700" fill="#0F172A" text-anchor="start">IR 提升、切片与约束求解</text>
+  <text x="618" y="231" class="mono" font-size="10" font-weight="600" fill="#475569" text-anchor="end">NXIR SSA</text>
+  <text x="370" y="257" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">生成伪 C、独立 C99 与路径约束</text>
+  <rect x="368" y="267.5" width="252" height="41.0" rx="3" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="374" y="281.5" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">func_slicer -&gt; C99 代码</text>
+  <text x="374" y="297.0" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">angr / QF_BV SMT-LIB2</text>
+  <rect x="638" y="214" width="268" height="100" rx="4" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.1"/>
+  <path d="M 638.5 240 L 638.5 218 Q 638.5 214.5 642 214.5 L 902 214.5 Q 905.5 214.5 905.5 218 L 905.5 240 Z" fill="#F1F5F9"/>
+  <line x1="638" y1="240" x2="906" y2="240" stroke="#94A3B8" stroke-width="1"/>
+  <text x="648" y="231.5" class="sans" font-size="12" font-weight="700" fill="#0F172A" text-anchor="start">脱壳修复与快照灰盒测试</text>
+  <text x="896" y="231" class="mono" font-size="10" font-weight="600" fill="#475569" text-anchor="end">CoW / ELF</text>
+  <text x="648" y="257" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">自修改代码捕获与节表重建</text>
+  <rect x="646" y="267.5" width="252" height="41.0" rx="3" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="652" y="281.5" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">smc wave dump | sofix</text>
+  <text x="652" y="297.0" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">4KB CoW Snapshot Fuzzer</text>
+  <rect x="360" y="328" width="546" height="32" rx="3" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+  <text x="372" y="348" class="mono" font-size="10.3" font-weight="500" fill="#334155" text-anchor="start">16 个热加载插件 (.rpl): anti_frida | unidbg_jni | elf_sofixer | smc_unpacker ...</text>
+  <path d="M 906 152 L 970 152" fill="none" stroke="#1D4ED8" stroke-width="1.4" class="bus-flow" marker-end="url(#arr-blue)"/>
+  <path d="M 970 256 L 906 256" fill="none" stroke="#B45309" stroke-width="1.4" class="bus-flow" marker-end="url(#arr-rust)"/>
+  <text x="938" y="144" class="mono" font-size="9.5" font-weight="600" fill="#1D4ED8" text-anchor="middle">iretq</text>
+  <text x="938" y="271" class="mono" font-size="9.5" font-weight="600" fill="#B45309" text-anchor="middle">#PF/#GP</text>
+  <rect x="970" y="102" width="276" height="120" rx="4" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.1"/>
+  <path d="M 970.5 128 L 970.5 106 Q 970.5 102.5 974 102.5 L 1242 102.5 Q 1245.5 102.5 1245.5 106 L 1245.5 128 Z" fill="#F1F5F9"/>
+  <line x1="970" y1="128" x2="1246" y2="128" stroke="#94A3B8" stroke-width="1"/>
+  <text x="980" y="119.5" class="sans" font-size="12" font-weight="700" fill="#0F172A" text-anchor="start">目标进程用户态地址空间</text>
+  <text x="1236" y="119" class="mono" font-size="10" font-weight="600" fill="#475569" text-anchor="end">0x04000000</text>
+  <text x="980" y="145" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">独立 128 MiB 页表与浮点/TLS 上下文</text>
+  <rect x="978" y="155.5" width="260" height="56.5" rx="3" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="984" y="169.5" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">Code/Data W^X 页级隔离</text>
+  <text x="984" y="185.0" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">SSE2 XMM0-15 (FXSAVE64)</text>
+  <text x="984" y="200.5" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">TLS Canary fs:[0x28]</text>
+  <rect x="970" y="236" width="276" height="122" rx="4" fill="#FFFFFF" stroke="#FCD34D" stroke-width="1.1"/>
+  <path d="M 970.5 262 L 970.5 240 Q 970.5 236.5 974 236.5 L 1242 236.5 Q 1245.5 236.5 1245.5 240 L 1245.5 262 Z" fill="#FFFBEB"/>
+  <line x1="970" y1="262" x2="1246" y2="262" stroke="#FCD34D" stroke-width="1"/>
+  <text x="980" y="253.5" class="sans" font-size="12" font-weight="700" fill="#92400E" text-anchor="start">系统调用与虚拟环境层</text>
+  <text x="1236" y="253" class="mono" font-size="10" font-weight="600" fill="#475569" text-anchor="end">SVC / SYSCALL</text>
+  <text x="980" y="279" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">内核统一接管文件与 JNI 回调</text>
+  <rect x="978" y="289.5" width="260" height="56.5" rx="3" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="984" y="303.5" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">/proc/self/{maps,status}</text>
+  <text x="984" y="319.0" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">236-slot JNIEnv* 代理表</text>
+  <text x="984" y="334.5" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">崩溃仅回收当前沙箱槽位</text>
+  <line x1="20" y1="388" x2="1260" y2="388" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="20" y="405" class="mono" font-size="10.5" font-weight="400" fill="#64748B" text-anchor="start">MEMORY: 320 MiB Linear Identity + Sandbox Page Tables   |   SMP: 4-Core APIC   |   DISPLAY: 1280x800 VBE HUD + Headless Serial</text>
+  <text x="1260" y="405" class="mono" font-size="10.5" font-weight="400" fill="#64748B" text-anchor="end">NEXUS-RE OS v11.0</text>
 </svg>

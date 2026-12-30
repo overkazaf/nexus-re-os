@@ -1,411 +1,128 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" width="1200" height="640">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" width="1200" height="520">
+
   <defs>
-    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FAFBFD"/>
-      <stop offset="52%" stop-color="#F8FAFC"/>
-      <stop offset="100%" stop-color="#EEF3F9"/>
-    </linearGradient>
-    <linearGradient id="blue-soft" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#EFF6FF"/>
-      <stop offset="100%" stop-color="#DBEAFE" stop-opacity="0.55"/>
-    </linearGradient>
-    <linearGradient id="purple-soft" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#F5F3FF"/>
-      <stop offset="100%" stop-color="#EDE9FE" stop-opacity="0.55"/>
-    </linearGradient>
-    <linearGradient id="amber-rose-soft" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FFFBEB"/>
-      <stop offset="100%" stop-color="#FFE4E6" stop-opacity="0.65"/>
-    </linearGradient>
-    <linearGradient id="emerald-soft" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#ECFDF5"/>
-      <stop offset="100%" stop-color="#D1FAE5" stop-opacity="0.55"/>
-    </linearGradient>
-    <linearGradient id="bar-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#FFFFFF"/>
-      <stop offset="50%" stop-color="#F8FAFC"/>
-      <stop offset="100%" stop-color="#FFFFFF"/>
-    </linearGradient>
-    <linearGradient id="quad-accent" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#2563EB"/>
-      <stop offset="33%" stop-color="#7C3AED"/>
-      <stop offset="66%" stop-color="#E11D48"/>
-      <stop offset="100%" stop-color="#059669"/>
-    </linearGradient>
-    <filter id="card-shadow" x="-6%" y="-6%" width="112%" height="116%">
-      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#0F172A" flood-opacity="0.055"/>
-      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#0F172A" flood-opacity="0.035"/>
-    </filter>
-    <filter id="glow-dot" x="-60%" y="-60%" width="220%" height="220%">
-      <feGaussianBlur stdDeviation="2.1" result="blur"/>
-      <feMerge>
-        <feMergeNode in="blur"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
-    <marker id="arrow-blue" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
-      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#2563EB"/>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#F1F5F9" stroke-width="1"/>
+    </pattern>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#64748B"/>
     </marker>
-    <marker id="arrow-purple" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
-      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#7C3AED"/>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#1D4ED8"/>
     </marker>
-    <marker id="arrow-amber" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
-      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#D97706"/>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#0F766E"/>
     </marker>
-    <marker id="arrow-rose" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
-      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#E11D48"/>
+    <marker id="arr-rust" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#B45309"/>
     </marker>
-    <marker id="arrow-emerald" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
-      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#059669"/>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#B91C1C"/>
     </marker>
+    <style>
+      .sans { font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+      .mono { font-family: 'JetBrains Mono', 'SFMono-Regular', 'Menlo', 'Consolas', monospace; }
+      .bus-flow { stroke-dasharray: 6 5; animation: dashMove 1.8s linear infinite; }
+      .bus-flow-rev { stroke-dasharray: 6 5; animation: dashMoveRev 1.8s linear infinite; }
+      @keyframes dashMove { to { stroke-dashoffset: -22; } }
+      @keyframes dashMoveRev { to { stroke-dashoffset: 22; } }
+    </style>
   </defs>
 
-  <style>
-    .sans { font-family: Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Noto Sans CJK SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif; }
-    .mono { font-family: 'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, 'Liberation Mono', monospace; }
-    .flow-line {
-      stroke-dasharray: 5 5;
-      animation: dashFlow 1.35s linear infinite;
-    }
-    .pulse-ring {
-      transform-box: fill-box;
-      transform-origin: center;
-      animation: pulseScale 2.4s ease-out infinite;
-    }
-    @keyframes dashFlow {
-      to { stroke-dashoffset: -20; }
-    }
-    @keyframes pulseScale {
-      0%   { transform: scale(0.85); opacity: 0.85; }
-      70%  { transform: scale(2.15); opacity: 0; }
-      100% { transform: scale(2.15); opacity: 0; }
-    }
-  </style>
-
-  <!-- Outer Light-Theme Canvas -->
-  <rect x="2" y="2" width="1196" height="636" rx="22" fill="url(#bg-grad)" stroke="#DCE4F0" stroke-width="1.5"/>
-
-  <!-- Top Header Card -->
-  <g filter="url(#card-shadow)">
-    <rect x="20" y="14" width="1160" height="74" rx="16" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2"/>
-    <circle cx="44" cy="40" r="5.5" fill="#2563EB" opacity="0.28" class="pulse-ring"/>
-    <circle cx="44" cy="40" r="3.5" fill="#2563EB"/>
-
-    <text x="60" y="45" class="sans" font-size="18.5" font-weight="800" fill="#0F172A">NEXUS-RE OS // ARM64 内联系统调用、动态一致 ProcFS 与伪造分支求逆架构</text>
-    <text x="60" y="70" class="sans" font-size="11.6" fill="#64748B">原生内联 SVC #0 与三方一致合成 ProcFS  ·  ARM64 CNTVCT_EL0 虚拟时钟与 SMC 脱壳  ·  jnisolve 蜜罐假签名识破与位向量求逆</text>
-
-    <rect x="892" y="24" width="132" height="24" rx="12" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
-    <text x="958" y="40" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#2563EB">ANTI-UNIDBG 4D</text>
-
-    <rect x="1032" y="24" width="132" height="24" rx="12" fill="#FFF1F2" stroke="#FECDD3" stroke-width="1"/>
-    <text x="1098" y="40" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#E11D48">HONEYPOT-SMT</text>
-  </g>
-
-  <!-- Cross-Lane & Bottom Convergence Animated Connectors -->
-  <path id="lane-12" d="M 298 308 L 314 308" fill="none" stroke="#2563EB" stroke-width="2" class="flow-line" marker-end="url(#arrow-blue)"/>
-  <path id="lane-23" d="M 592 308 L 608 308" fill="none" stroke="#7C3AED" stroke-width="2" class="flow-line" marker-end="url(#arrow-purple)"/>
-  <path id="lane-34" d="M 886 308 L 902 308" fill="none" stroke="#E11D48" stroke-width="2" class="flow-line" marker-end="url(#arrow-rose)"/>
-
-  <path id="conv-1" d="M 159 512 L 159 528" fill="none" stroke="#2563EB" stroke-width="2.1" class="flow-line" marker-end="url(#arrow-blue)"/>
-  <path id="conv-2" d="M 453 512 L 453 528" fill="none" stroke="#7C3AED" stroke-width="2.1" class="flow-line" marker-end="url(#arrow-purple)"/>
-  <path id="conv-3" d="M 747 512 L 747 528" fill="none" stroke="#E11D48" stroke-width="2.1" class="flow-line" marker-end="url(#arrow-rose)"/>
-  <path id="conv-4" d="M 1041 512 L 1041 528" fill="none" stroke="#059669" stroke-width="2.1" class="flow-line" marker-end="url(#arrow-emerald)"/>
-
-  <!-- ===================================================================== -->
-  <!-- CARD 1 (Blue #2563EB): Inline SVC #0 + Dynamic Coherent ProcFS        -->
-  <!-- ===================================================================== -->
-  <g filter="url(#card-shadow)">
-    <rect x="20" y="102" width="278" height="410" rx="16" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.5"/>
-    <rect x="20" y="102" width="278" height="50" rx="16" fill="url(#blue-soft)"/>
-    <text x="34" y="122" class="sans" font-size="11.2" font-weight="800" fill="#1D4ED8">模块 01 · 系统调用层</text>
-    <rect x="216" y="109" width="70" height="18" rx="9" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1"/>
-    <text x="251" y="122" text-anchor="middle" class="mono" font-size="9.2" font-weight="700" fill="#2563EB">RAW SVC#0</text>
-    <text x="34" y="142" class="sans" font-size="12" font-weight="800" fill="#0F172A">内联 SVC #0 + 动态一致 ProcFS</text>
-  </g>
-
-  <!-- Card 1 Step 01 -->
-  <rect x="31" y="160" width="256" height="88" rx="10" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
-  <rect x="31" y="160" width="4.5" height="88" rx="2.2" fill="#2563EB"/>
-  <text x="43" y="178" class="sans" font-size="11.5" font-weight="800" fill="#0F172A">01 · 绕过 libc 的裸内联系统调用</text>
-  <rect x="43" y="185" width="234" height="20" rx="5" fill="#EFF6FF"/>
-  <text x="50" y="199" class="mono" font-size="9.6" font-weight="700" fill="#2563EB">SVC #0 (NR 56 openat / 63 read)</text>
-  <text x="43" y="220" class="sans" font-size="10.5" fill="#334155">• 不经 Bionic PLT，指令直陷内核系统调用</text>
-  <text x="43" y="237" class="sans" font-size="10.5" fill="#334155">• 直读 /proc/self/{maps,status,cmdline}</text>
-
-  <path id="c1-f1" d="M 159 248 L 159 264" fill="none" stroke="#2563EB" stroke-width="1.9" class="flow-line" marker-end="url(#arrow-blue)"/>
-
-  <!-- Card 1 Step 02 -->
-  <rect x="31" y="266" width="256" height="88" rx="10" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
-  <rect x="31" y="266" width="4.5" height="88" rx="2.2" fill="#0284C7"/>
-  <text x="43" y="284" class="sans" font-size="11.5" font-weight="800" fill="#0F172A">02 · 内核实时合成一致虚拟 ProcFS</text>
-  <rect x="43" y="291" width="234" height="20" rx="5" fill="#F0F9FF"/>
-  <text x="50" y="305" class="mono" font-size="9.6" font-weight="700" fill="#0284C7">jnivfs status · Dynamic ProcFS</text>
-  <text x="43" y="326" class="sans" font-size="10.5" fill="#334155">• 实时对齐真实加载基址与 TracerPid: 0</text>
-  <text x="43" y="343" class="sans" font-size="10.5" fill="#334155">• 自动同步包名、进程名与 .so 映射布局</text>
-
-  <path id="c1-f2" d="M 159 354 L 159 370" fill="none" stroke="#2563EB" stroke-width="1.9" class="flow-line" marker-end="url(#arrow-blue)"/>
-
-  <!-- Card 1 Step 03 -->
-  <rect x="31" y="372" width="256" height="92" rx="10" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
-  <rect x="31" y="372" width="4.5" height="92" rx="2.2" fill="#059669"/>
-  <text x="43" y="390" class="sans" font-size="11.5" font-weight="800" fill="#0F172A">03 · 三方交叉自检 0 补桩直通</text>
-  <rect x="43" y="397" width="234" height="20" rx="5" fill="#ECFDF5"/>
-  <text x="50" y="411" class="mono" font-size="9.5" font-weight="700" fill="#059669">JNI 包名 == cmdline == maps 基址</text>
-  <text x="43" y="432" class="sans" font-size="10.5" fill="#334155">• 免除手写 Java IOResolver 静态假文件</text>
-  <text x="43" y="450" class="sans" font-size="10.5" font-weight="700" fill="#1D4ED8">• 三方一致性防伪校验 0 补桩全自动通过</text>
-
-  <!-- Card 1 Footer -->
-  <rect x="31" y="475" width="256" height="25" rx="7" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
-  <text x="159" y="491" text-anchor="middle" class="mono" font-size="9.8" font-weight="700" fill="#1D4ED8">[PASS] SVC #0 + 三方一致 ProcFS</text>
-
-  <!-- ===================================================================== -->
-  <!-- CARD 2 (Purple #7C3AED): CNTVCT_EL0 Virtual Timer + TLS / SMC         -->
-  <!-- ===================================================================== -->
-  <g filter="url(#card-shadow)">
-    <rect x="314" y="102" width="278" height="410" rx="16" fill="#FFFFFF" stroke="#DDD6FE" stroke-width="1.5"/>
-    <rect x="314" y="102" width="278" height="50" rx="16" fill="url(#purple-soft)"/>
-    <text x="328" y="122" class="sans" font-size="11.2" font-weight="800" fill="#6D28D9">模块 02 · 寄存器与代码层</text>
-    <rect x="510" y="109" width="70" height="18" rx="9" fill="#FFFFFF" stroke="#DDD6FE" stroke-width="1"/>
-    <text x="545" y="122" text-anchor="middle" class="mono" font-size="9.2" font-weight="700" fill="#7C3AED">ARM64 EL0</text>
-    <text x="328" y="142" class="sans" font-size="11.8" font-weight="800" fill="#0F172A">CNTVCT_EL0 虚拟计时 + TLS/SMC</text>
-  </g>
-
-  <!-- Card 2 Step 01 -->
-  <rect x="325" y="160" width="256" height="88" rx="10" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
-  <rect x="325" y="160" width="4.5" height="88" rx="2.2" fill="#7C3AED"/>
-  <text x="337" y="178" class="sans" font-size="11.5" font-weight="800" fill="#0F172A">01 · Bionic TLS 与栈金丝雀原生水合</text>
-  <rect x="337" y="185" width="234" height="20" rx="5" fill="#F5F3FF"/>
-  <text x="344" y="199" class="mono" font-size="9.6" font-weight="700" fill="#7C3AED">MRS Xn, TPIDR_EL0 (+0x28 Canary)</text>
-  <text x="337" y="220" class="sans" font-size="10.5" fill="#334155">• 预置 Android Bionic TLS 线程控制块槽位</text>
-  <text x="337" y="237" class="sans" font-size="10.5" fill="#334155">• 无缝通过函数序言/尾声栈保护金丝雀校验</text>
-
-  <path id="c2-f1" d="M 453 248 L 453 264" fill="none" stroke="#7C3AED" stroke-width="1.9" class="flow-line" marker-end="url(#arrow-purple)"/>
-
-  <!-- Card 2 Step 02 -->
-  <rect x="325" y="266" width="256" height="88" rx="10" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
-  <rect x="325" y="266" width="4.5" height="88" rx="2.2" fill="#8B5CF6"/>
-  <text x="337" y="284" class="sans" font-size="11.5" font-weight="800" fill="#0F172A">02 · ARM64 硬件虚拟计数器恒定步进</text>
-  <rect x="337" y="291" width="234" height="20" rx="5" fill="#F5F3FF"/>
-  <text x="344" y="305" class="mono" font-size="9.6" font-weight="700" fill="#6D28D9">MRS CNTVCT_EL0 · 恒定 Δ=16 ticks</text>
-  <text x="337" y="326" class="sans" font-size="10.5" fill="#334155">• 拦截系统寄存器直读并返回确定性虚拟时钟</text>
-  <text x="337" y="343" class="sans" font-size="10.5" fill="#334155">• 彻底免疫 Unicorn 模拟与 Trace 测时暗桩</text>
-
-  <path id="c2-f2" d="M 453 354 L 453 370" fill="none" stroke="#7C3AED" stroke-width="1.9" class="flow-line" marker-end="url(#arrow-purple)"/>
-
-  <!-- Card 2 Step 03 -->
-  <rect x="325" y="372" width="256" height="92" rx="10" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
-  <rect x="325" y="372" width="4.5" height="92" rx="2.2" fill="#059669"/>
-  <text x="337" y="390" class="sans" font-size="11.5" font-weight="800" fill="#0F172A">03 · 运行时 ARM64 自修改代码直跑</text>
-  <rect x="337" y="397" width="234" height="20" rx="5" fill="#ECFDF5"/>
-  <text x="344" y="411" class="mono" font-size="9.5" font-weight="700" fill="#059669">SVC mprotect + IC IVAU / DC CVAU</text>
-  <text x="337" y="432" class="sans" font-size="10.5" fill="#334155">• 原生支持动态改写代码段与指令缓存同步</text>
-  <text x="337" y="450" class="sans" font-size="10.5" font-weight="700" fill="#6D28D9">• 实时追踪 [ARM64-SMC] 解密指令流并脱壳</text>
-
-  <!-- Card 2 Footer -->
-  <rect x="325" y="475" width="256" height="25" rx="7" fill="#F5F3FF" stroke="#DDD6FE" stroke-width="1"/>
-  <text x="453" y="491" text-anchor="middle" class="mono" font-size="9.8" font-weight="700" fill="#6D28D9">[PASS] CNTVCT Δ=16 · TLS/SMC 直跑</text>
-
-  <!-- ===================================================================== -->
-  <!-- CARD 3 (Amber/Rose #D97706 / #E11D48): jnisolve Honeypot Solver       -->
-  <!-- ===================================================================== -->
-  <g filter="url(#card-shadow)">
-    <rect x="608" y="102" width="278" height="410" rx="16" fill="#FFFFFF" stroke="#FECDD3" stroke-width="1.5"/>
-    <rect x="608" y="102" width="278" height="50" rx="16" fill="url(#amber-rose-soft)"/>
-    <text x="622" y="122" class="sans" font-size="11.2" font-weight="800" fill="#BE123C">模块 03 · 算术约束层</text>
-    <rect x="802" y="109" width="72" height="18" rx="9" fill="#FFFFFF" stroke="#FECDD3" stroke-width="1"/>
-    <text x="838" y="122" text-anchor="middle" class="mono" font-size="9.2" font-weight="700" fill="#E11D48">ANTI-TRAP</text>
-    <text x="622" y="142" class="sans" font-size="12" font-weight="800" fill="#0F172A">jnisolve 蜜罐假分支识破</text>
-  </g>
-
-  <!-- Card 3 Step 01 -->
-  <rect x="619" y="160" width="256" height="88" rx="10" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
-  <rect x="619" y="160" width="4.5" height="88" rx="2.2" fill="#E11D48"/>
-  <text x="631" y="178" class="sans" font-size="11.5" font-weight="800" fill="#0F172A">01 · 纯模拟陷阱：不报错却出假签名</text>
-  <rect x="631" y="185" width="234" height="20" rx="5" fill="#FFF1F2"/>
-  <text x="638" y="199" class="mono" font-size="9.5" font-weight="700" fill="#E11D48">arg=0 -&gt; "HONEYPOT-FAKE-*" [TRAP]</text>
-  <text x="631" y="220" class="sans" font-size="10.5" fill="#334155">• 喂默认参数 arg=0 时样本故意不崩溃报错</text>
-  <text x="631" y="237" class="sans" font-size="10.5" fill="#334155">• 静默误入欺骗分支产出服务端必拒假签名</text>
-
-  <path id="c3-f1" d="M 747 248 L 747 264" fill="none" stroke="#D97706" stroke-width="1.9" class="flow-line" marker-end="url(#arrow-amber)"/>
-
-  <!-- Card 3 Step 02 -->
-  <rect x="619" y="266" width="256" height="88" rx="10" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
-  <rect x="619" y="266" width="4.5" height="88" rx="2.2" fill="#D97706"/>
-  <text x="631" y="284" class="sans" font-size="11.5" font-weight="800" fill="#0F172A">02 · 代数门控捕获与 mod 2^32 求逆</text>
-  <rect x="631" y="291" width="234" height="20" rx="5" fill="#FFFBEB"/>
-  <text x="638" y="305" class="mono" font-size="9.5" font-weight="700" fill="#B45309">jnisolve · BV32 (mod 2^32) -&gt; "APEX"</text>
-  <text x="631" y="326" class="sans" font-size="10.5" fill="#334155">• 自动提取 32 位耦合乘法与异或隐藏门控式</text>
-  <text x="631" y="343" class="sans" font-size="10.5" fill="#334155">• 模 2^32 位向量求逆解出 0x41504558</text>
-
-  <path id="c3-f2" d="M 747 354 L 747 370" fill="none" stroke="#E11D48" stroke-width="1.9" class="flow-line" marker-end="url(#arrow-rose)"/>
-
-  <!-- Card 3 Step 03 -->
-  <rect x="619" y="372" width="256" height="92" rx="10" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
-  <rect x="619" y="372" width="4.5" height="92" rx="2.2" fill="#059669"/>
-  <text x="631" y="390" class="sans" font-size="11.5" font-weight="800" fill="#0F172A">03 · 蜜罐对比告警并解锁真签名分支</text>
-  <rect x="631" y="397" width="234" height="20" rx="5" fill="#ECFDF5"/>
-  <text x="638" y="411" class="mono" font-size="9.5" font-weight="700" fill="#047857">0x41504558 ("APEX") -&gt; NXAPEX-REAL-*</text>
-  <text x="631" y="432" class="sans" font-size="10.5" fill="#334155">• 自动对比真假路径并输出蜜罐投毒风险告警</text>
-  <text x="631" y="450" class="sans" font-size="10.5" font-weight="700" fill="#BE123C">• 一键回填 "APEX" 密钥算出服务端真签名</text>
-
-  <!-- Card 3 Footer -->
-  <rect x="619" y="475" width="256" height="25" rx="7" fill="#FFF1F2" stroke="#FECDD3" stroke-width="1"/>
-  <text x="747" y="491" text-anchor="middle" class="mono" font-size="9.8" font-weight="700" fill="#BE123C">[PASS] 识破蜜罐 -&gt; 解锁 NXAPEX-REAL</text>
-
-  <!-- ===================================================================== -->
-  <!-- CARD 4 (Emerald #059669): Cross-Arch .so/.dll Unified Artifact Forge  -->
-  <!-- ===================================================================== -->
-  <g filter="url(#card-shadow)">
-    <rect x="902" y="102" width="278" height="410" rx="16" fill="#FFFFFF" stroke="#A7F3D0" stroke-width="1.5"/>
-    <rect x="902" y="102" width="278" height="50" rx="16" fill="url(#emerald-soft)"/>
-    <text x="916" y="122" class="sans" font-size="11.2" font-weight="800" fill="#047857">模块 04 · 产物导出层</text>
-    <rect x="1096" y="109" width="72" height="18" rx="9" fill="#FFFFFF" stroke="#A7F3D0" stroke-width="1"/>
-    <text x="1132" y="122" text-anchor="middle" class="mono" font-size="9.2" font-weight="700" fill="#059669">SDK FORGE</text>
-    <text x="916" y="142" class="sans" font-size="12" font-weight="800" fill="#0F172A">跨架构 .so/.dll 统一产物锻造</text>
-  </g>
-
-  <!-- Card 4 Step 01 -->
-  <rect x="913" y="160" width="256" height="88" rx="10" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
-  <rect x="913" y="160" width="4.5" height="88" rx="2.2" fill="#059669"/>
-  <text x="925" y="178" class="sans" font-size="11.5" font-weight="800" fill="#0F172A">01 · 超越单一 Android .so 全栈接管</text>
-  <rect x="925" y="185" width="234" height="20" rx="5" fill="#ECFDF5"/>
-  <text x="932" y="199" class="mono" font-size="9.5" font-weight="700" fill="#059669">无节表 .so · Win64 .dll · ET_CORE</text>
-  <text x="925" y="220" class="sans" font-size="10.5" fill="#334155">• SoFixer 自动脱壳重建抹除节表损坏 .so</text>
-  <text x="925" y="237" class="sans" font-size="10.5" fill="#334155">• 原生打通 Win64 PE32+ .dll 与真机堆快照</text>
-
-  <path id="c4-f1" d="M 1041 248 L 1041 264" fill="none" stroke="#059669" stroke-width="1.9" class="flow-line" marker-end="url(#arrow-emerald)"/>
-
-  <!-- Card 4 Step 02 -->
-  <rect x="913" y="266" width="256" height="88" rx="10" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
-  <rect x="913" y="266" width="4.5" height="88" rx="2.2" fill="#0D9488"/>
-  <text x="925" y="284" class="sans" font-size="11.5" font-weight="800" fill="#0F172A">02 · 跨架构算法提升与宿主重编译</text>
-  <rect x="925" y="291" width="234" height="20" rx="5" fill="#F0FDFA"/>
-  <text x="932" y="305" class="mono" font-size="9.5" font-weight="700" fill="#0D9488">Hex-Lift -&gt; C99 .c + SDK .h (gcc)</text>
-  <text x="925" y="326" class="sans" font-size="10.5" fill="#334155">• 告别沉重 JVM 依赖，直出标准可编译 C99</text>
-  <text x="925" y="343" class="sans" font-size="10.5" fill="#334155">• Win64/ARM64 算法直接重编译为 Linux .so</text>
-
-  <path id="c4-f2" d="M 1041 354 L 1041 370" fill="none" stroke="#059669" stroke-width="1.9" class="flow-line" marker-end="url(#arrow-emerald)"/>
-
-  <!-- Card 4 Step 03 -->
-  <rect x="913" y="372" width="256" height="92" rx="10" fill="#FAFBFD" stroke="#E2E8F0" stroke-width="1.2"/>
-  <rect x="913" y="372" width="4.5" height="92" rx="2.2" fill="#047857"/>
-  <text x="925" y="390" class="sans" font-size="11.5" font-weight="800" fill="#0F172A">03 · 工程包与可引导微镜像一键交付</text>
-  <rect x="925" y="397" width="234" height="20" rx="5" fill="#ECFDF5"/>
-  <text x="932" y="411" class="mono" font-size="9.5" font-weight="700" fill="#047857">bundle pack · Python3 · 6.3MB ISO</text>
-  <text x="925" y="432" class="sans" font-size="10.5" fill="#334155">• 导出零依赖 Python3 验真脚本与 POSIX .tar</text>
-  <text x="925" y="450" class="sans" font-size="10.5" font-weight="700" fill="#047857">• 一键打包 6.3MB nexus-mini.iso 归档复现</text>
-
-  <!-- Card 4 Footer -->
-  <rect x="913" y="475" width="256" height="25" rx="7" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1"/>
-  <text x="1041" y="491" text-anchor="middle" class="mono" font-size="9.8" font-weight="700" fill="#047857">[PASS] C99 SDK · Python3 · 6.3MB ISO</text>
-
-  <!-- ===================================================================== -->
-  <!-- BOTTOM DECISION ROUTING MATRIX & DECISION BAR                         -->
-  <!-- ===================================================================== -->
-  <g filter="url(#card-shadow)">
-    <rect x="20" y="530" width="1160" height="96" rx="14" fill="url(#bar-grad)" stroke="#CBD5E1" stroke-width="1.3"/>
-    <rect x="20" y="530" width="1160" height="3.5" rx="2" fill="url(#quad-accent)">
-      <animate attributeName="opacity" values="0.72;1;0.72" dur="2.8s" repeatCount="indefinite"/>
-    </rect>
-
-    <!-- 3-Way Decision Routing Matrix Row -->
-    <rect x="34" y="541" width="322" height="42" rx="9" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
-    <text x="46" y="557" class="sans" font-size="11.2" font-weight="800" fill="#0284C7">何时选 Frida（在线点完整 App UI）</text>
-    <text x="46" y="574" class="sans" font-size="10.3" fill="#475569">真机环境现成、无 .text CRC / RDTSC 测时 / ptrace 封锁</text>
-
-    <rect x="368" y="541" width="328" height="42" rx="9" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
-    <text x="380" y="557" class="sans" font-size="11.2" font-weight="800" fill="#6D28D9">何时选 Unidbg（轻量无对抗纯 JNI）</text>
-    <text x="380" y="574" class="sans" font-size="10.3" fill="#475569">走标准 libc、无内联 SVC / CNTVCT 测时 / 蜜罐假分支</text>
-
-    <rect x="708" y="541" width="458" height="42" rx="9" fill="#ECFDF5" stroke="#6EE7B7" stroke-width="1.1"/>
-    <text x="720" y="557" class="sans" font-size="11.2" font-weight="800" fill="#047857">何时必须上 NEXUS-RE OS（重度对抗受限场景与 C99 导出）</text>
-    <text x="720" y="574" class="sans" font-size="10.3" font-weight="700" fill="#065F46">内联 SVC+ProcFS · CNTVCT/RDTSC · 多波 SMC · 蜜罐求逆 · C99 交付</text>
-
-    <!-- Bottom Decision Formula Bar -->
-    <rect x="34" y="591" width="106" height="24" rx="7" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
-    <text x="87" y="607" text-anchor="middle" class="sans" font-size="10.8" font-weight="800" fill="#1D4ED8">选型边界参考</text>
-    <text x="150" y="607" class="sans" font-size="11" font-weight="700" fill="#0F172A">在线点 App UI 用 Frida  ·  轻量无对抗 JNI 用 Unidbg  ·  遇到 CRC自检 / RDTSC&amp;CNTVCT测时 / 内联SVC / SMC多波壳 / 蜜罐分支 / 需直接产出 C99 SDK 用 NEXUS-RE OS</text>
-  </g>
-
-  <!-- 60fps Animated Signal Pulses -->
-  <circle r="3.4" fill="#2563EB" filter="url(#glow-dot)">
-    <animateMotion dur="1.3s" begin="0s" repeatCount="indefinite">
-      <mpath href="#c1-f1"/>
-    </animateMotion>
-  </circle>
-  <circle r="3.4" fill="#0284C7" filter="url(#glow-dot)">
-    <animateMotion dur="1.3s" begin="0.45s" repeatCount="indefinite">
-      <mpath href="#c1-f2"/>
-    </animateMotion>
-  </circle>
-
-  <circle r="3.4" fill="#7C3AED" filter="url(#glow-dot)">
-    <animateMotion dur="1.3s" begin="0.15s" repeatCount="indefinite">
-      <mpath href="#c2-f1"/>
-    </animateMotion>
-  </circle>
-  <circle r="3.4" fill="#8B5CF6" filter="url(#glow-dot)">
-    <animateMotion dur="1.3s" begin="0.6s" repeatCount="indefinite">
-      <mpath href="#c2-f2"/>
-    </animateMotion>
-  </circle>
-
-  <circle r="3.4" fill="#D97706" filter="url(#glow-dot)">
-    <animateMotion dur="1.3s" begin="0.3s" repeatCount="indefinite">
-      <mpath href="#c3-f1"/>
-    </animateMotion>
-  </circle>
-  <circle r="3.4" fill="#E11D48" filter="url(#glow-dot)">
-    <animateMotion dur="1.3s" begin="0.75s" repeatCount="indefinite">
-      <mpath href="#c3-f2"/>
-    </animateMotion>
-  </circle>
-
-  <circle r="3.4" fill="#059669" filter="url(#glow-dot)">
-    <animateMotion dur="1.3s" begin="0.2s" repeatCount="indefinite">
-      <mpath href="#c4-f1"/>
-    </animateMotion>
-  </circle>
-  <circle r="3.4" fill="#0D9488" filter="url(#glow-dot)">
-    <animateMotion dur="1.3s" begin="0.65s" repeatCount="indefinite">
-      <mpath href="#c4-f2"/>
-    </animateMotion>
-  </circle>
-
-  <circle r="3.6" fill="#2563EB" filter="url(#glow-dot)">
-    <animateMotion dur="1.2s" begin="0.1s" repeatCount="indefinite">
-      <mpath href="#lane-12"/>
-    </animateMotion>
-  </circle>
-  <circle r="3.6" fill="#7C3AED" filter="url(#glow-dot)">
-    <animateMotion dur="1.2s" begin="0.5s" repeatCount="indefinite">
-      <mpath href="#lane-23"/>
-    </animateMotion>
-  </circle>
-  <circle r="3.6" fill="#E11D48" filter="url(#glow-dot)">
-    <animateMotion dur="1.2s" begin="0.9s" repeatCount="indefinite">
-      <mpath href="#lane-34"/>
-    </animateMotion>
-  </circle>
-
-  <circle r="3.6" fill="#2563EB" filter="url(#glow-dot)">
-    <animateMotion dur="1.25s" begin="0.1s" repeatCount="indefinite">
-      <mpath href="#conv-1"/>
-    </animateMotion>
-  </circle>
-  <circle r="3.6" fill="#7C3AED" filter="url(#glow-dot)">
-    <animateMotion dur="1.25s" begin="0.4s" repeatCount="indefinite">
-      <mpath href="#conv-2"/>
-    </animateMotion>
-  </circle>
-  <circle r="3.6" fill="#E11D48" filter="url(#glow-dot)">
-    <animateMotion dur="1.25s" begin="0.7s" repeatCount="indefinite">
-      <mpath href="#conv-3"/>
-    </animateMotion>
-  </circle>
-  <circle r="3.6" fill="#059669" filter="url(#glow-dot)">
-    <animateMotion dur="1.25s" begin="1.0s" repeatCount="indefinite">
-      <mpath href="#conv-4"/>
-    </animateMotion>
-  </circle>
+  <rect width="1200" height="520" fill="#FFFFFF"/>
+  <rect x="0.5" y="0.5" width="1199" height="519" fill="url(#grid)" stroke="#CBD5E1" stroke-width="1"/>
+  <rect x="1" y="1" width="1198" height="56" fill="#F8FAFC"/>
+  <line x1="1" y1="57" x2="1199" y2="57" stroke="#CBD5E1" stroke-width="1"/>
+  <rect x="20" y="15" width="4" height="28" fill="#1E40AF"/>
+  <text x="34" y="28" class="sans" font-size="15" font-weight="700" fill="#0F172A" text-anchor="start">FIG 03  |  ARM64 .so 免补环境加载与假签名分支反推流程</text>
+  <text x="34" y="46" class="sans" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start">内核统一接管 Linux SVC #0 系统调用与 236 槽 JNIEnv 回调表，自动定位环境校验分叉点并反推真实参数</text>
+  <rect x="1002.8" y="18" width="177.2" height="22" rx="3" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1"/>
+  <text x="1091.4099999999999" y="32.8" class="mono" font-size="10.5" font-weight="600" fill="#334155" text-anchor="middle">unidbg_jni.rpl | jnisolve</text>
+  <rect x="24" y="96" width="214" height="150" rx="4" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.1"/>
+  <path d="M 24.5 122 L 24.5 100 Q 24.5 96.5 28 96.5 L 234 96.5 Q 237.5 96.5 237.5 100 L 237.5 122 Z" fill="#F1F5F9"/>
+  <line x1="24" y1="122" x2="238" y2="122" stroke="#94A3B8" stroke-width="1"/>
+  <text x="34" y="113.5" class="sans" font-size="12" font-weight="700" fill="#0F172A" text-anchor="start">1. 待分析 ARM64 .so</text>
+  <text x="228" y="113" class="mono" font-size="10" font-weight="600" fill="#475569" text-anchor="end">AArch64</text>
+  <text x="34" y="139" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">直接载入原始动态库，</text>
+  <text x="34" y="156.5" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">无需编写 Java 桩代码</text>
+  <rect x="32" y="167.0" width="198" height="56.5" rx="3" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="38" y="181.0" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">open arm64_demo.so</text>
+  <text x="38" y="196.5" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">JNI_OnLoad 自动扫描</text>
+  <text x="38" y="212.0" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">导出/动态注册定位</text>
+  <rect x="24" y="272" width="214" height="152" rx="4" fill="#FFFFFF" stroke="#FCD34D" stroke-width="1.1"/>
+  <path d="M 24.5 298 L 24.5 276 Q 24.5 272.5 28 272.5 L 234 272.5 Q 237.5 272.5 237.5 276 L 237.5 298 Z" fill="#FFFBEB"/>
+  <line x1="24" y1="298" x2="238" y2="298" stroke="#FCD34D" stroke-width="1"/>
+  <text x="34" y="289.5" class="sans" font-size="12" font-weight="700" fill="#92400E" text-anchor="start">样本内置的两类防护</text>
+  <text x="228" y="289" class="mono" font-size="10" font-weight="600" fill="#475569" text-anchor="end">ANTI-EMU</text>
+  <text x="34" y="315" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">1) <tspan class="mono" font-size="10.6" font-weight="600" fill="#0F172A">SVC #0</tspan> 直读 <tspan class="mono" font-size="10.6" font-weight="600" fill="#0F172A">/proc</tspan></text>
+  <text x="34" y="332.5" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">   核对基址与包名一致性</text>
+  <text x="34" y="350.0" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">2) 属性不符时不报错，</text>
+  <text x="34" y="367.5" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">   静默走假分支吐出假签名</text>
+  <rect x="274" y="78" width="396" height="366" rx="4" fill="#F8FAFC" stroke="#93C5FD" stroke-width="1"/>
+  <text x="286" y="96" class="mono" font-size="10.5" font-weight="700" fill="#1E3A8A" text-anchor="start">2. KERNEL CROSS-ISA EXECUTOR  (内核跨架构执行与环境合成)</text>
+  <rect x="290" y="108" width="364" height="150" rx="4" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1.1"/>
+  <path d="M 290.5 134 L 290.5 112 Q 290.5 108.5 294 108.5 L 650 108.5 Q 653.5 108.5 653.5 112 L 653.5 134 Z" fill="#EFF6FF"/>
+  <line x1="290" y1="134" x2="654" y2="134" stroke="#93C5FD" stroke-width="1"/>
+  <text x="300" y="125.5" class="sans" font-size="12" font-weight="700" fill="#1E3A8A" text-anchor="start">SVC #0 系统调用与虚拟 /proc 文件系统</text>
+  <text x="644" y="125" class="mono" font-size="10" font-weight="600" fill="#475569" text-anchor="end">COHERENT VFS</text>
+  <text x="300" y="151" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">拦截 <tspan class="mono" font-size="10.6" font-weight="600" fill="#0F172A">openat / read / getpid / uname / gettimeofday</tspan></text>
+  <text x="300" y="168.5" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">实时合成前后一致的进程视图，对齐沙箱真实加载基址:</text>
+  <rect x="298" y="179.0" width="348" height="56.5" rx="3" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="304" y="193.0" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">/proc/self/maps    -&gt; 04000000-04010000 r-xp</text>
+  <text x="304" y="208.5" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">/proc/self/cmdline -&gt; com.nexus.target</text>
+  <text x="304" y="224.0" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">/proc/self/status  -&gt; TracerPid: 0</text>
+  <rect x="290" y="276" width="364" height="152" rx="4" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1.1"/>
+  <path d="M 290.5 302 L 290.5 280 Q 290.5 276.5 294 276.5 L 650 276.5 Q 653.5 276.5 653.5 280 L 653.5 302 Z" fill="#EFF6FF"/>
+  <line x1="290" y1="302" x2="654" y2="302" stroke="#93C5FD" stroke-width="1"/>
+  <text x="300" y="293.5" class="sans" font-size="12" font-weight="700" fill="#1E3A8A" text-anchor="start">236 槽位 JNIEnv* 自动桩与符号化回填</text>
+  <text x="644" y="293" class="mono" font-size="10" font-weight="600" fill="#475569" text-anchor="end">UC-SMT JNI</text>
+  <text x="300" y="319" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">内置完整 <tspan class="mono" font-size="10.6" font-weight="600" fill="#0F172A">JNINativeInterface</tspan> 跳转表，遇到未知的</text>
+  <text x="300" y="336.5" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start"><tspan class="mono" font-size="10.6" font-weight="600" fill="#0F172A">CallObjectMethod / GetStringUTFChars</tspan> 自动填默认值</text>
+  <text x="300" y="354.0" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">并在后台记录返回值参与的每一次比较指令:</text>
+  <rect x="298" y="364.5" width="348" height="41.0" rx="3" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="304" y="378.5" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">JNI_OnLoad -&gt; RegisterNatives 自动捕获函数指针</text>
+  <text x="304" y="394.0" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">未知属性读取 -&gt; 分配符号标记 sym_prop_0</text>
+  <path d="M 238 170 L 290 170" fill="none" stroke="#1D4ED8" stroke-width="1.4" class="bus-flow" marker-end="url(#arr-blue)"/>
+  <path d="M 238 348 L 290 348" fill="none" stroke="#B45309" stroke-width="1.4" marker-end="url(#arr-rust)"/>
+  <rect x="706" y="78" width="470" height="366" rx="4" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+  <text x="718" y="96" class="mono" font-size="10.5" font-weight="700" fill="#475569" text-anchor="start">3. BRANCH DIVERGENCE &amp; INVERSE SOLVER  (分叉对比与求逆)</text>
+  <rect x="724" y="108" width="434" height="88" rx="4" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.1"/>
+  <path d="M 724.5 134 L 724.5 112 Q 724.5 108.5 728 108.5 L 1154 108.5 Q 1157.5 108.5 1157.5 112 L 1157.5 134 Z" fill="#F1F5F9"/>
+  <line x1="724" y1="134" x2="1158" y2="134" stroke="#94A3B8" stroke-width="1"/>
+  <text x="734" y="125.5" class="sans" font-size="12" font-weight="700" fill="#0F172A" text-anchor="start">关键校验比较节点 (自动捕获)</text>
+  <text x="1148" y="125" class="mono" font-size="10" font-weight="600" fill="#475569" text-anchor="end">PC @ CMP</text>
+  <text x="734" y="151" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">记录比较指令操作数: <tspan class="mono" font-size="10.6" font-weight="600" fill="#0F172A">(ro.serial * 0x1F3D5B79) == 0x41504558</tspan></text>
+  <rect x="732" y="161.5" width="418" height="25.5" rx="3" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="738" y="175.5" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">CMP W8, #0x41504558   ; 期望常量 &quot;APEX&quot;</text>
+  <path d="M 654 148 L 724 148" fill="none" stroke="#1D4ED8" stroke-width="1.4" class="bus-flow" marker-end="url(#arr-blue)"/>
+  <path d="M 654 348 L 684 348 L 684 165 L 724 165" fill="none" stroke="#1D4ED8" stroke-width="1.4" class="bus-flow" marker-end="url(#arr-blue)"/>
+  <rect x="724" y="224" width="206" height="202" rx="4" fill="#FFFFFF" stroke="#FCA5A5" stroke-width="1.1"/>
+  <path d="M 724.5 250 L 724.5 228 Q 724.5 224.5 728 224.5 L 926 224.5 Q 929.5 224.5 929.5 228 L 929.5 250 Z" fill="#FEF2F2"/>
+  <line x1="724" y1="250" x2="930" y2="250" stroke="#FCA5A5" stroke-width="1"/>
+  <text x="734" y="241.5" class="sans" font-size="12" font-weight="700" fill="#991B1B" text-anchor="start">路径 A: 默认空环境</text>
+  <text x="920" y="241" class="mono" font-size="10" font-weight="600" fill="#475569" text-anchor="end">arg=0</text>
+  <text x="734" y="267" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">不满足比较条件，走入</text>
+  <text x="734" y="284.5" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">开发者预埋的欺骗分支:</text>
+  <rect x="732" y="295.0" width="190" height="72.0" rx="3" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="738" y="309.0" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">unidbg sign 0</text>
+  <text x="738" y="324.5" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">返回 23 字节假签名:</text>
+  <text x="738" y="340.0" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">&quot;HONEYPOT-FAKE-61124563&quot;</text>
+  <text x="738" y="355.5" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">(服务端请求将被拒收)</text>
+  <rect x="952" y="224" width="206" height="202" rx="4" fill="#FFFFFF" stroke="#5EEAD4" stroke-width="1.1"/>
+  <path d="M 952.5 250 L 952.5 228 Q 952.5 224.5 956 224.5 L 1154 224.5 Q 1157.5 224.5 1157.5 228 L 1157.5 250 Z" fill="#F0FDFA"/>
+  <line x1="952" y1="250" x2="1158" y2="250" stroke="#5EEAD4" stroke-width="1"/>
+  <text x="962" y="241.5" class="sans" font-size="12" font-weight="700" fill="#115E59" text-anchor="start">路径 B: jnisolve 求逆</text>
+  <text x="1148" y="241" class="mono" font-size="10" font-weight="600" fill="#475569" text-anchor="end">SOLVED</text>
+  <text x="962" y="267" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">对 32 位乘法/异或校验链</text>
+  <text x="962" y="284.5" class="sans" font-size="11.2" font-weight="400" fill="#334155" text-anchor="start">做模逆运算求出满足值:</text>
+  <rect x="960" y="295.0" width="190" height="72.0" rx="3" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="966" y="309.0" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">jnisolve -&gt; 0x41504558</text>
+  <text x="966" y="324.5" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">注入参数重跑原生函数:</text>
+  <text x="966" y="340.0" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">&quot;NXAPEX-REAL-E5261A5D&quot;</text>
+  <text x="966" y="355.5" class="mono" font-size="10.3" font-weight="500" fill="#0F172A" text-anchor="start">(进入真实签名生成分支)</text>
+  <path d="M 827 196 L 827 224" fill="none" stroke="#B91C1C" stroke-width="1.4" marker-end="url(#arr-red)"/>
+  <path d="M 1055 196 L 1055 224" fill="none" stroke="#0F766E" stroke-width="1.4" class="bus-flow" marker-end="url(#arr-teal)"/>
+  <line x1="20" y1="494" x2="1180" y2="494" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="20" y="511" class="mono" font-size="10.5" font-weight="400" fill="#64748B" text-anchor="start">HOST CLI: ./nxre solve targets/build/arm64_anti_unidbg_demo.so   |   全程耗时约 5s，无需安装 Android SDK / JVM</text>
+  <text x="1180" y="511" class="mono" font-size="10.5" font-weight="400" fill="#64748B" text-anchor="end">Cross-ISA JNI Execution</text>
 </svg>
