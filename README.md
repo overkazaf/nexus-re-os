@@ -14,7 +14,7 @@
 [![Kernel](https://img.shields.io/badge/kernel-freestanding_C%2B%2B20-0284c7?style=flat-square)](#系统架构目录结构与插件扩展)
 [![License](https://img.shields.io/badge/license-MIT-334155?style=flat-square)](LICENSE)
 
-[在线交互工作台](https://overkazaf.github.io/nexus-re-os/) | [用户操作手册 (`USER_GUIDE_CN.md`)](docs/USER_GUIDE_CN.md) | [五个实战场景详解](#五个实战场景没用它时具体怎么崩底层是什么原因用了怎么解决) | [三分钟上手](#三分钟上手编译启动与一键体验) | [`nxre` 参数说明](#宿主机命令行-nxre-与全参数说明) | [工具选型建议](#工具选型建议什么时候该用-frida--unidbg什么时候用它)
+[在线交互工作台](https://overkazaf.github.io/nexus-re-os/) | [用户操作手册 (`USER_GUIDE_CN.md`)](docs/USER_GUIDE_CN.md) | [五个实战场景详解](#五个实战场景没用它时具体怎么崩底层是什么原因用了怎么解决) | [搭配 AI Agent 使用](#如何搭配-ai-agent-使用接入方式与四个实战样例) | [三分钟上手](#三分钟上手编译启动与一键体验) | [`nxre` 参数说明](#宿主机命令行-nxre-与全参数说明)
 
 </div>
 
@@ -33,6 +33,12 @@
   - [场景五：发布版程序符号被删光，还套了平坦化混淆状态机](#场景五发布版程序符号被删光还套了平坦化混淆状态机)
 - [三分钟上手：编译、启动与一键体验](#三分钟上手编译启动与一键体验)
 - [宿主机命令行 `nxre` 与全参数说明](#宿主机命令行-nxre-与全参数说明)
+- [如何搭配 AI Agent 使用：接入方式与四个实战样例](#如何搭配-ai-agent-使用接入方式与四个实战样例)
+  - [三种接入方式：MCP Server、终端 Agent、Python Function-Calling](#三种接入方式mcp-server终端-agentpython-function-calling)
+  - [样例一：让 Agent 排查 Android .so 零报错却报 401 的“假签名”陷阱](#样例一让-agent-排查-android-so-零报错却报-401-的假签名陷阱)
+  - [样例二：让 Agent 无幻觉提取 -O2 SSE2 加密函数并封装为 Python SDK](#样例二让-agent-无幻觉提取--o2-sse2-加密函数并封装为-python-sdk)
+  - [样例三：用 Python 对接 OpenAI / DeepSeek / 本地 Ollama 自动脱壳求逆](#样例三用-python-对接-openai--deepseek--本地-ollama-自动脱壳求逆)
+  - [样例四：让 Agent 现场写 C++ .rpl 插件并免重启热注入内核](#样例四让-agent-现场写-c-rpl-插件并免重启热注入内核)
 - [工具选型建议：什么时候该用 Frida / Unidbg，什么时候用它](#工具选型建议什么时候该用-frida--unidbg什么时候用它)
 - [六组自动化案例流水线 (`make demo`)](#六组自动化案例流水线-make-demo)
 - [系统架构、目录结构与插件扩展](#系统架构目录结构与插件扩展)
@@ -345,6 +351,141 @@ make run-headless                                                  # 方式 D：
 
 ---
 
+## 如何搭配 AI Agent 使用：接入方式与四个实战样例
+
+平时直接让大模型（如 Claude Code、Cursor 或自建 Agent）在宿主机上跑 `gdb` / 看 IDA 伪代码做逆向，很容易撞上三个实际问题：
+1. **不敢让 AI 在本机乱跑未知二进制**：Agent 试跑未知程序或变异输入时一旦触发恶意逻辑可能污染宿主机；而在 `NEXUS-RE OS` 中，所有执行都关在独立 QEMU 虚拟机的 Ring-3 页表沙箱里，崩了约 1 秒就能无状态冷启动重来。
+2. **大模型直接翻译汇编极易出“算术幻觉”**：让 LLM 照着 `-O2` `SSE2` 汇编自己写 C/Python 代码，经常漏掉 32 位截断或搞反向量通道，生成的代码看似能编译，算出的哈希却全错。搭配本系统时，Agent 不靠猜去改写算法，而是直接调用 `nxre_slice_c99` 由内核切片导出 C99 并完成 **1,000 组随机输入硬件对拍（`mismatches=0`）**，用硬件真值兜底。
+3. **内置命令不够用时，Agent 可自己写 `.rpl` 插件扩展内核**：遇到特殊常量扫描或定制断点逻辑，Agent 可现场生成几十行 C++ 代码，调用 `nxre_hotload_rpl` 在 1 秒内编译并经 `COM2` 串口免重启推入内核运行。
+
+### 三种接入方式：MCP Server、终端 Agent、Python Function-Calling
+
+#### 方式 A：挂载标准 `stdio` MCP Server（适用于 Claude Code / Cursor / Cline / Windsurf）
+
+仓库内置零第三方依赖的 MCP 服务端 [`targets/tools/nxre_mcp_server.py`](targets/tools/nxre_mcp_server.py)，暴露 6 个原子逆向工具（`nxre_inspect`、`nxre_slice_c99`、`nxre_solve_input`、`nxre_stealth_hook`、`nxre_kernel_cmd`、`nxre_hotload_rpl`）：
+
+```bash
+# 1. 先在本地自检 MCP 握手与实机 QEMU 调用是否正常：
+python3 targets/tools/nxre_mcp_server.py --self-test
+
+# 2. 一条命令注册到 Claude Code：
+claude mcp add nxre -- python3 $(pwd)/targets/tools/nxre_mcp_server.py
+```
+
+如果在 **Cursor**（`.cursor/mcp.json`）或 **Claude Desktop / Cline** 中配置，填入以下 JSON 即可：
+
+```json
+{
+  "mcpServers": {
+    "nexus-re-os": {
+      "command": "python3",
+      "args": ["/你的绝对路径/nexus-re-os/targets/tools/nxre_mcp_server.py"]
+    }
+  }
+}
+```
+
+#### 方式 B：终端编程 Agent 直接调用 `./nxre`（适用于 Claude Code / Codex CLI / OpenCode）
+
+无需配置 MCP 时，只需在项目根目录的 `CLAUDE.md` 或 `.cursorrules` 中加入 4 行工具约束，Agent 就会自动调 `./nxre` 分析任意二进制：
+
+```markdown
+分析本地 .so / .dll / .elf 二进制时，请调用仓库下的 ./nxre 在 QEMU 隔离微内核中执行，不要在宿主机直接运行未知样本，也不要手工凭猜测改写汇编算法：
+1. 查格式、导出表与节区健康度：`./nxre inspect <file> --json`
+2. 提取函数为可编译 C99（带 1000 组硬件对拍）：`./nxre slice <file> <func> -o build/sliced_out --verify 1000`
+3. 反推输入参数或排查 Android JNI 假签名分支：`./nxre solve <file> <func> [--ret <hex>] [--arg "<payload>"]`
+4. 零字节修改同时监控多函数（最多 64 个）：`./nxre hook <file> fn1,fn2[:ret=1]`
+```
+
+#### 方式 C：Python 脚本对接 OpenAI / DeepSeek / 本地 Ollama Function-Calling
+
+仓库提供了零依赖示例脚本 [`targets/tools/examples/agent_auto_triage.py`](targets/tools/examples/agent_auto_triage.py)（也可运行 `nxre_mcp_server.py --openai-schema` 导出标准 OpenAI `tools` JSON）：
+
+```bash
+# 不配置 API Key 也可直接运行离线实机工具调用链演示：
+python3 targets/tools/examples/agent_auto_triage.py --offline-demo
+
+# 接入 DeepSeek / OpenAI / 本地 Ollama (例如 qwen2.5-coder) 跑自然语言任务：
+OPENAI_BASE_URL="http://localhost:11434/v1" OPENAI_MODEL="qwen2.5-coder:14b" \
+python3 targets/tools/examples/agent_auto_triage.py \
+    build/initrd_root/samples/arm64_anti_unidbg_demo.so \
+    "排查 signWithGuard(\"pay=999\") 为什么算出的签名发给服务器总报 401，找出真实签名参数"
+```
+
+---
+
+### 样例一：让 Agent 排查 Android `.so` 零报错却报 401 的“假签名”陷阱
+
+- **发给 Claude Code / Cursor 的自然语言指令**：
+  > “我手头有个 `build/initrd_root/samples/arm64_anti_unidbg_demo.so`，调用 `signWithGuard("pay=999")` 时模拟器没报错也拿到了签名，但线上服务器一直返 401。帮我用 `nxre` 工具查清楚原因，并把正确的签名结果拿出来。”
+- **Agent 自动执行的工具调用链与实机返回**：
+  1. **调用 `nxre_inspect`** -> 返回 JSON 显示 `arch: "arm64"`，导出表仅有一个 `JNI_OnLoad @ 0x04000694`（说明走 `RegisterNatives` 动态注册），内部发现函数 `raw_svc_read_file` 与 `fn_apex_anti_unidbg_signer @ 0x040002cc`。
+  2. **调用 `nxre_solve_input(function="signWithGuard", jni_arg="pay=999")`** -> 内核自动处理 12 次内联 `SVC #0` 系统调用与自洽 `/proc/self/maps`，返回诊断报告：
+     ```text
+     Baseline (Naive Unidbg arg=0) : "HONEYPOT-FAKE-0000DEAD" [DECOY / HONEYPOT BRANCH]
+     Solved Guard Witness          : auth_factor = 0x41504558 ("APEX") [INVERTED MOD 2^32]
+     Verified True Signature       : "NXAPEX-REAL-9C576F0BFE295662" [REAL PRODUCTION BRANCH UNLOCKED]
+     ```
+  3. **Agent 输出结论**：明确指出 `signWithGuard` 的真实 JNI 签名为 `(Ljava/lang/String;I)Ljava/lang/String;`，包含第 2 个隐藏整型校验因子；默认传 `0` 会静默落入欺骗分支返回假签名，传入模逆解出的 `0x41504558`（`"APEX"`）即可拿到真实签名。
+
+### 样例二：让 Agent 无幻觉提取 `-O2 SSE2` 加密函数并封装为 Python SDK
+
+- **发给 Agent 的自然语言指令**：
+  > “把 `build/initrd_root/samples/wild_simd_tls_cipher.so` 里的 `wild_seal_simd` 签名函数剥离成独立 C 动态库，确保结果跟原 `.so` 完全一致，再帮我写个能直接调它的 Python 函数并验证输出。”
+- **Agent 自动执行流程**：
+  1. Agent 不去肉眼猜汇编，直接调用 **`nxre_slice_c99(binary_path=".../wild_simd_tls_cipher.so", function="wild_seal_simd", out_dir="build/sliced_out", verify_vectors=1000)`**。
+  2. 内核自动提取 9 个基本块循环、22 条 `SSE2 XMM` 向量指令、`fs:[0x28]` 栈金丝雀与 `.rodata` 中的 288 字节 S-Box/轮密钥表，编译出 `build/sliced_out/libwild_seal_simd_sliced.so`，并返回 **`1000 / 1000 randomized vector pairs MATCHED (mismatches=0)`**。
+  3. Agent 拿到已通过千次硬件对拍的 `.so` 后，直接编写 8 行 `ctypes` 绑定代码并在本地实测跑出 `wild_seal_simd(0x1337cafebabe0001, 0x4e45585553524531) == 0x98cb7db1c80c765c`，全程零算术误差。
+
+### 样例三：用 Python 对接 OpenAI / DeepSeek / 本地 Ollama 自动脱壳求逆
+
+想把 `NEXUS-RE OS` 嵌进你自己的自动化批量分析流水线时，可直接导入 [`nxre_mcp_server.py`](targets/tools/nxre_mcp_server.py) 中的 `to_openai_tools()` 与 `dispatch_tool()`，只需二十几行 Python 即可构建一个能自动“查壳 -> `sofix` 脱壳修节表 -> `angr` 反推序列号”的 Agent：
+
+```python
+import json
+from openai import OpenAI  # 也可用标准库 urllib（参考 targets/tools/examples/agent_auto_triage.py）
+import sys; sys.path.insert(0, "targets/tools")
+import nxre_mcp_server as nxre_mcp
+
+client = OpenAI(base_url="https://api.deepseek.com/v1", api_key="YOUR_KEY")
+messages = [
+    {"role": "system", "content": "你是二进制逆向 Agent，优先调用 nxre_* 工具在沙箱内实测取证。"},
+    {"role": "user", "content": "文件 build/initrd_root/samples/corrupted_packed_demo.so 被抹了节表，"
+                                "请修复它并反推哪个输入能让 compute_vault_token 返回 0x1df8cfc551541af9。"}
+]
+
+while True:
+    resp = client.chat.completions.create(model="deepseek-chat", messages=messages, tools=nxre_mcp.to_openai_tools())
+    msg = resp.choices[0].message
+    messages.append(msg)
+    if not msg.tool_calls:
+        print(msg.content)  # -> 输出修复后的路径与反推出的输入参数 0x1337c0de
+        break
+    for tc in msg.tool_calls:
+        out = nxre_mcp.dispatch_tool(tc.function.name, json.loads(tc.function.arguments))
+        messages.append({"role": "tool", "tool_call_id": tc.id, "content": out})
+```
+
+### 样例四：让 Agent 现场写 C++ `.rpl` 插件并免重启热注入内核
+
+当内置命令满足不了某个特殊样本的定制取证需求时（例如需要在 `sofix` 脱壳后的内存里自动扫描特定 64 位乘法魔数并打上书签），Agent 可以直接调用 **`nxre_hotload_rpl`** 工具，把现场生成的 C++20 代码热注入正在运行的微内核：
+
+```json
+{
+  "name": "nxre_hotload_rpl",
+  "arguments": {
+    "target_sample": "samples/corrupted_packed_demo.so",
+    "plugin_name": "ai_magic_scanner",
+    "invoke_cmd": "aimagic",
+    "cpp_source": "#include <nexus_plugin.h>\nstatic const nexus_api_t *g_api;\nstatic int cmd_aimagic(int, char**) {\n  uint64_t base = g_api->target_base(), val = 0;\n  for (size_t off = 0x1000; off < 0x1800; ++off) {\n    if (g_api->read_mem(base + off, &val, 8) && val == 0x517cc1b727220a95ULL) {\n      g_api->add_bookmark(base + off, \"AI_FOUND_MAGIC\");\n      g_api->printf(\"[AI-RPL] Found 64-bit cipher constant @ 0x%llx\\n\", (unsigned long long)(base + off));\n    }\n  }\n  return 0;\n}\nstatic int on_load(int id, const nexus_api_t *api) { g_api = api; return api->register_cmd(id, \"aimagic\", \"aimagic\", \"Scan cipher magic\", cmd_aimagic) ? 0 : -1; }\nstatic void on_unload(int) {}\nNEXUS_DECLARE_PLUGIN(\"ai_magic_scanner\", \"1.0.0\", \"AI-Agent\", \"Live hotload scanner\", on_load, on_unload);\n"
+  }
+}
+```
+
+- **实机返回**：`COM2_ACK=OK`（1 秒内完成 `ELF64 ET_REL .rpl` 编译与 `COM2` 注入，无需重启 QEMU），紧接着执行新注册的 `aimagic` 命令直接打印 `[AI-RPL] Found 64-bit cipher constant @ 0x400112a`（完整自动化流程可直接运行 `python3 targets/tools/ai_re_agent.py --case sofix` 观看）。
+
+---
+
 ## 工具选型建议：什么时候该用 Frida / Unidbg，什么时候用它
 
 `NEXUS-RE OS` 不是为了替代常规场景下的 IDA、Frida 或 Unidbg，而是专门在它们遇到底层对抗或交付瓶颈时补位：
@@ -413,7 +554,8 @@ nexus-re-os/
 ├── plugin_sys/                 # 内核态 ELF64 动态重定位加载器与 16 个内置 .rpl 插件 (unidbg_jni, deflat_mba 等)
 ├── sdk/nexus_plugin.h          # 单头文件 C++20 插件开发接口（几十行代码即可扩展新命令）
 ├── ui/                         # 1280x800 四分屏图形界面与串口同步 Shell
-├── targets/                    # 17 个自研跨架构基准测试样本与宿主机辅助脚本 (targets/tools/)
+├── targets/                    # 17 个自研跨架构基准测试样本与宿主机自动化工具
+│   └── tools/                  # nxre_mcp_server.py (标准 MCP 服务端)、ai_re_agent.py、examples/agent_auto_triage.py
 ├── tests/run_regression.py     # 双次断电冷重启 + 宿主机 gcc 编译对拍 42 项端到端回归测试
 └── docs/                       # GitHub Pages 在线站点、架构矢量图与 USER_GUIDE_CN.md
 ```

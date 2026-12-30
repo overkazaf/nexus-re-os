@@ -23,6 +23,7 @@
         <a href="#router" id="nav-router">场景选型</a>
         <a href="#enterprise-lab" id="nav-enterprise">核心子系统</a>
         <a href="#cookbook" id="nav-cookbook">操作指南</a>
+        <a href="#ai-agent" id="nav-ai-agent">搭配 AI Agent</a>
         <a href="#architecture" id="nav-architecture">系统架构</a>
         <a href="#comparison" id="nav-comparison">工具对比</a>
         <a href="#plugins" id="nav-plugins">插件与命令</a>
@@ -456,6 +457,89 @@ make artifacts</pre>
               </tr>
             </tbody>
           </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4.5: AI AGENT INTEGRATION & PRACTICAL EXAMPLES -->
+    <section class="section" id="ai-agent">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-kicker">AI AGENT &amp; MCP INTEGRATION</div>
+          <h2 class="section-title">如何搭配 AI Agent 使用：接入配置与 4 个实战样例</h2>
+          <p class="section-desc">
+            让大模型直接在宿主机跑未知二进制容易污染环境，让大模型凭肉眼改写 <code>-O2 SSE2</code> 汇编又容易出算术幻觉。把 <code>NEXUS-RE OS</code> 挂载为 Agent 的隔离执行沙箱与千次硬件对拍后端，既安全又能保证结果零误差。
+          </p>
+        </div>
+
+        <div class="advice-grid">
+          <div class="advice-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+              <h3 style="margin-bottom:0;">接入配置：Claude Code / Cursor 标准 MCP</h3>
+              <button type="button" class="copy-btn" id="copy-mcp-cfg" data-copy="claude mcp add nxre -- python3 $(pwd)/targets/tools/nxre_mcp_server.py">复制命令</button>
+            </div>
+            <p>仓库内置零依赖标准 <code>stdio</code> MCP 服务端 <code>targets/tools/nxre_mcp_server.py</code>，暴露 6 个工具（<code>nxre_inspect</code> / <code>nxre_slice_c99</code> / <code>nxre_solve_input</code> / <code>nxre_stealth_hook</code> / <code>nxre_kernel_cmd</code> / <code>nxre_hotload_rpl</code>）：</p>
+            <pre class="terminal-body" style="margin-top:12px; font-size:0.79rem; padding:12px; border-radius:8px; min-height:175px;"># Claude Code 一行注册（可先跑 --self-test 自检）：
+claude mcp add nxre -- python3 $(pwd)/targets/tools/nxre_mcp_server.py
+
+# Cursor (.cursor/mcp.json) 或 Claude Desktop / Cline 配置：
+{
+  "mcpServers": {
+    "nexus-re-os": {
+      "command": "python3",
+      "args": ["/绝对路径/nexus-re-os/targets/tools/nxre_mcp_server.py"]
+    }
+  }
+}</pre>
+          </div>
+
+          <div class="advice-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+              <h3 style="margin-bottom:0;">样例 1：自然语言排查 Android .so 假签名陷阱</h3>
+              <button type="button" class="copy-btn" id="copy-agent-ex1" data-copy="分析 build/initrd_root/samples/arm64_anti_unidbg_demo.so，为什么调用 signWithGuard(&quot;pay=999&quot;) 没报错但服务器一直返 401？用 nxre 工具查清原因并找出真签名。">复制 Prompt</button>
+            </div>
+            <p><strong>发给 Agent 的指令</strong>：询问为什么 <code>signWithGuard("pay=999")</code> 模拟零报错却一直被服务端拒收（401），让 Agent 找出真签名。</p>
+            <pre class="terminal-body" style="margin-top:12px; font-size:0.79rem; padding:12px; border-radius:8px; min-height:175px;"># Agent 自动执行的 MCP 工具调用链：
+1) nxre_inspect(".../arm64_anti_unidbg_demo.so")
+   -&gt; 发现 ARM64 架构，仅导出 JNI_OnLoad (动态注册)
+2) nxre_solve_input(function="signWithGuard", jni_arg="pay=999")
+   -&gt; 自动处理 12 次内联 SVC #0 与自洽 /proc/self/maps
+   -&gt; 识破默认 arg=0 落入假分支 "HONEYPOT-FAKE-0000DEAD"
+   -&gt; 模逆反推出隐藏参数 0x41504558 ("APEX")
+   -&gt; 返回真实签名 "NXAPEX-REAL-9C576F0BFE295662"</pre>
+          </div>
+
+          <div class="advice-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+              <h3 style="margin-bottom:0;">样例 2：无幻觉剥离 -O2 SSE2 算法并生成 SDK</h3>
+              <button type="button" class="copy-btn" id="copy-agent-ex2" data-copy="把 build/initrd_root/samples/wild_simd_tls_cipher.so 里的 wild_seal_simd 提取成独立 C 动态库（跑 1000 组硬件对拍确认零误差），再写一个 Python ctypes 调用封装并测试。">复制 Prompt</button>
+            </div>
+            <p><strong>发给 Agent 的指令</strong>：从开启了 <code>-O2</code>、<code>SSE2 XMM</code> 向量和 <code>fs:[0x28]</code> 栈保护的二进制中提取签名函数，并生成可直接导入的 Python 封装。</p>
+            <pre class="terminal-body" style="margin-top:12px; font-size:0.79rem; padding:12px; border-radius:8px; min-height:175px;"># Agent 不靠肉眼猜汇编，而是调用内核切片与千次硬件对拍：
+1) nxre_slice_c99(binary_path=".../wild_simd_tls_cipher.so",
+                  function="wild_seal_simd", verify_vectors=1000)
+   -&gt; 自动内联 288B .rodata S-Box 表与 22 条 XMM 向量指令
+   -&gt; gcc 编译出 libwild_seal_simd_sliced.so
+   -&gt; 硬件真值证明: 1000 / 1000 随机输入对拍一致 (mismatches=0)
+2) Agent 基于已验证的 .so 自动写出 8 行 Python ctypes SDK</pre>
+          </div>
+
+          <div class="advice-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+              <h3 style="margin-bottom:0;">样例 3 &amp; 4：Python 接入本地 Ollama + 热写 .rpl</h3>
+              <button type="button" class="copy-btn" id="copy-agent-ex3" data-copy="python3 targets/tools/examples/agent_auto_triage.py --offline-demo">复制命令</button>
+            </div>
+            <p>使用内置 <code>agent_auto_triage.py</code> 可直接接入 OpenAI / DeepSeek / 本地 Ollama；遇到特殊样本时 Agent 还能现场写 C++ 编译 <code>.rpl</code> 热注入内核：</p>
+            <pre class="terminal-body" style="margin-top:12px; font-size:0.79rem; padding:12px; border-radius:8px; min-height:175px;"># 1. 免 API Key 运行实机工具调用链回放：
+python3 targets/tools/examples/agent_auto_triage.py --offline-demo
+
+# 2. 接入本地 Ollama (如 qwen2.5-coder) 或 DeepSeek API：
+OPENAI_BASE_URL="http://localhost:11434/v1" OPENAI_MODEL="qwen2.5-coder:14b" \
+python3 targets/tools/examples/agent_auto_triage.py ./target.so "脱壳并求逆"
+
+# 3. 观看 Agent 现场生成 C++ .rpl 插件并经 COM2 免重启热注入：
+python3 targets/tools/ai_re_agent.py --case sofix</pre>
+          </div>
         </div>
       </div>
     </section>

@@ -12,7 +12,7 @@
 3. [解决 Frida 一挂就崩与动态自修改代码](#第三章解决-frida-一挂就崩与动态自修改代码)
 4. [解决 Android .so 补环境报错与“假签名”](#第四章解决-android-so-补环境报错与假签名)
 5. [把二进制函数提取成可编译 C 代码并处理大型混淆程序](#第五章把二进制函数提取成可编译-c-代码并处理大型混淆程序)
-6. [接入自动化脚本（MCP）与编写自定义插件](#第六章接入自动化脚本mcp与编写自定义插件)
+6. [搭配 AI Agent 使用（MCP / Function-Calling）与编写 .rpl 插件](#第六章搭配-ai-agent-使用mcp--function-calling与编写-rpl-插件)
 7. [常用命令速查表与常见问题（FAQ）](#第七章常用命令速查表与常见问题faq)
 
 ---
@@ -372,26 +372,76 @@ print(hex(lib.compute_vault_token(0x1337C0DE)))
 
 ---
 
-## 第六章：接入自动化脚本（MCP）与编写自定义插件
+## 第六章：搭配 AI Agent 使用（MCP / Function-Calling）与编写 `.rpl` 插件
 
-### 6.1 运行内置 6 组 Demo 与导出 14 个标准工具定义
+把 `NEXUS-RE OS` 接给大模型 Agent 使用有三个核心好处：(1) **QEMU 硬件隔离**，Agent 试跑未知程序不会污染宿主机；(2) **千次硬件对拍防幻觉**，Agent 不靠猜汇编去手写算法，而是调 `nxre_slice_c99` 拿到经 1,000 组随机输入核验零误差的 C99 代码；(3) **Agent 可现场写 `.rpl` 插件热注入内核**，动态扩展定制扫描能力。
+
+### 6.1 三种 AI Agent 接入配置与四个实战样例
+
+#### 接入方式 A：挂载标准 `stdio` MCP Server（Claude Code / Cursor / Cline / Windsurf）
+
+仓库自带零第三方依赖的标准 MCP 服务端 `targets/tools/nxre_mcp_server.py`，暴露 6 个工具（`nxre_inspect`、`nxre_slice_c99`、`nxre_solve_input`、`nxre_stealth_hook`、`nxre_kernel_cmd`、`nxre_hotload_rpl`）：
 
 ```bash
-# 1. 导出 14 个 Function-Calling / MCP JSON 工具定义（仅打印 JSON，不启动虚拟机）
-python3 targets/tools/ai_re_agent.py --dump-tools
+# 1. 自检本地 MCP 握手与实机 QEMU 调用：
+python3 targets/tools/nxre_mcp_server.py --self-test
 
-# 2. 运行自动化 Demo 流水线（make demo 等价于 --case all）
-python3 targets/tools/ai_re_agent.py --case wild
+# 2. 注册到 Claude Code：
+claude mcp add nxre -- python3 $(pwd)/targets/tools/nxre_mcp_server.py
 ```
 
-**`ai_re_agent.py --case` 各可选值的含义：**
-- `all`（默认）：一口气跑完下面全部 6 组案例，产物输出到 `build/demo_deliverables/`；
-- `sofix`：案例 1 —— 修复无节表加壳 `.so`、热注入插件并反推输入 `0x1337c0de`；
-- `jni`：案例 2 —— 免补环境运行 ARM64 JNI `.so`，自动回填 3 项 Android 属性算出签名；
-- `dll`：案例 3 —— 分析 Windows x64 `.dll`，提取为 Linux 原生可编译 C99 动态库并打包微镜像；
-- `hyperion`：案例 4 —— 加载 `ET_CORE` 堆快照求逆 + 零字节 Frida 钩子 + 捕获双层自修改代码；
-- `antiunidbg`：案例 5 —— 处理 ARM64 内联 `SVC #0` 与虚拟 `/proc`，识破假签名反推出 `"APEX"`；
-- `wild`：案例 6 —— 运行真实 `-O2` SSE2+TLS 动态库、9 函数同时无痕 Hook、提取 C99 并做 1,000 组随机对拍。
+在 **Cursor**（`.cursor/mcp.json`）或 **Claude Desktop / Cline** 中添加：
+
+```json
+{
+  "mcpServers": {
+    "nexus-re-os": {
+      "command": "python3",
+      "args": ["/你的绝对路径/nexus-re-os/targets/tools/nxre_mcp_server.py"]
+    }
+  }
+}
+```
+
+#### 接入方式 B：用 Python 脚本对接 OpenAI / DeepSeek / 本地 Ollama Function-Calling
+
+直接运行内置示例 `targets/tools/examples/agent_auto_triage.py`（仅用 Python 标准库，无需 `pip install`）：
+
+```bash
+# 免 API Key 运行实机工具调用链演示：
+python3 targets/tools/examples/agent_auto_triage.py --offline-demo
+
+# 接入本地 Ollama / DeepSeek / OpenAI 执行自然语言逆向任务：
+OPENAI_BASE_URL="http://localhost:11434/v1" OPENAI_MODEL="qwen2.5-coder:14b" \
+python3 targets/tools/examples/agent_auto_triage.py \
+    build/initrd_root/samples/arm64_anti_unidbg_demo.so \
+    "排查 signWithGuard(\"pay=999\") 为什么算出的签名发给服务器总报 401，找出真签名"
+
+# 导出标准 OpenAI Function-Calling JSON Schema 供你自己的 Agent 框架使用：
+python3 targets/tools/nxre_mcp_server.py --openai-schema
+```
+
+#### 接入方式 C：一键跑完内置 6 组端到端自动化案例（`ai_re_agent.py`）
+
+```bash
+python3 targets/tools/ai_re_agent.py --case all        # 等价于 make demo（可选: sofix | jni | dll | hyperion | antiunidbg | wild）
+python3 targets/tools/ai_re_agent.py --dump-tools      # 打印全部 14 项底层控制面 JSON 工具定义
+```
+
+#### 四个可直接复用的 AI Agent 实战样例
+
+1. **样例 1（自然语言排查 Android 假签名陷阱）**：
+   - *Prompt*：`"分析 build/initrd_root/samples/arm64_anti_unidbg_demo.so，为什么调 signWithGuard('pay=999') 没报错但服务器一直返 401？找出真签名。"`
+   - *Agent 调用链*：先调 `nxre_inspect` 识别出 ARM64 `JNI_OnLoad` 动态注册 -> 再调 `nxre_solve_input(function="signWithGuard", jni_arg="pay=999")` -> 内核报告默认 `arg=0` 落入 `"HONEYPOT-FAKE-0000DEAD"` 欺骗分支，模逆解出隐藏第 2 参数 `0x41504558`（`"APEX"`），直接拿到真签名 `"NXAPEX-REAL-9C576F0BFE295662"`。
+2. **样例 2（无幻觉剥离 `-O2 SSE2` 算法并封装 Python SDK）**：
+   - *Prompt*：`"把 wild_simd_tls_cipher.so 里的 wild_seal_simd 提取成独立 C 动态库（跑 1000 组对拍验证），再写一个 Python ctypes 调用函数并验证。"`
+   - *Agent 调用链*：调 `nxre_slice_c99(..., verify_vectors=1000)` 导出含 256 字节 S-Box 与 128 位 `XMM` 向量逻辑的纯 C99 并编译 `.so`，拿到 `1000/1000 MATCHED (mismatches=0)` 硬件证明后，生成 8 行 `ctypes` 封装代码。
+3. **样例 3（损坏加壳 `.so` 自动修复 + 序列号求逆）**：
+   - *Prompt*：`"修复被抹掉节表的 corrupted_packed_demo.so，并反推什么输入能让 compute_vault_token 返回 0x1df8cfc551541af9，导出 Z3 脚本。"`
+   - *Agent 调用链*：调 `nxre_inspect` 发现 `e_shnum=0` -> 调 `nxre_solve_input(..., target_ret="0x1df8cfc551541af9")` 自动触发 `sofix` 无痕脱壳重建 13 项节表，反推出输入 `0x1337c0de` 并生成 `.smt2` 文件。
+4. **样例 4（Agent 现场生成 C++ `.rpl` 插件免重启热注入内核）**：
+   - *Prompt*：`"写一个 .rpl 内核插件热注入到正在分析的样本里，扫描代码段里的 64 位魔数 0x517cc1b727220a95 并自动打书签。"`
+   - *Agent 调用链*：Agent 现场生成 25 行 `#include <nexus_plugin.h>` C++ 代码 -> 调 `nxre_hotload_rpl` 在 1 秒内编成 `.rpl` 经 `COM2` 推入内核 -> 执行新命令返回 `[AI-RPL] Found 64-bit cipher constant @ 0x400112a`。
 
 ### 6.2 什么是 `.rpl` 插件文件，如何写几十行 C++ 免重启热加载新命令
 
