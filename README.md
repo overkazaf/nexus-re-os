@@ -36,6 +36,7 @@
 - [工具选型建议：什么时候该用 Frida / Unidbg，什么时候用它](#工具选型建议什么时候该用-frida--unidbg什么时候用它)
 - [六组自动化案例流水线 (`make demo`)](#六组自动化案例流水线-make-demo)
 - [系统架构、目录结构与插件扩展](#系统架构目录结构与插件扩展)
+  - [什么是 `.rpl` 插件文件，为什么不用普通 `.so` 或 `.ko`](#什么是-rpl-插件文件为什么不用普通-so-或-ko)
 - [与主流逆向工具的对比及 42 项回归测试](#与主流逆向工具的对比及-42-项回归测试)
 - [合规声明与开源许可](#合规声明与开源许可)
 
@@ -67,7 +68,7 @@
 
 回顾上面所有的折腾，痛点的根源其实只有一个：**分析工具一直试图在“常规用户态”里和目标程序博弈，并且动态挂钩、环境模拟、脱壳修复、符号求解和代码提取被割裂在五六个互不相通的工具里**。
 
-我做 `NEXUS-RE OS` 的目的，就是干脆用 C/C++ 从零写一个跑在 QEMU 里的 **`7.1 MB` 逆向工程专用微内核操作系统（约 1 秒启动）**——让待分析的目标二进制单独运行在受控的 Ring-3 用户态沙箱里，把以前靠魔改和手写脚本硬凑的能力，直接做成底层 **Ring-0 操作系统内核**的原生机制，并允许通过 `.rpl` 内核插件随时扩展：
+我做 `NEXUS-RE OS` 的目的，就是干脆用 C/C++ 从零写一个跑在 QEMU 里的 **`7.1 MB` 逆向工程专用微内核操作系统（约 1 秒启动）**——让待分析的目标二进制单独运行在受控的 Ring-3 用户态沙箱里，把以前靠魔改和手写脚本硬凑的能力，直接做成底层 **Ring-0 操作系统内核**的原生机制，并允许通过 [`.rpl` 内核插件（`Ring-0 Relocatable Plugin`）](#什么是-rpl-插件文件为什么不用普通-so-或-ko)随时热插拔扩展：
 
 1. **用硬件特权级替代反复魔改 `Frida`**：沙箱进程内零模块注入、零额外线程；支持直接跑 Frida JS 脚本，底层自动走 `DR0–DR3` 硬件断点或 **64 槽内核页表钩子 `pghook`**，**目标代码段 1 个字节都不改**；CPU 计时器（`RDTSC`）由内核 `CR4.TSD` 接管返回固定步长，多波自修改代码由内核 `W^X` 页异常在跳转瞬间逐层自动抓拍。
 2. **用内核自洽运行时与求解器替代 `Unicorn` / `Unidbg` 手工补桩**：内核原生集成多格式/跨架构加载与执行引擎（Linux/Android `x86_64`、Windows `PE32+ .dll`、`ARM64 .so`、`RISC-V64` 以及离线 `ET_CORE` 进程堆快照），内置底层 `SVC #0` 分发、自动对齐沙箱真实加载基址的虚拟 `/proc`、236 槽自动属性回填 `JNIEnv`，并用 `jnisolve` / `angr` / `smt2` 自动求逆隐藏校验参数、当场识破“假签名分支”。
@@ -423,8 +424,22 @@ nexus-re-os/
 | **`NXIR SSA` 中间表示与多变量约束求解** | **栈溢出边界扫描与 `SARIF v2.1.0` 报告导出** |
 | ![NXIR SSA Microcode & Symbolic Execution SMT](docs/screenshots/nexus_v6_hud_ssa_symexec_smt.png) | ![CWE Vulnerability Audit & OASIS SARIF v2.1.0](docs/screenshots/nexus_v6_hud_cwe_audit_sarif.png) |
 
+### 什么是 `.rpl` 插件文件，为什么不用普通 `.so` 或 `.ko`
+
+在目录结构与架构图里经常出现的 **`.rpl`**，是 **`Ring-0 Relocatable Plugin`（内核态可重定位插件）** 的缩写，定位类似于 Linux 内核的 `.ko` 模块或 IDA 的插件文件，专门用来在不改动微内核主体的前提下动态扩展逆向分析能力：
+
+1. **底层二进制格式是什么**：`.rpl` 不是私有黑盒格式，而是标准的 **`x86_64 ELF64 ET_REL` 可重定位目标文件**（可直接用宿主机 `readelf -S` 或 `objdump -d` 查看），内部额外包含一个名为 **`.nexus_plugin`** 的专用元数据节区（保存魔数 `0x5058454E` `"NEXP"`、ABI 版本号以及插件的 `on_load` / `on_unload` 入口指针）。
+2. **为什么不用普通 Linux `.so` 或 `.ko`**：
+   - 普通用户态 `.so` 依赖宿主操作系统的 `glibc` 与动态链接器 `ld.so`，而 `NEXUS-RE OS` 是零外部依赖的裸机微内核，内部没有 Linux `glibc`；
+   - 传统 Linux `.ko` 内核模块编译时必须配置庞大的内核源码头文件树，版本稍微不对就拒绝加载；
+   - `.rpl` 采用**单头文件零依赖设计**：开发者只需 `#include <nexus_plugin.h>`（[`sdk/nexus_plugin.h`](sdk/nexus_plugin.h)），执行一条 `make plugin FILE=xxx.cpp`（底层以 `-ffreestanding -mcmodel=kernel -c` 编译），1 秒即可生成几 KB 大小的独立 `.rpl` 文件。
+3. **内核如何加载与免重启热插拔**：
+   - 微内核在物理地址 `0x03000000` 划分了独立的 **`16 MiB` 插件内存池（Plugin Arena）**；
+   - 加载 `.rpl` 时，内核内置的 ELF64 动态重定位器（[`plugin_sys/plugin_mgr.cpp`](plugin_sys/plugin_mgr.cpp)）会校验 `"NEXP"` 魔数与 ABI 版本，将代码与数据段拷入插件内存池，现场完成 `SHT_RELA`（`R_X86_64_64` / `PC32` / `PLT32` / `32S`）地址重定位，并把包含 30 余项内核能力的 **`nexus_api_t` 函数指针表**传给插件（可读写沙箱内存、反汇编、查符号、操控沙箱单步执行、注册终端新命令 `register_cmd` 或挂载硬件异常钩子 `register_trap_hook`）；
+   - 系统开机自带 **16 个内置 `.rpl` 插件**（如 `unidbg_jni.rpl`、`deflat_mba.rpl`、`symexec_smt.rpl`、`enterprise_loader.rpl` 等），分析中途无需重新打 ISO 镜像、无需重启虚拟机，随时可通过 `COM2` 串口在线热加载（`plug hotload`）或卸载（`plug unload <id>`）。
+
 <details>
-<summary>展开查看：如何用 25 行 C++ 写一个不重启热加载的内核插件</summary>
+<summary>展开查看：如何用 25 行 C++ 写一个不重启热加载的 .rpl 内核插件</summary>
 
 只需包含 `sdk/nexus_plugin.h`，编译成 `.rpl` 后即可通过 `COM2` 推入正在运行的系统并立即注册新命令：
 

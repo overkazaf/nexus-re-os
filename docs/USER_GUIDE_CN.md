@@ -393,9 +393,14 @@ python3 targets/tools/ai_re_agent.py --case wild
 - `antiunidbg`：案例 5 —— 处理 ARM64 内联 `SVC #0` 与虚拟 `/proc`，识破假签名反推出 `"APEX"`；
 - `wild`：案例 6 —— 运行真实 `-O2` SSE2+TLS 动态库、9 函数同时无痕 Hook、提取 C99 并做 1,000 组随机对拍。
 
-### 6.2 写几十行 C++，不重启系统热加载新命令
+### 6.2 什么是 `.rpl` 插件文件，如何写几十行 C++ 免重启热加载新命令
 
-只需引入单头文件 `sdk/nexus_plugin.h`，就能给系统增加新命令。新建 `my_scan.cpp`：
+**`.rpl` 是什么文件？**
+- **全称与格式**：`.rpl` 即 **`Ring-0 Relocatable Plugin`（内核态可重定位插件）**，作用类似于 Linux 的 `.ko` 内核模块或 IDA 插件。它不是私有格式，而是标准的 **`x86_64 ELF64 ET_REL` 可重定位目标文件**（可用宿主机 `readelf` / `objdump` 直接查看），内部额外嵌有一个 `.nexus_plugin` 元数据节区（存放魔数 `0x5058454E` `"NEXP"`、ABI 版本与 `on_load` / `on_unload` 入口）。
+- **为什么不用 `.so` 或 `.ko`**：普通 `.so` 依赖用户态 `glibc`（裸机微内核中不存在），Linux `.ko` 则依赖庞大的内核头文件树；而编译 `.rpl` **只需要引入单头文件 `sdk/nexus_plugin.h`**，一条 `make plugin` 命令 1 秒编好。
+- **如何运行与热加载**：加载时，内核动态重定位器将 `.rpl` 拷入 `0x03000000` 处的 `16 MiB` 插件内存池，现场完成 `SHT_RELA` 重定位并注入 `nexus_api_t` 内核函数表（可读写目标沙箱内存、反汇编、查符号、注册新命令或挂载异常钩子）。系统预装了 16 个 `.rpl` 插件，也可在运行期通过 `COM2` 串口免重启热加载或卸载。
+
+新建 `my_scan.cpp` 编写自定义插件示例：
 
 ```cpp
 #include <nexus_plugin.h>
@@ -423,7 +428,7 @@ static void on_unload(int id) { (void)id; }
 NEXUS_DECLARE_PLUGIN("my_scan", "1.0.0", "Dev", "Hot-load plugin demo", on_load, on_unload);
 ```
 
-编译并推入正在运行的系统：
+编译为 `.rpl` 并推入正在运行的系统：
 
 ```bash
 make plugin FILE=my_scan.cpp
@@ -449,6 +454,7 @@ python3 targets/tools/hotload_plugin.py build/ext_plugins/my_scan.rpl --sock /tm
 | 跑 Android ARM64 `.so` 与识破假签名 | `jnirun` · `jnitrace` · `jnisolve` · `jnivfs` | 免写 Java 补环境代码，自动反推隐藏校验参数 |
 | 修复损坏 `.so` / 反推参数 / 导出 Z3 | `sofix dump` · `angr solve` · `smt2 export` | 重建被抹掉的 ELF 节表；反推输入或导出 `.smt2` 给 Z3 |
 | 去符号恢复 / Fuzz 测试 / 漏洞扫描 | `unwind` · `deflat` · `fuzz` · `audit` · `bundle pack` | 找回无符号函数、去平坦化混淆、跑灰盒 Fuzz、打包 C 工程 |
+| 查看 / 热加载 / 卸载 `.rpl` 插件 | `plug <list\|load\|hotload\|unload>` | 管理运行在 `0x03000000` 插件池中的 `.rpl` 内核扩展模块 |
 
 ### 7.2 常见问题（FAQ）
 
@@ -464,3 +470,5 @@ python3 targets/tools/hotload_plugin.py build/ext_plugins/my_scan.rpl --sock /tm
    **A**：很可能触发了样本的“假签名”分支。改跑一遍 `jnisolve <方法名> "<参数>"`，它会自动检查有没有隐藏的参数校验并反推出真参数。
 6. **Q：打开一个删光了符号表（stripped）的大文件，看不到函数名怎么办？**  
    **A**：先执行 `unwind` 和 `scale index`，系统会从异常展开表里自动找回所有函数的起止位置（生成 `sub_0x...`），之后就可以正常看伪 C（`pdc`）或提取代码（`slice`）了。
+7. **Q：系统和架构图里提到的 `.rpl` 文件是什么？**  
+   **A**：`.rpl` 是 **`Ring-0 Relocatable Plugin`（内核态可重定位插件）**，底层是包含 `.nexus_plugin`（`"NEXP"` 魔数）节区的标准 `ELF64 ET_REL` 目标文件。只需包含单头文件 `sdk/nexus_plugin.h` 用 `make plugin FILE=xxx.cpp` 即可编译，由内核动态重定位器加载进 `0x03000000` 插件内存池并注入 `nexus_api_t` 接口表，支持通过 `COM2` 串口免重启热加载（`plug hotload`）与卸载。

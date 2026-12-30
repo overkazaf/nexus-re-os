@@ -787,13 +787,21 @@ make artifacts</pre>
     <section class="section" id="plugins">
       <div class="container">
         <div class="section-header">
-          <div class="section-kicker">PLUGINS &amp; COMMAND REFERENCE</div>
-          <h2 class="section-title">内置插件与常用命令速查</h2>
-          <p class="section-desc">输入关键词即可筛选命令（支持在运行期不重启虚拟机直接热加载新插件）。</p>
+          <div class="section-kicker">PLUGINS (.RPL) &amp; COMMAND REFERENCE</div>
+          <h2 class="section-title">内置 .rpl 插件与常用命令速查</h2>
+          <p class="section-desc">输入关键词即可筛选命令，支持在运行期通过串口不重启虚拟机直接热加载新 <code>.rpl</code> 插件。</p>
+        </div>
+
+        <div class="plain-explain-box" style="margin-bottom: 20px;">
+          <div class="plain-explain-title">什么是 .rpl 文件（为什么不用普通 .so 或 Linux .ko）</div>
+          <p class="plain-explain-text">
+            <strong>.rpl</strong> 是 <strong>Ring-0 Relocatable Plugin（内核态可重定位插件）</strong>的缩写，底层是包含专用 <code>.nexus_plugin</code> 元数据节区（<code>"NEXP"</code> 魔数与 ABI 版本校验）的标准 <code>x86_64 ELF64 ET_REL</code> 目标文件（可直接用 <code>readelf</code> / <code>objdump</code> 查看）。<br />
+            裸机微内核没有用户态 <code>glibc</code>（用不了普通 <code>.so</code>），也不需要像 Linux <code>.ko</code> 那样配置庞大的内核头文件树——编写插件只需引入单头文件 <code>sdk/nexus_plugin.h</code>，执行 <code>make plugin FILE=xxx.cpp</code> 即可 1 秒编出；加载时由内核重定位器拷入 <code>0x03000000</code>（16 MiB 插件池）现场完成地址重定位并注入 <code>nexus_api_t</code> 内核函数表，支持开机预装（内置 16 个）或通过 <code>COM2</code> 串口随时免重启热插拔（<code>plug hotload / unload</code>）。
+          </p>
         </div>
 
         <div class="search-bar-row">
-          <input type="search" id="plugin-search-input" class="search-input" placeholder="搜功能或命令，如：提取C代码、slice、无痕Hook、pghook、假签名、jnisolve、脱壳、sofix..." aria-label="检索插件或命令" />
+          <input type="search" id="plugin-search-input" class="search-input" placeholder="搜功能或命令，如：提取C代码、slice、无痕Hook、pghook、假签名、jnisolve、脱壳、sofix、plug..." aria-label="检索插件或命令" />
         </div>
 
         <div class="plugin-grid" id="plugin-grid"></div>
