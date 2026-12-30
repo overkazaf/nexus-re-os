@@ -52,6 +52,14 @@ make -j$(nproc) all
 | `make run-headless` | 纯 SSH 服务器 / 容器 | 不开图形窗口，所有伪代码、追踪与求解输出直接打在当前终端 |
 | `make demo` | 一键体验全部功能 | 自动跑完 6 个典型案例，并在宿主机用 `gcc` 编译导出的 C 代码做验算 |
 
+**实机录屏 A：`make run` 启动 `1280x800` 四分屏图形工作台（无痕 Frida Hook / `jnisolve` 识破假签名 / `sofix` + C99 千次对拍）**
+
+![QEMU 1280x800 图形工作台实机录屏](recordings/nexus_qemu_workbench_demo.gif)
+
+**实机录屏 B：宿主机 `./nxre slice --verify 1000` 一键提取可编译 C 动态库 + AI Agent（MCP）自动破除假签名**
+
+![宿主机 nxre CLI 与 AI Agent MCP 实机录屏](recordings/nexus_host_cli_agent_demo.gif)
+
 <details>
 <summary>图形窗口与终端快捷键（F1 - F9）</summary>
 

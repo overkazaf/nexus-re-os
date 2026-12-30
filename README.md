@@ -14,7 +14,7 @@
 [![Kernel](https://img.shields.io/badge/kernel-freestanding_C%2B%2B20-0284c7?style=flat-square)](#系统架构目录结构与插件扩展)
 [![License](https://img.shields.io/badge/license-MIT-334155?style=flat-square)](LICENSE)
 
-[在线交互工作台](https://overkazaf.github.io/nexus-re-os/) | [用户操作手册 (`USER_GUIDE_CN.md`)](docs/USER_GUIDE_CN.md) | [五个实战场景详解](#五个实战场景没用它时具体怎么崩底层是什么原因用了怎么解决) | [搭配 AI Agent 使用](#如何搭配-ai-agent-使用接入方式与四个实战样例) | [三分钟上手](#三分钟上手编译启动与一键体验) | [`nxre` 参数说明](#宿主机命令行-nxre-与全参数说明)
+[在线交互工作台](https://overkazaf.github.io/nexus-re-os/) | [实机运行录屏](#实机运行录屏图形工作台与宿主机一键切片--ai-agent-实录) | [用户操作手册 (`USER_GUIDE_CN.md`)](docs/USER_GUIDE_CN.md) | [五个实战场景详解](#五个实战场景没用它时具体怎么崩底层是什么原因用了怎么解决) | [搭配 AI Agent 使用](#如何搭配-ai-agent-使用接入方式与四个实战样例) | [三分钟上手](#三分钟上手编译启动与一键体验)
 
 </div>
 
@@ -25,6 +25,7 @@
 - [为什么做这个项目：主流工具的局限、以前的改法与本项目的初衷](#为什么做这个项目主流工具的局限以前的改法与本项目的初衷)
   - [以前用 Frida、Unidbg / Unicorn、IDA / radare2 卡在哪，大家是怎么改的](#以前用-fridaunidbg--unicornida--radare2-卡在哪大家是怎么改的)
   - [做 NEXUS-RE OS 的目的：把逆向能力下沉到专用 Ring-0 微内核](#做-nexus-re-os-的目的把逆向能力下沉到专用-ring-0-微内核)
+- [实机运行录屏：图形工作台与宿主机一键切片 / AI Agent 实录](#实机运行录屏图形工作台与宿主机一键切片--ai-agent-实录)
 - [五个实战场景：没用它时具体怎么崩、底层是什么原因、用了怎么解决](#五个实战场景没用它时具体怎么崩底层是什么原因用了怎么解决)
   - [场景一：Frida 一挂就闪退、单步一停就超时、代码边跑边自修改](#场景一frida-一挂就闪退单步一停就超时代码边跑边自修改)
   - [场景二：Android .so 补环境没完没了，跑出的签名还是“假的”](#场景二android-so-补环境没完没了跑出的签名还是假的)
@@ -79,6 +80,26 @@
 1. **用硬件特权级替代反复魔改 `Frida`**：沙箱进程内零模块注入、零额外线程；支持直接跑 Frida JS 脚本，底层自动走 `DR0–DR3` 硬件断点或 **64 槽内核页表钩子 `pghook`**，**目标代码段 1 个字节都不改**；CPU 计时器（`RDTSC`）由内核 `CR4.TSD` 接管返回固定步长，多波自修改代码由内核 `W^X` 页异常在跳转瞬间逐层自动抓拍。
 2. **用内核自洽运行时与求解器替代 `Unicorn` / `Unidbg` 手工补桩**：内核原生集成多格式/跨架构加载与执行引擎（Linux/Android `x86_64`、Windows `PE32+ .dll`、`ARM64 .so`、`RISC-V64` 以及离线 `ET_CORE` 进程堆快照），内置底层 `SVC #0` 分发、自动对齐沙箱真实加载基址的虚拟 `/proc`、236 槽自动属性回填 `JNIEnv`，并用 `jnisolve` / `angr` / `smt2` 自动求逆隐藏校验参数、当场识破“假签名分支”。
 3. **打通从 `IDA` / `radare2`“看懂算法”到“直接交付可编译 C 代码”的最后一步**：内核自带 `sofix` 无痕跑完初始化解密并重建 13 项标准节表、`.eh_frame` 千级去符号函数恢复、4KB 脏页快照灰盒 Fuzzer 与 `[F6]` 伪 C 反编译；更内置了 **`func_slicer` 可编译 C99 切片器**——在宿主机敲一条 `./nxre slice` 命令，就能把含循环、256 字节 S-Box 查表和 128 位 `SSE2` 向量的函数剥离成零依赖纯 C99 源码，自动调用宿主机 `gcc` 编译成新 `.so`，并用 **1,000 组随机输入硬件对拍**确认 100% 一致。
+
+---
+
+## 实机运行录屏：图形工作台与宿主机一键切片 / AI Agent 实录
+
+### 录屏一：QEMU `1280x800` 裸机微内核四分屏工作台实时交互（`make run`）
+
+从 QEMU 冷启动 `7.1 MB` 镜像进入四分屏工作台，依次完成：**(1) 零字节修改运行 Frida 脚本 + `CR4.TSD` 虚拟时钟 + 双波自修改代码（`smc_wave_2`）实时反编译伪 C** -> **(2) 免补环境跑 Android ARM64 `.so`，用 `jnisolve` 识破 `HONEYPOT-FAKE` 假签名并反推出隐藏参数 `"APEX"`** -> **(3) `sofix` 修复无节表 `.so` 并对 `-O2 SSE2` 函数执行 1,000 组随机输入硬件对拍**（[下载高清 MP4 原片](docs/recordings/nexus_qemu_workbench_demo.mp4)）：
+
+<div align="center">
+<img src="docs/recordings/nexus_qemu_workbench_demo.gif" alt="NEXUS-RE OS QEMU 1280x800 四分屏图形工作台实机录屏" width="100%" />
+</div>
+
+### 录屏二：宿主机 `./nxre` 一条命令提取可编译 C99 动态库 + AI Agent（MCP）自动破除假签名
+
+无需打开虚拟机窗口，直接在宿主机 Linux 终端执行 `./nxre slice --verify 1000` 将含 `SSE2 XMM` 向量与 `S-Box` 查表的函数导出为原生 `.so` 并立即由 Python `ctypes` 调用，随后由 AI Agent 通过标准 MCP 工具链自动查出 Android `.so` 的假签名分支（[下载高清 MP4 原片](docs/recordings/nexus_host_cli_agent_demo.mp4)）：
+
+<div align="center">
+<img src="docs/recordings/nexus_host_cli_agent_demo.gif" alt="宿主机 nxre 一键切片千次对拍与 AI Agent MCP 实机录屏" width="100%" />
+</div>
 
 ---
 

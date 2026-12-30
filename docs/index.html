@@ -18,6 +18,7 @@
         <span class="brand-code">v11.0</span>
       </a>
       <nav class="nav-links" aria-label="主导航">
+        <a href="#live-demos" id="nav-demos">实机录屏</a>
         <a href="#motivation" id="nav-motivation">设计初衷</a>
         <a href="#playground" id="nav-playground">在线终端</a>
         <a href="#router" id="nav-router">场景选型</a>
@@ -62,7 +63,10 @@
         </div>
 
         <div class="hero-cta-row">
-          <a class="btn btn-primary" id="hero-playground-btn" href="#playground">
+          <a class="btn btn-primary" id="hero-demo-video-btn" href="#live-demos">
+            观看实机运行录屏
+          </a>
+          <a class="btn btn-secondary" id="hero-playground-btn" href="#playground">
             打开浏览器交互终端
           </a>
           <a class="btn btn-secondary" id="hero-release-btn" href="https://github.com/overkazaf/nexus-re-os/releases/tag/v11.0.0" target="_blank" rel="noopener">
@@ -103,6 +107,33 @@
           <div class="metric-item">
             <div class="metric-val">42 / 42 通过</div>
             <div class="metric-lbl">全自动双次重启与宿主机 gcc 编译回归验证</div>
+          </div>
+        </div>
+
+        <!-- LIVE SCREEN RECORDINGS (MP4 AUTOPLAY + CONTROLS) -->
+        <div id="live-demos" style="margin-top: 28px; text-align: left;">
+          <div class="advice-grid">
+            <div class="advice-card" style="padding: 16px;">
+              <h3 style="margin-bottom: 6px;">实机录屏 1：QEMU 1280x800 裸机四分屏工作台 (make run)</h3>
+              <p style="margin-bottom: 10px; font-size: 0.86rem;">
+                约 1 秒冷启动进入微内核桌面：零字节 Frida Hook + 虚拟时钟 + 双波自修改代码反编译伪 C -&gt; <code>jnisolve</code> 识破 ARM64 假签名 -&gt; <code>sofix</code> 修节表与 C99 千次对拍（可暂停/拖拽进度条/全屏）：
+              </p>
+              <video autoplay loop muted playsinline controls preload="metadata" style="width: 100%; border-radius: 8px; border: 1px solid var(--border-subtle); background: #0b1120;">
+                <source src="recordings/nexus_qemu_workbench_demo.mp4" type="video/mp4" />
+                <img src="recordings/nexus_qemu_workbench_demo.gif" alt="QEMU 1280x800 工作台实机录屏" style="width: 100%;" />
+              </video>
+            </div>
+
+            <div class="advice-card" style="padding: 16px;">
+              <h3 style="margin-bottom: 6px;">实机录屏 2：宿主机 ./nxre 一键切片 &amp; AI Agent (MCP) 调用</h3>
+              <p style="margin-bottom: 10px; font-size: 0.86rem;">
+                无需打开虚拟机界面：在宿主机终端一条 <code>./nxre slice --verify 1000</code> 剥离 <code>-O2 SSE2</code> 函数为新 <code>.so</code> 并用 Python <code>ctypes</code> 调用，随后由 AI Agent 通过 MCP 自动破除假签名：
+              </p>
+              <video autoplay loop muted playsinline controls preload="metadata" style="width: 100%; border-radius: 8px; border: 1px solid var(--border-subtle); background: #0f172a;">
+                <source src="recordings/nexus_host_cli_agent_demo.mp4" type="video/mp4" />
+                <img src="recordings/nexus_host_cli_agent_demo.gif" alt="宿主机 nxre 与 AI Agent 实机录屏" style="width: 100%;" />
+              </video>
+            </div>
           </div>
         </div>
 
